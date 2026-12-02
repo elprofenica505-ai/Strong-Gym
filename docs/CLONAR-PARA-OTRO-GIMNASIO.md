@@ -12,7 +12,7 @@ misma aplicación, con otro nombre y sin los datos de nadie.
 
 | Pieza | Por qué es idéntica |
 |---|---|
-| Las 45 tablas | Mismo esquema, creadas por `INSTALAR-BASE.sql` |
+| Las 54 tablas | Mismo esquema, creadas por `INSTALAR-BASE.sql` |
 | Las reglas de seguridad (RLS) | Vienen en las migraciones, no en el código |
 | Las funciones y disparadores | Cobrar, reservar, cerrar caja, vigencias, bitácora |
 | Los permisos del personal y los interruptores de caja | Estructura, no configuración |

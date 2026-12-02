@@ -7,7 +7,7 @@
  *  levantar un proyecto nuevo de Supabase desde cero, sin
  *  arrastrar ni un dato de nadie.
  *
- *  Qué entra: las 82 migraciones de estructura (tablas, RLS,
+ *  Qué entra: las 83 migraciones de estructura (tablas, RLS,
  *  funciones, disparadores, permisos, límites de abuso) y el
  *  catálogo genérico de métodos de pago y categorías de gasto.
  *
@@ -140,7 +140,7 @@ function construir() {
 --  La casa entera, sin los muebles.
 --
 --  QUÉ INCLUYE (todo lo que hace funcionar la aplicación)
---    · las 45 tablas: socios, clases, reservas, caja, finanzas,
+--    · las 54 tablas: socios, clases, reservas, caja, finanzas,
 --      progreso, rutinas, nutrición, productos, mensajes…
 --    · las reglas de seguridad (RLS): cada rol ve sólo lo suyo
 --    · las funciones y disparadores: cobrar, reservar, cerrar caja,

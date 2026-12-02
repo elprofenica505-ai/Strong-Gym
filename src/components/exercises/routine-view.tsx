@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Clock, Loader2, Trash2 } from "lucide-react";
+import { Clock, Loader2, Play, Trash2 } from "lucide-react";
 import type { RoutineItem } from "@/lib/exercises/queries";
 import { bodyPartLabel, equipmentLabel } from "@/lib/exercises/terms";
 import { estimateSessionMinutes, restLabel } from "@/lib/exercises/prescription";
@@ -93,6 +93,13 @@ export function RoutineView({
         <p className="text-xs text-fog">
           La duración es un cálculo con los descansos que guardaste, no un cronómetro.
         </p>
+        <Link
+          href={`/${locale}/mi-cuenta/ejercicios/rutina/sesion`}
+          className="ml-auto inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-onbrand transition-opacity hover:opacity-90"
+        >
+          <Play className="size-4" aria-hidden="true" />
+          Iniciar sesión guiada
+        </Link>
       </div>
 
       {error ? (

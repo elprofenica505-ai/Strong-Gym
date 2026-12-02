@@ -11,11 +11,21 @@ import { cn } from "@/lib/utils";
  * nada ni suena si el teléfono está en silencio: la cuenta vive en la pantalla
  * y, al llegar a cero, muestra «Descanso terminado» y vibra si el navegador lo
  * permite.
+ *
+ * `autoStart` (sesión guiada, EX-09): al registrar una serie el descanso ya
+ * arranca solo, sin tocar «Arrancar». El padre remonta el reloj con una `key`
+ * nueva por serie, así que cada cuenta empieza de cero.
  */
-export function ExerciseTimer({ seconds = 60 }: { seconds?: number }) {
+export function ExerciseTimer({
+  seconds = 60,
+  autoStart = false,
+}: {
+  seconds?: number;
+  autoStart?: boolean;
+}) {
   const [total, setTotal] = useState(seconds);
   const [left, setLeft] = useState(seconds);
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(autoStart && seconds > 0);
   const [done, setDone] = useState(false);
   const announced = useRef(false);
 
