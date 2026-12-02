@@ -1,6 +1,10 @@
 // Prueba de la migración 00085 en PGlite: anular un cobro da de baja su
 // vigencia, adelanta los días encadenados, respeta los huecos reales y no
-// borra nada. Corre en CI (`npm run test:plan:void`).
+// borra nada. Corre en CI (`npm run test:planes:anulacion`).
+//
+// Las fechas se anclan a «hoy»: la comprobación de que la vigencia quedó
+// «activa» la resuelve la base contra el día corriente, así que con fechas
+// fijas la prueba caducó el 27 nov 2026 y el CI empezó a fallar solo.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -67,11 +71,21 @@ try {
   await db.exec(`insert into classes(id,name_es) values('boxeo','Boxeo');
     insert into plans(id,name_es,duration_days) values('pln_gimnasio','Gimnasio',30),('pln_boxeo','Boxeo',30);`);
 
+  // Tres meses de 30 días encadenados alrededor de hoy: el primero contiene
+  // hoy, así que tras anularlo (y mudar el segundo a su lugar) la vigencia
+  // viva sigue «activa» el día que se corra la prueba.
+  const today = (await row('select plan_local_today()::text as d')).d;
+  const at = (offset) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);
+  const oneStart = at(-5), oneEnd = at(24);
+  const twoStart = at(25), twoEnd = at(54);
+  const threeStart = at(55), threeEnd = at(84);
+
   // ---- El caso real: tres meses encadenados, se anulan el primero y el último.
   const tx1 = randomUUID(), tx2 = randomUUID(), tx3 = randomUUID();
-  const one = await segment(CLIENT, '2026-10-28', '2026-11-26', tx1);
-  const two = await segment(CLIENT, '2026-11-27', '2026-12-26', tx2);
-  const three = await segment(CLIENT, '2026-12-27', '2027-01-25', tx3);
+  const one = await segment(CLIENT, oneStart, oneEnd, tx1);
+  const two = await segment(CLIENT, twoStart, twoEnd, tx2);
+  const three = await segment(CLIENT, threeStart, threeEnd, tx3);
   const before = await snapshot();
 
   const err = await asVisitor(() =>
@@ -87,14 +101,14 @@ try {
 
   const d1 = await dates(one), d2 = await dates(two), d3 = await dates(three);
   check('el segmento del cobro anulado queda marcado y no se borra', d1.voided_at !== null);
-  check('las fechas del segmento anulado se conservan tal cual', d1.started_on === '2026-10-28' && d1.expires_on === '2026-11-26');
-  check('el mes siguiente se adelanta al lugar que dejó el anulado', d2.started_on === '2026-10-28' && d2.expires_on === '2026-11-26');
-  check('el mes de más adelante también corre, sin perder días', d3.started_on === '2026-11-27' && d3.expires_on === '2026-12-26');
+  check('las fechas del segmento anulado se conservan tal cual', d1.started_on === oneStart && d1.expires_on === oneEnd);
+  check('el mes siguiente se adelanta al lugar que dejó el anulado', d2.started_on === oneStart && d2.expires_on === oneEnd);
+  check('el mes de más adelante también corre, sin perder días', d3.started_on === twoStart && d3.expires_on === twoEnd);
   check('no se borró ninguna vigencia', (await row('select count(*)::int as n from payment_plans')).n === 3);
 
   const log = await rows('select action, before, after from plan_validity_log order by created_at');
   check('queda bitácora del segmento anulado', log.some((l) => l.action === 'void_segment'));
-  check('queda bitácora con las fechas de antes y de después', log.some((l) => l.action === 'shift' && l.before?.started_on === '2026-11-27' && l.after?.started_on === '2026-10-28'));
+  check('queda bitácora con las fechas de antes y de después', log.some((l) => l.action === 'shift' && l.before?.started_on === twoStart && l.after?.started_on === oneStart));
 
   const frozen = await snapshot();
   await asAdmin(async () => {
@@ -107,13 +121,13 @@ try {
   await asAdmin(() => voidMovement(tx3, 'El cliente se enfermó'));
   const d2b = await dates(two), d3b = await dates(three);
   check('el tercer segmento también queda anulado', d3b.voided_at !== null);
-  check('lo que queda vivo es un solo mes desde el primer día pagado', d2b.started_on === '2026-10-28' && d2b.expires_on === '2026-11-26');
+  check('lo que queda vivo es un solo mes desde el primer día pagado', d2b.started_on === oneStart && d2b.expires_on === oneEnd);
 
   const summary = await row(`select plan_validity_summary($1) as value`, [CLIENT]);
   check('la ficha solo lista segmentos vivos', summary.value.segments.length === 1);
-  const onDate = await row(`select plan_class_state($1, null::text, $2::date) as value`, [CLIENT, '2026-10-30']);
+  const onDate = await row(`select plan_class_state($1, null::text, $2::date) as value`, [CLIENT, at(-3)]);
   check('el día pagado sigue vigente', onDate.value.state === 'active');
-  const afterEnd = await row(`select plan_class_state($1, null::text, $2::date) as value`, [CLIENT, '2026-11-27']);
+  const afterEnd = await row(`select plan_class_state($1, null::text, $2::date) as value`, [CLIENT, at(25)]);
   check('el día siguiente al mes que pagó ya no tiene vigencia', afterEnd.value.state === 'expired');
 
   // ---- Un hueco real no se rellena.
@@ -148,7 +162,7 @@ try {
       [CLIENT, randomUUID(), newTx],
     ),
   );
-  check('la renovación arranca donde termina lo vivo', chain.value.started_on === '2026-11-27');
+  check('la renovación arranca donde termina lo vivo', chain.value.started_on === at(25));
 
   console.log(`\n${count} comprobaciones en verde.`);
 } finally {
