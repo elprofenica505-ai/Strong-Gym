@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarCheck, Menu } from "lucide-react";
+import dynamic from "next/dynamic";
+import { CalendarCheck, Menu, Search } from "lucide-react";
 import { isOpenAt } from "@/config/site";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { useApp } from "@/components/providers/app-provider";
@@ -10,24 +11,34 @@ import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "./language-switcher";
 import { Logo } from "./logo";
 
+/** La paleta de búsqueda sólo se descarga cuando se abre la primera vez. */
+const PanelCommandPalette = dynamic(
+  () => import("@/components/admin/panel-command-palette"),
+  { ssr: false },
+);
+
 /**
  * Barra superior simplificada: la navegación vive en el panel lateral
  * (SideNav), así que acá sólo quedan el botón de menú del celular, el
  * logo (sólo en el celular, donde el panel está oculto), el estado
- * abierto/cerrado, el idioma y el acceso directo a reservar.
+ * abierto/cerrado, la lupa del panel, el idioma y el acceso directo a reservar.
  */
 export function SiteHeader({
   onOpenMenu,
   showBookCta = true,
+  showSearch = false,
 }: {
   onOpenMenu: () => void;
   showBookCta?: boolean;
+  /** true dentro del panel: muestra la lupa y activa Ctrl/⌘+K. */
+  showSearch?: boolean;
 }) {
   const { dict, locale } = useDictionary();
   const { user } = useApp();
   // El personal no reserva clases: no se muestra el botón de reserva en el encabezado.
   const staff = user?.role === "admin" || user?.role === "superadmin" || user?.role === "cashier" || user?.role === "trainer";
   const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [abierto, setAbierto] = useState<boolean | null>(null);
 
   /* ¿Está abierto ahora? Se calcula en el navegador para no quedar
@@ -46,7 +57,21 @@ export function SiteHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Ctrl/⌘+K abre y cierra la paleta de búsqueda del panel.
+  useEffect(() => {
+    if (!showSearch) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSearch]);
+
   return (
+    <>
     <header
       className={cn(
         "sticky top-0 z-40 border-b bg-paper/95 backdrop-blur-xl transition-all duration-300",
@@ -95,6 +120,18 @@ export function SiteHeader({
               </span>
             ) : null}
 
+            {showSearch ? (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Buscar en el panel"
+                title="Buscar (Ctrl+K)"
+                className="grid size-10 place-items-center rounded-full border border-line bg-card text-ink transition-colors hover:border-brand/40"
+              >
+                <Search className="size-5" aria-hidden="true" />
+              </button>
+            ) : null}
+
             <LanguageSwitcher locale={locale} label={dict.nav.language} />
 
             {/* La visibilidad pertenece al contenedor: ButtonLink usa inline-flex
@@ -111,5 +148,9 @@ export function SiteHeader({
         </div>
       </div>
     </header>
+    {showSearch && searchOpen ? (
+      <PanelCommandPalette onClose={() => setSearchOpen(false)} />
+    ) : null}
+    </>
   );
 }

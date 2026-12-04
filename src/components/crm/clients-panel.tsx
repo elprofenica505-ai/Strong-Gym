@@ -235,11 +235,14 @@ const fmt = (value: string) =>
 export function ClientsPanel({
   isAdmin,
   isDemo,
+  initialQuery = "",
   staffIds = [],
   staffDirectory,
 }: {
   isAdmin: boolean;
   isDemo: boolean;
+  /** Búsqueda inicial (p. ej. desde la paleta del panel: /panel/clientes?q=…). */
+  initialQuery?: string;
   /** Cuentas de personal: nunca se muestran como clientes ni en la búsqueda. */
   staffIds?: string[];
   /** Directorio del personal: se oculta mientras una ficha está abierta. */
@@ -247,8 +250,8 @@ export function ClientsPanel({
 }) {
   const staffSet = new Set(staffIds);
   const { locale } = useDictionary();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);

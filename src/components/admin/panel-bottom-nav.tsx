@@ -22,10 +22,17 @@ import { cn } from "@/lib/utils";
  * Sistema). Sustituye a la grilla superior en pantallas chicas; en sm o
  * mayor vive el menú lateral fijo y la grilla del PanelNav.
  */
+interface PanelBadges {
+  trainerRequests: number | null;
+  unreadMessages: number | null;
+  receivables: number | null;
+}
+
 export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
   const { locale } = useDictionary();
   const pathname = usePathname() ?? "";
   const [abierto, setAbierto] = useState(false);
+  const [badges, setBadges] = useState<PanelBadges | null>(null);
   const localePrefix = `/${locale}`;
   const relative = pathname.startsWith(localePrefix)
     ? pathname.slice(localePrefix.length) || "/"
@@ -50,12 +57,41 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
     };
   }, [abierto]);
 
+  // Conteos para los badges: se piden al montar y se refrescan cada minuto.
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch("/api/panel/badges")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: unknown) => {
+          if (alive && data && typeof data === "object") setBadges(data as PanelBadges);
+        })
+        .catch(() => {});
+    };
+    load();
+    const id = window.setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
   // Sólo el panel con varias secciones: el entrenador ve un módulo solo.
   if (tabs.length < 3) return null;
 
   const activeId = activeModuleId(relative, modules);
   const columnas = rest.length > 0 ? tabs.length + 1 : tabs.length;
   const enMas = rest.some((m) => m.id === activeId);
+
+  const badgeNumber = (value: number | null | undefined): string | null =>
+    value && value > 0 ? (value > 99 ? "99+" : String(value)) : null;
+  const badgeFor = (id: string): string | null =>
+    id === "finanzas"
+      ? badgeNumber(badges?.receivables)
+      : id === "operacion"
+        ? badgeNumber(badges?.unreadMessages)
+        : null;
+  const masBadge = badgeNumber(badges?.trainerRequests);
 
   return (
     <>
@@ -74,12 +110,20 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                   href={`${localePrefix}${m.href}`}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.625rem] leading-tight font-semibold transition-colors",
+                    "relative flex flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.625rem] leading-tight font-semibold transition-colors",
                     isActive ? "bg-brand/10 text-brand-300" : "text-mist hover:text-ink",
                   )}
                 >
                   <Icon className="size-5" aria-hidden="true" />
                   <span className="max-w-full truncate">{m.label}</span>
+                  {badgeFor(m.id) ? (
+                    <span
+                      className="absolute top-1 right-2 min-w-4 rounded-full bg-alert px-1 text-center text-[0.5625rem] leading-4 font-bold text-white"
+                      aria-hidden="true"
+                    >
+                      {badgeFor(m.id)}
+                    </span>
+                  ) : null}
                   <LinkPending label={`Abriendo ${m.label}…`} />
                 </Link>
               </li>
@@ -92,12 +136,20 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                 onClick={() => setAbierto(true)}
                 aria-expanded={abierto}
                 className={cn(
-                  "flex w-full flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.625rem] leading-tight font-semibold transition-colors",
+                  "relative flex w-full flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.625rem] leading-tight font-semibold transition-colors",
                   enMas ? "bg-brand/10 text-brand-300" : "text-mist hover:text-ink",
                 )}
               >
                 <MoreHorizontal className="size-5" aria-hidden="true" />
                 <span>Más</span>
+                {masBadge ? (
+                  <span
+                    className="absolute top-1 right-2 min-w-4 rounded-full bg-alert px-1 text-center text-[0.5625rem] leading-4 font-bold text-white"
+                    aria-hidden="true"
+                  >
+                    {masBadge}
+                  </span>
+                ) : null}
               </button>
             </li>
           ) : null}
