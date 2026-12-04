@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
   CalendarDays,
-  CalendarX,
   Check,
   LayoutDashboard,
   Loader2,
@@ -17,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { accentOnDark, cn } from "@/lib/utils";
 import {
@@ -1205,23 +1204,5 @@ function StatusPill({
   );
 }
 
-/** Estado vacío reutilizable del panel. */
-export function AdminEmpty({
-  text,
-  cta,
-}: {
-  text: string;
-  cta?: { href: string; label: string };
-}) {
-  return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-card px-6 py-14 text-center">
-      <CalendarX className="size-8 text-fog" aria-hidden="true" />
-      <p className="max-w-sm text-[0.9375rem] text-mist">{text}</p>
-      {cta ? (
-        <ButtonLink href={cta.href} size="md">
-          {cta.label}
-        </ButtonLink>
-      ) : null}
-    </div>
-  );
-}
+/** Estado vacío reutilizable del panel (vive en admin-empty.tsx). */
+export { AdminEmpty } from "./admin-empty";
