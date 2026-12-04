@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useApp } from "@/components/providers/app-provider";
 import {
   BadgeCheck,
   CalendarDays,
@@ -87,6 +88,7 @@ export function AdminPanel({
   canManageClasses,
 }: Props) {
   const { dict, locale } = useDictionary();
+  const { toast } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
 
@@ -102,13 +104,11 @@ export function AdminPanel({
     Partial<Record<string, boolean>>
   >({});
   const [messageSaving, setMessageSaving] = useState<MessageSaving>(null);
-  const [messageNotice, setMessageNotice] = useState<Notice>(null);
   // Igual que en reservas y consultas: solo se conserva lo confirmado.
   const [classActiveOverrides, setClassActiveOverrides] = useState<
     Partial<Record<string, boolean>>
   >({});
   const [classSaving, setClassSaving] = useState<ClassSaving>(null);
-  const [classNotice, setClassNotice] = useState<Notice>(null);
   const [futureSessionsSaving, setFutureSessionsSaving] = useState(false);
   const [futureSessionsNotice, setFutureSessionsNotice] =
     useState<Notice>(null);
@@ -190,7 +190,15 @@ export function AdminPanel({
     if (isDemo || messageSaving || expectedIsRead === target) return;
 
     setMessageSaving({ id: message.id, isRead: target });
-    setMessageNotice(null);
+    // Optimistic: el estado cambia de inmediato; si el servidor no
+    // confirma, `revert` lo devuelve al último valor confirmado.
+    setMessageReadOverrides((prev) => ({ ...prev, [message.id]: target }));
+    const revert = () =>
+      setMessageReadOverrides((prev) => {
+        const next = { ...prev };
+        delete next[message.id];
+        return next;
+      });
 
     try {
       const response = await fetch("/api/admin/messages", {
@@ -216,32 +224,22 @@ export function AdminPanel({
         body.messageId !== message.id ||
         body.isRead !== target
       ) {
-        setMessageNotice({
-          tone: "error",
-          text:
-            typeof body?.message === "string"
-              ? body.message
-              : dict.admin.messageRead.failed,
-        });
+        revert();
+        toast(
+          typeof body?.message === "string"
+            ? body.message
+            : dict.admin.messageRead.failed,
+          "error",
+        );
         if (body?.error === "STALE_READ_STATE") router.refresh();
         return;
       }
 
-      setMessageReadOverrides((prev) => ({ ...prev, [message.id]: target }));
-      setMessageNotice({
-        tone: "ok",
-        text: `${message.name}: ${
-          target
-            ? dict.admin.messageRead.savedRead
-            : dict.admin.messageRead.savedUnread
-        }`,
-      });
+      // Éxito: el cambio optimista ya está pintado; sólo sincronizamos.
       router.refresh();
     } catch {
-      setMessageNotice({
-        tone: "error",
-        text: dict.admin.messageRead.offline,
-      });
+      revert();
+      toast(dict.admin.messageRead.offline, "error");
       router.refresh();
     } finally {
       setMessageSaving(null);
@@ -261,7 +259,14 @@ export function AdminPanel({
     }
 
     setClassSaving({ id: gymClass.id, isActive: target });
-    setClassNotice(null);
+    // Optimistic: el interruptor cambia ya; si falla, `revert` lo devuelve.
+    setClassActiveOverrides((prev) => ({ ...prev, [gymClass.id]: target }));
+    const revert = () =>
+      setClassActiveOverrides((prev) => {
+        const next = { ...prev };
+        delete next[gymClass.id];
+        return next;
+      });
 
     try {
       const response = await fetch("/api/admin/classes", {
@@ -291,32 +296,22 @@ export function AdminPanel({
         typeof body.previousIsActive !== "boolean" ||
         typeof body.changed !== "boolean"
       ) {
-        setClassNotice({
-          tone: "error",
-          text:
-            typeof body?.message === "string"
-              ? body.message
-              : dict.admin.classActive.failed,
-        });
+        revert();
+        toast(
+          typeof body?.message === "string"
+            ? body.message
+            : dict.admin.classActive.failed,
+          "error",
+        );
         if (body?.error === "STALE_ACTIVE_STATE") router.refresh();
         return;
       }
 
-      setClassActiveOverrides((prev) => ({ ...prev, [gymClass.id]: target }));
-      setClassNotice({
-        tone: "ok",
-        text: `${gymClass.name}: ${
-          target
-            ? dict.admin.classActive.savedActive
-            : dict.admin.classActive.savedInactive
-        }`,
-      });
+      // Éxito: el interruptor optimista ya quedó pintado; sólo sincronizamos.
       router.refresh();
     } catch {
-      setClassNotice({
-        tone: "error",
-        text: dict.admin.classActive.offline,
-      });
+      revert();
+      toast(dict.admin.classActive.offline, "error");
       router.refresh();
     } finally {
       setClassSaving(null);
@@ -856,17 +851,6 @@ export function AdminPanel({
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               {dict.admin.messageRead.saving}
             </p>
-          ) : messageNotice ? (
-            <p
-              role={messageNotice.tone === "error" ? "alert" : "status"}
-              className={
-                messageNotice.tone === "error"
-                  ? "rounded-xl border border-alert/40 bg-alert/10 px-4 py-3 text-[0.8125rem] text-alert"
-                  : "rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.8125rem] text-mist"
-              }
-            >
-              {messageNotice.text}
-            </p>
           ) : null}
 
           {messages.length === 0 ? (
@@ -967,20 +951,6 @@ export function AdminPanel({
                 aria-hidden="true"
               />
               {dict.admin.classActive.adminOnly}
-            </p>
-          ) : null}
-
-          {classNotice ? (
-            <p
-              role="status"
-              className={cn(
-                "rounded-xl border px-4 py-3 text-[0.8125rem] sm:col-span-2 lg:col-span-3",
-                classNotice.tone === "ok"
-                  ? "border-brand/30 bg-brand/[0.06] text-mist"
-                  : "border-alert/40 bg-alert/[0.08] text-alert",
-              )}
-            >
-              {classNotice.text}
             </p>
           ) : null}
 
