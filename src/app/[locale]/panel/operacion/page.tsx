@@ -40,7 +40,7 @@ export async function generateMetadata({
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   return {
-    title: "Operación",
+    title: "Clases y reservas",
     robots: { index: false, follow: false },
   };
 }
@@ -154,7 +154,7 @@ export default async function OperacionPage({
       <section className="relative overflow-hidden border-b border-brand/25 bg-cloud pt-10 pb-8 sm:pt-12 sm:pb-10">
         <div className="container-x relative">
           <SectionHeading
-            eyebrow="Módulo · Operación"
+            eyebrow="Módulo · Clases"
             title="Reservas, mensajes y clases"
             subtitle={dict.admin.subtitle}
           />
