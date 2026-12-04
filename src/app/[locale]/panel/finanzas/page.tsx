@@ -10,6 +10,7 @@ import { visibleModules } from "@/lib/admin/modules";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { SectionHeading } from "@/components/ui/section";
+import { Banknote, ChevronRight } from "lucide-react";
 import { CASHIER_PERMISSIONS_ALL } from "@/lib/finance/cashier-permissions";
 import {
   getCashierPermissions,
@@ -86,6 +87,28 @@ export default async function FinanzasPage({
 
       <section className="py-8 sm:py-10">
         <div className="container-x flex flex-col gap-8">
+          {/* Acción primaria de la sección: el día a día del dinero vive en Caja. */}
+          <a
+            href={`/${locale}/panel/caja`}
+            className="group flex items-center gap-4 rounded-2xl bg-brand p-5 text-onbrand shadow-[0_16px_38px_-16px_rgba(216,26,34,0.85)] transition hover:bg-brand-600 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+          >
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+              <Banknote className="size-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[1rem] font-bold leading-snug">
+                Ir a Caja · cobrar, gastos y arqueo
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed text-white/85">
+                Abrir el turno, cobrar un pase o servicio, registrar gastos y
+                cerrar con arqueo: todo eso se hace desde Caja.
+              </span>
+            </span>
+            <ChevronRight
+              className="size-7 shrink-0 transition-transform group-hover:translate-x-1"
+              aria-hidden="true"
+            />
+          </a>
           {demo ? (
             <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.75rem] leading-relaxed text-mist">
               Modo demo: las cifras financieras aparecen con Supabase conectado. No se muestran importes inventados.
