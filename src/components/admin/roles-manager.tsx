@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 
 export interface RoleProfile {
   id: string;
@@ -105,6 +106,12 @@ export function RolesManager({
         </p>
       ) : null}
 
+      {filtered.length === 0 ? (
+        <AdminEmpty
+          text="No hay cuentas con ese nombre."
+          action={{ label: "Quitar búsqueda", onClick: () => setQuery("") }}
+        />
+      ) : (
       <div className="overflow-x-auto rounded-2xl border border-line">
         <table className="w-full min-w-[32rem] text-left text-[0.875rem]">
           <thead className="bg-cloud text-[0.6875rem] font-semibold tracking-[0.12em] text-fog uppercase">
@@ -162,10 +169,8 @@ export function RolesManager({
             })}
           </tbody>
         </table>
-        {filtered.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-fog">No hay cuentas con ese nombre.</p>
-        ) : null}
       </div>
+      )}
     </div>
   );
 }

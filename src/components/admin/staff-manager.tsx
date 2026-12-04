@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 import { useRouter } from "next/navigation";
 import {
   EMPTY_STAFF_VALUES,
@@ -399,7 +400,11 @@ export function StaffManager({
           </p>
         </div>
       ) : visible.length === 0 ? (
-        <p className="mt-5 text-[0.875rem] text-fog">No hay personas en este filtro.</p>
+        <AdminEmpty
+          className="mt-5"
+          text="No hay personas en este filtro."
+          action={{ label: "Quitar filtro", onClick: () => setFilter("todos") }}
+        />
       ) : (
         <ul className="mt-5 grid gap-3">
           {visible.map(({ person, row, state }) => {
