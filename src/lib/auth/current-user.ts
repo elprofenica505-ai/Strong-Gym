@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ProfileStatus = "ready" | "missing" | "error";
-export type UserRole = "member" | "cashier" | "trainer" | "admin";
+export type UserRole = "member" | "cashier" | "trainer" | "admin" | "superadmin";
 
 export type MfaState =
   | "not_required" // member: MFA no aplica al acceso del panel
@@ -15,19 +15,19 @@ export interface AalLevels {
   nextLevel?: unknown;
 }
 
-/** Personal del gimnasio: administrador, caja o entrenador. Todos requieren MFA (aal2). */
+/** Personal del gimnasio: superadministrador, administrador, caja o entrenador. Todos requieren MFA (aal2). */
 export function isStaffRole(role: unknown): boolean {
-  return role === "admin" || role === "cashier" || role === "trainer";
+  return role === "admin" || role === "superadmin" || role === "cashier" || role === "trainer";
 }
 
-/** Caja y administración: cobros, abonos, gastos, cuentas y datos de contacto. */
+/** Caja, administración y superadministración: cobros, abonos, gastos, cuentas y datos de contacto. */
 export function isFinanceRole(role: unknown): boolean {
-  return role === "admin" || role === "cashier";
+  return role === "admin" || role === "superadmin" || role === "cashier";
 }
 
-/** Sólo administrador: reportes, importación, planes, horarios y asignación de roles. */
+/** Administrador o superadministrador: reportes, importación, planes, horarios y asignación de roles. */
 export function isAdminRole(role: unknown): boolean {
-  return role === "admin";
+  return role === "admin" || role === "superadmin";
 }
 
 export function mfaStateFromLevels(
@@ -115,7 +115,7 @@ export async function resolveCurrentUser(supabase: SupabaseClient): Promise<Auth
       return result;
     }
     if (!profile) return { ...result, profileStatus: "missing" };
-    if (!["member", "cashier", "trainer", "admin"].includes(profile.role)) {
+    if (!["member", "cashier", "trainer", "admin", "superadmin"].includes(profile.role)) {
       console.error("[auth/profile] Rol inválido en public.profiles");
       return result;
     }
