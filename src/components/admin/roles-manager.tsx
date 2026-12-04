@@ -13,10 +13,11 @@ const ROLE_LABELS: Record<string, string> = {
   cashier: "Cajero",
   trainer: "Entrenador",
   admin: "Administrador",
+  superadmin: "Super admin",
   staff: "Personal anterior (sin acceso)",
 };
 
-const SELECTABLE = ["member", "cashier", "trainer", "admin"] as const;
+const SELECTABLE = ["member", "cashier", "trainer", "admin", "superadmin"] as const;
 
 /**
  * Asignación de roles. Cada cambio pasa por POST /api/admin/roles y la base

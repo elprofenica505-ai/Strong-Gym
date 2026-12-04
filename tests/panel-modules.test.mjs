@@ -12,6 +12,14 @@ test("administrador ve todos los módulos y todas sus secciones", () => {
   assert.deepEqual(childIds(mods, "administracion"), ["roles", "entrenadores", "equipo", "disciplinas", "planes", "horarios", "categorias", "tarifas", "dinero", "importar", "herramientas", "ayuda"]);
 });
 
+test("superadministrador ve todos los módulos como administrador", () => {
+  const mods = visibleModules("superadmin");
+  assert.deepEqual(ids(mods), ["inicio", "clientes", "finanzas", "operacion", "administracion"]);
+  assert.deepEqual(childIds(mods, "administracion"), ["roles", "entrenadores", "equipo", "disciplinas", "planes", "horarios", "categorias", "tarifas", "dinero", "importar", "herramientas", "ayuda"]);
+  assert.equal(panelAccess("superadmin"), "all");
+  assert.equal(ids(visibleModules("superadmin")).includes("entrenador"), false);
+});
+
 test("caja ve Reportes en el menú (la página decide si muestra el cierre del día), pero no administración", () => {
   const mods = visibleModules("cashier");
   assert.deepEqual(ids(mods), ["inicio", "clientes", "finanzas", "operacion"]);

@@ -4,7 +4,7 @@
  * visibilidad; la seguridad real vive en la base (RLS y funciones) y en cada página.
  */
 
-export type PanelRole = "admin" | "cashier" | "trainer" | "member" | "staff" | null | undefined;
+export type PanelRole = "admin" | "superadmin" | "cashier" | "trainer" | "member" | "staff" | null | undefined;
 
 /** "trainer": sólo el módulo del entrenador. "none": sin módulos. */
 export type PanelAccessLevel = "all" | "finance" | "trainer" | "none";
@@ -108,7 +108,7 @@ export const PANEL_MODULES: PanelModule[] = [
 /** Caja y administración ven el panel; el entrenador sólo ve su módulo "Mis clientes". */
 export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   if (demo) return "all";
-  if (role === "admin") return "all";
+  if (role === "admin" || role === "superadmin") return "all";
   if (role === "cashier") return "finance";
   if (role === "trainer") return "trainer";
   return "none";
