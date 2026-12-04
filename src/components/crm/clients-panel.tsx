@@ -924,8 +924,26 @@ export function ClientsPanel({
               ? "No se pudo confirmar el listado. No vuelvas a registrar clientes por este aviso."
               : `${directory.total} ${directory.total === 1 ? "cliente" : "clientes"} · hasta 30 por página`}
         </p>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
+        <div
+          className="grid gap-3 lg:grid-cols-2"
+          aria-busy={loading || undefined}
+        >
+          {loading && directory.rows.length === 0 ? (
+            // Skeleton mientras carga el directorio: en vez de un vacío
+            // que parpadea, se ven las tarjetas que están por llegar.
+            Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={`skeleton-${i}`}
+                aria-hidden="true"
+                className="animate-pulse rounded-xl border border-line bg-paper p-4"
+              >
+                <div className="h-4 w-1/2 rounded bg-cloud" />
+                <div className="mt-3 h-3 w-2/5 rounded bg-cloud" />
+                <div className="mt-2 h-3 w-2/3 rounded bg-cloud" />
+              </div>
+            ))
+          ) : (
+          directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
             <button
               disabled={busy}
               key={c.id}
@@ -957,7 +975,8 @@ export function ClientsPanel({
                 {c.last_visit ? fmt(c.last_visit) : "Sin registro"}
               </p>
             </button>
-          ))}
+          ))
+          )}
         </div>
         {!loading && !directoryResource.error && !directory.rows.length && (
           <AdminEmpty
