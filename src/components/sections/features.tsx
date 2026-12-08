@@ -49,7 +49,6 @@ export function Features({
   return (
     <Section id="por-que" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.classes}
         title={dict.features.title}
         subtitle={subtitle}
       />

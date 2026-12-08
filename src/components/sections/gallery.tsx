@@ -27,7 +27,6 @@ export function Gallery({ locale }: { locale: Locale }) {
   return (
     <Section id="galeria" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.gallery}
         title={dict.gallery.title}
         subtitle={dict.gallery.subtitle}
       />

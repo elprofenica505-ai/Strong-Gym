@@ -26,8 +26,8 @@ export function Boxing({ locale }: { locale: Locale }) {
         {/* Texto */}
         <div className="lg:col-span-6">
           <Reveal>
-            <span className="eyebrow">
-              <span className="h-px w-6 bg-brand" aria-hidden="true" />
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
               {dict.boxing.eyebrow}
             </span>
 

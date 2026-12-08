@@ -54,7 +54,6 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
     <Section id="clases" className="border-b border-line bg-cloud">
       <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <SectionHeading
-          eyebrow={dict.nav.classes}
           title={dict.classes.title}
           subtitle={subtitle}
         />

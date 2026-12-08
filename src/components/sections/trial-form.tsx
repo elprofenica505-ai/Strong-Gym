@@ -79,8 +79,8 @@ export function TrialForm() {
       <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
         {/* Copy + beneficios */}
         <Reveal>
-          <span className="eyebrow">
-            <span className="h-px w-6 bg-brand" aria-hidden="true" />
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
             {dict.trial.eyebrow}
           </span>
 
@@ -101,7 +101,7 @@ export function TrialForm() {
               return (
                 <li
                   key={perk.title}
-                  className="flex items-start gap-4 rounded-2xl border border-line bg-card px-4 py-4"
+                  className="flex items-start gap-4 rounded-2xl border border-line bg-card px-4 py-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-[0_16px_40px_-28px_rgba(216,26,34,0.45)]"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand/35 bg-brand-soft text-brand-300">
                     <Icon className="size-5" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function TrialForm() {
             <form
               onSubmit={onSubmit}
               noValidate
-              className="rounded-3xl border border-line bg-card p-6 sm:p-8"
+              className="rounded-3xl border border-line bg-card p-6 shadow-[0_28px_80px_-32px_rgba(216,26,34,0.30)] sm:p-8"
             >
               <header className="mb-6">
                 <h3 className="display-xl text-[1.5rem] leading-none text-ink">

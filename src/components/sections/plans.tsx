@@ -42,7 +42,6 @@ export async function Plans({
   return (
     <Section id="planes" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.plans}
         title={dict.plans.title}
         subtitle={dict.plans.subtitle}
       />
@@ -91,7 +90,7 @@ export async function Plans({
             <Reveal key={plan.id} delay={index * 70} className="h-full">
               <article
                 className={cn(
-                  "relative flex h-full flex-col rounded-3xl border p-6 transition-all duration-300 sm:p-7",
+                  "relative flex h-full flex-col rounded-3xl border p-6 transition-all duration-300 hover:-translate-y-1 sm:p-7",
                   plan.is_popular
                     ? "glow-brand border-brand/50 bg-gradient-to-b from-brand-soft to-card"
                     : "border-line bg-card shadow-[0_18px_50px_-38px_rgba(216,26,34,0.45)] hover:border-brand/40",

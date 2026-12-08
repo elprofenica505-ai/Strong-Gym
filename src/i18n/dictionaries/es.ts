@@ -73,7 +73,7 @@ const es = {
   },
 
   trial: {
-    eyebrow: "Paso 1 · Captar",
+    eyebrow: "Clase de prueba",
     titleTop: "Tu primera clase",
     titleAccent: "es gratis",
     subtitle:

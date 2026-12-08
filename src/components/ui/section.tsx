@@ -27,8 +27,21 @@ export function SectionHeading({
       )}
     >
       {eyebrow ? (
-        <span className="eyebrow">
-          <span className="h-px w-6 bg-brand" aria-hidden="true" />
+        <span
+          className={cn(
+            "inline-flex w-fit items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] uppercase",
+            light
+              ? "border-white/25 bg-white/10 text-white/85"
+              : "border-brand/25 bg-brand/[0.07] text-brand-300",
+          )}
+        >
+          <span
+            className={cn(
+              "size-1.5 rounded-full",
+              light ? "bg-brand-300" : "bg-brand",
+            )}
+            aria-hidden="true"
+          />
           {eyebrow}
         </span>
       ) : null}

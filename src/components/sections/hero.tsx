@@ -113,6 +113,17 @@ export function Hero({
         <div className="absolute inset-0 bg-gradient-to-b from-night/85 via-night/60 to-night" />
         <div className="absolute inset-0 bg-gradient-to-r from-night via-night/75 to-transparent" />
         <div className="absolute inset-0 bg-grid-dark opacity-50" />
+
+        {/* Esferas de luz en flotación: dan movimiento sutil al fondo */}
+        <div
+          className="absolute -top-40 -right-32 size-[26rem] animate-float rounded-full bg-brand/25 blur-[110px]"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-32 left-1/3 size-72 animate-float rounded-full bg-brand/15 blur-[90px]"
+          style={{ animationDelay: "-3.5s" }}
+          aria-hidden="true"
+        />
       </div>
 
       <div className="container-x">
