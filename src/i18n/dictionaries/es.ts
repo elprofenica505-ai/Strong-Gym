@@ -61,8 +61,8 @@ const es = {
       "Máquinas modernas, pesas libres y bailoterapia. Además vendemos suplementos y ropa deportiva. Estamos en el km 28½ de la Carretera Vieja a León.",
     subtitleWeightsOnly:
       "Máquinas modernas y pesas libres. Además vendemos suplementos y ropa deportiva. Estamos en el km 28½ de la Carretera Vieja a León.",
-    primary: "Escribinos por WhatsApp",
-    secondary: "Ver el gimnasio",
+    primary: "Reservá tu clase de prueba",
+    secondary: "Ver la tienda",
     scroll: "Deslizá para ver más",
     stats: [
       { value: "6", label: "Días abiertos por semana" },
@@ -70,6 +70,50 @@ const es = {
       { value: "06:00", label: "Abrimos de lunes a viernes" },
       { value: "$20", label: "Boxeo al mes" },
     ],
+  },
+
+  trial: {
+    eyebrow: "Paso 1 · Captar",
+    titleTop: "Tu primera clase",
+    titleAccent: "es gratis",
+    subtitle:
+      "Dejá tus datos y te confirmamos tu lugar por WhatsApp. Sin compromiso, sin tarjeta, sin letra chica.",
+    perks: [
+      {
+        title: "Horario a tu medida",
+        desc: "Te llamamos para coordinar el día y la hora que te quede mejor.",
+      },
+      {
+        title: "Te recibimos el personal",
+        desc: "Alguien te enseña el gimnasio y los equipos en tu primera visita.",
+      },
+      {
+        title: "Sin compromiso",
+        desc: "Si te gustás, seguís. Si no, quedaste de todas formas.",
+      },
+    ],
+    formTitle: "Reservá tu lugar",
+    formHint: "Te confirmamos por WhatsApp en el día.",
+    name: "Nombre",
+    namePh: "Tu nombre",
+    phone: "WhatsApp",
+    phonePh: "Ej. 8888 8888",
+    interest: "Te interesa",
+    interests: {
+      gym: "Gimnasio / pesas",
+      boxing: "Boxeo",
+      dance: "Bailoterapia / Zumba",
+      all: "Todo",
+    },
+    submit: "Quiero mi clase gratis",
+    sending: "Enviando…",
+    privacy: "Tus datos sólo se usan para contactarte. Nunca los compartimos.",
+    required: "Completá este campo",
+    invalidPhone: "Ingresá un teléfono válido (mínimo 6 dígitos)",
+    sentTitle: "¡Listo!",
+    sentBody: "Recibimos tu solicitud — te escribimos por WhatsApp pronto.",
+    errorBody: "No se pudo enviar. Probá de nuevo en unos minutos.",
+    tooFast: "Esperá unos segundos antes de volver a enviar.",
   },
 
   marquee: [
@@ -157,6 +201,8 @@ const es = {
     },
     note: "Precios y disponibilidad por WhatsApp: el stock cambia seguido.",
     cta: "Consultar disponibilidad",
+    soonLabel: "Próximamente en la tienda:",
+    soon: ["Ropa deportiva", "Botellas", "Ligas", "Guantes"],
   },
 
   community: {

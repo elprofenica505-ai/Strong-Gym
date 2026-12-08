@@ -61,8 +61,8 @@ const en = {
       "Modern machines, free weights and dance cardio. We also sell supplements and sportswear. Find us at km 28½ of the Old Road to León.",
     subtitleWeightsOnly:
       "Modern machines and free weights. We also sell supplements and sportswear. Find us at km 28½ of the Old Road to León.",
-    primary: "Message us on WhatsApp",
-    secondary: "See the gym",
+    primary: "Book your free trial class",
+    secondary: "See the shop",
     scroll: "Scroll for more",
     stats: [
       { value: "6", label: "Days open per week" },
@@ -70,6 +70,50 @@ const en = {
       { value: "06:00", label: "We open Monday to Friday" },
       { value: "$20", label: "Boxing per month" },
     ],
+  },
+
+  trial: {
+    eyebrow: "Step 1 · Sign up",
+    titleTop: "Your first class",
+    titleAccent: "is free",
+    subtitle:
+      "Leave your details and we'll confirm your spot on WhatsApp. No commitment, no card, no fine print.",
+    perks: [
+      {
+        title: "A schedule that fits you",
+        desc: "We'll call to coordinate the day and time that suits you best.",
+      },
+      {
+        title: "Staff will meet you",
+        desc: "Someone shows you the gym and the equipment on your first visit.",
+      },
+      {
+        title: "No commitment",
+        desc: "If you like it, stay. If not, you still came by.",
+      },
+    ],
+    formTitle: "Book your spot",
+    formHint: "We'll confirm on WhatsApp the same day.",
+    name: "Name",
+    namePh: "Your name",
+    phone: "WhatsApp",
+    phonePh: "e.g. 8888 8888",
+    interest: "I'm interested in",
+    interests: {
+      gym: "Gym / weights",
+      boxing: "Boxing",
+      dance: "Dance cardio / Zumba",
+      all: "Everything",
+    },
+    submit: "I want my free class",
+    sending: "Sending…",
+    privacy: "Your details are only used to contact you. We never share them.",
+    required: "Please fill this in",
+    invalidPhone: "Enter a valid phone (at least 6 digits)",
+    sentTitle: "Done!",
+    sentBody: "We got your request — we'll message you on WhatsApp soon.",
+    errorBody: "Couldn't send. Try again in a few minutes.",
+    tooFast: "Wait a few seconds before sending again.",
   },
 
   marquee: [
@@ -155,6 +199,8 @@ const en = {
     },
     note: "Prices and availability on WhatsApp: stock changes often.",
     cta: "Check availability",
+    soonLabel: "Coming soon to the shop:",
+    soon: ["Sportswear", "Bottles", "Resistance bands", "Gloves"],
   },
 
   community: {

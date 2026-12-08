@@ -66,6 +66,23 @@ export function Supplements({ locale }: { locale: Locale }) {
             </ul>
           </Reveal>
 
+          {/* Catálogo que viene: la tienda es el segundo motor de ingresos */}
+          <Reveal delay={170}>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-dashed border-line px-4 py-3.5">
+              <span className="mr-1 text-[0.75rem] font-semibold tracking-[0.14em] text-mist uppercase">
+                {dict.supplements.soonLabel}
+              </span>
+              {dict.supplements.soon.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-brand/40 bg-brand-soft px-3 py-1 text-[0.8125rem] font-medium text-brand-300"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </Reveal>
+
           <Reveal delay={200}>
             <p className="mt-6 text-[0.8125rem] text-fog">{dict.supplements.note}</p>
 
