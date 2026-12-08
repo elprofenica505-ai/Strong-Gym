@@ -1,15 +1,71 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown, MapPin, MessageCircle } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CalendarCheck, ChevronDown, MapPin } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
-import { whatsappLink } from "@/config/site";
 import {
   selectPublicDisciplineText,
   type PublicDisciplineVisibility,
 } from "@/lib/public-disciplines";
+
+function subscribeReduceMotion(callback: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+/**
+ * Cuenta desde0 hasta el valor real cuando el dato entra en pantalla.
+ * El HTML inicial (SSR) ya trae el valor final: sin JS, o con «reducir
+ * movimiento», se ve correcto de entrada.
+ */
+function StatValue({ value }: { value: string }) {
+  const reduceMotion = useSyncExternalStore(
+    subscribeReduceMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+  const [shown, setShown] = useState(value);
+  const ref = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    const match = /^(\$?)(\d+)$/.exec(value);
+    if (!match || reduceMotion) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const prefix = match[1];
+    const target = Number(match[2]);
+    let frame = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        const start = performance.now();
+        const duration = 700;
+        setShown(`${prefix}0`);
+        const tick = (now: number) => {
+          const progress = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          setShown(`${prefix}${Math.round(target * eased)}`);
+          if (progress < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value, reduceMotion]);
+
+  return <span ref={ref}>{shown}</span>;
+}
 
 /**
  * Portada: la foto real de la fachada de noche, con la banderola roja
@@ -92,22 +148,16 @@ export function Hero({
             <Reveal delay={240}>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <ButtonLink
-                  href={whatsappLink(
-                    locale === "es"
-                      ? "Hola, quiero información de Strong Fitness Gym."
-                      : "Hi, I would like information about Strong Fitness Gym.",
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={`/${locale}#clase-de-prueba`}
                   size="lg"
                   className="w-full sm:w-auto"
                 >
-                  <MessageCircle className="size-4.5" aria-hidden="true" />
+                  <CalendarCheck className="size-4.5" aria-hidden="true" />
                   {dict.hero.primary}
                 </ButtonLink>
 
                 <ButtonLink
-                  href={`/${locale}#galeria`}
+                  href={`/${locale}#suplementos`}
                   variant="outline-dark"
                   size="lg"
                   className="w-full sm:w-auto"
@@ -127,7 +177,7 @@ export function Hero({
                     <dt className="sr-only">{stat.label}</dt>
                     <dd>
                       <span className="display-xl block text-[1.75rem] text-brand sm:text-[2rem]">
-                        {stat.value}
+                        <StatValue value={stat.value} />
                       </span>
                       <span className="mt-1 block text-[0.75rem] leading-snug text-white/55">
                         {stat.label}
@@ -144,7 +194,7 @@ export function Hero({
       {/* Indicador de scroll */}
       <div className="hidden justify-center pb-6 lg:flex">
         <a
-          href="#por-que"
+          href="#clase-de-prueba"
           className="flex flex-col items-center gap-2 text-[0.6875rem] tracking-[0.2em] text-white/50 uppercase transition-colors hover:text-brand"
         >
           {dict.hero.scroll}
