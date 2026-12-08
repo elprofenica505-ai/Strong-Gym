@@ -27,6 +27,8 @@ import { responderArm } from "@/lib/arm/brain";
 import {
   cargarAjustes,
   cargarConocimiento,
+  DEMO_AJUSTES,
+  DEMO_CONOCIMIENTO,
   type ArmLocale,
 } from "@/lib/arm/knowledge";
 
@@ -77,7 +79,21 @@ async function historial(db: Db, token: string): Promise<Historial | null> {
 export async function GET(request: Request) {
   try {
     if (!isSupabaseConfigured) {
-      return NextResponse.json({ enabled: false, mensajes: [] });
+      // Modo demo (sin Supabase): el widget se monta con la semilla local
+      // para poder verlo y probarlo; no se lee ni escribe nada.
+      const demoLocale = localeDe(
+        new URL(request.url).searchParams.get("locale"),
+      );
+      return NextResponse.json({
+        enabled: true,
+        assistantName: DEMO_AJUSTES.assistant_name,
+        welcome:
+          demoLocale === "en"
+            ? DEMO_AJUSTES.welcome_en
+            : DEMO_AJUSTES.welcome_es,
+        mensajes: [],
+        demo: true,
+      });
     }
     const db = await getSupabaseServerClient();
     if (!db) {
@@ -146,7 +162,28 @@ export async function POST(request: Request) {
     }
 
     if (!isSupabaseConfigured) {
-      return NextResponse.json({ error: "ARM_INDISPONIBLE" }, { status: 503 });
+      // Modo demo (sin Supabase): responde con la semilla local y NO
+      // escribe nada (la captura de contacto no persiste sin base). El
+      // límite por IP sigue activo (memoria compartida).
+      const limit = await checkRateLimit({
+        scope: "arm",
+        raw: clientIp(request),
+        rule: WRITE_RULES.publicForm,
+      });
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: "RATE_LIMIT", retryAfterSeconds: limit.retryAfterSeconds },
+          { status: 429, headers: rateLimitHeaders(limit.retryAfterSeconds) },
+        );
+      }
+      const demo = responderArm({
+        items: DEMO_CONOCIMIENTO[locale],
+        ajustes: DEMO_AJUSTES,
+        estado: { full_name: null, phone: null },
+        text,
+        locale,
+      });
+      return NextResponse.json({ reply: demo.reply, demo: true });
     }
     const db = await getSupabaseServerClient();
     if (!db) {

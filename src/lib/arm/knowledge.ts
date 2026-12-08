@@ -50,6 +50,114 @@ export async function cargarAjustes(db: RpcClient): Promise<Ajustes | null> {
   return data as Ajustes;
 }
 
+/**
+ * Semilla de DEMO — sólo se usa cuando NO hay Supabase configurado (el
+ * widget del preview local/entorno de prueba). Textos idénticos a la
+ * semilla de `00101_asistente_interno.sql`: nunca datos inventados. Con
+ * Supabase presente manda siempre la base editable desde el panel.
+ */
+export const DEMO_AJUSTES: Ajustes = {
+  assistant_name: "ARM",
+  welcome_es:
+    "¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?",
+  welcome_en: "Hi! I am the Strong Fitness Gym assistant. How can I help?",
+  fallback_es:
+    "Eso te lo confirma el equipo por WhatsApp — no quiero darte datos imprecisos.",
+  fallback_en:
+    "The team will confirm that on WhatsApp — I would rather not give you wrong details.",
+  hours_es:
+    "Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.",
+  hours_en:
+    "We open 6 days a week; Monday to Friday from 6:00 AM. The team confirms the exact daily schedule on WhatsApp.",
+};
+
+export const DEMO_CONOCIMIENTO: Record<ArmLocale, ConocimientoItem[]> = {
+  es: [
+    {
+      id: "demo-es-10",
+      question: "¿Dónde están?",
+      keywords: "donde ubicacion direccion mapa kilometro",
+      answer:
+        "Estamos en el km 28½ de la Carretera Vieja a León, en Los Cedros, Villa El Carmen.",
+      sort: 10,
+    },
+    {
+      id: "demo-es-20",
+      question: "¿Qué clases tienen?",
+      keywords: "clases boxeo zumba bailoterapia pesas gimnasio",
+      answer:
+        "Boxeo (9 clases por semana), bailoterapia, Zumba y pesas libres con máquinas modernas.",
+      sort: 20,
+    },
+    {
+      id: "demo-es-30",
+      question: "¿Venden suplementos?",
+      keywords: "suplementos proteina creatina tienda ropa",
+      answer:
+        "Sí: proteína whey, creatina, pre-entreno, aminoácidos, ganador de masa y ropa deportiva. Precios y disponibilidad por WhatsApp.",
+      sort: 30,
+    },
+    {
+      id: "demo-es-40",
+      question: "¿La primera clase es gratis?",
+      keywords: "gratis prueba clase prueba",
+      answer:
+        "Tu primera clase es gratis: completá el formulario de la portada y te confirmamos tu lugar por WhatsApp.",
+      sort: 40,
+    },
+    {
+      id: "demo-es-50",
+      question: "¿A qué hora abren?",
+      keywords: "horario abren hora abre",
+      answer:
+        "Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.",
+      sort: 50,
+    },
+  ],
+  en: [
+    {
+      id: "demo-en-10",
+      question: "Where are you?",
+      keywords: "where location address map",
+      answer:
+        "We are at km 28½ of the Old Road to León, in Los Cedros, Villa El Carmen.",
+      sort: 10,
+    },
+    {
+      id: "demo-en-20",
+      question: "What classes do you have?",
+      keywords: "classes boxing zumba dance weights gym",
+      answer:
+        "Boxing (9 classes per week), dance cardio, Zumba and free weights with modern machines.",
+      sort: 20,
+    },
+    {
+      id: "demo-en-30",
+      question: "Do you sell supplements?",
+      keywords: "supplements protein shop clothes",
+      answer:
+        "Yes: whey protein, creatine, pre-workout, amino acids, mass gainer and sportswear. Prices and availability on WhatsApp.",
+      sort: 30,
+    },
+    {
+      id: "demo-en-40",
+      question: "Is the first class free?",
+      keywords: "free trial class",
+      answer:
+        "Your first class is free: fill in the homepage form and we confirm your spot on WhatsApp.",
+      sort: 40,
+    },
+    {
+      id: "demo-en-50",
+      question: "What are your opening hours?",
+      keywords: "hours open schedule",
+      answer:
+        "We open 6 days a week; Monday to Friday from 6:00 AM. The team confirms the exact daily schedule on WhatsApp.",
+      sort: 50,
+    },
+  ],
+};
+
 /** Minúsculas sin acentos ni signos: para comparar preguntas del usuario. */
 export function normalizar(texto: string): string {
   return texto

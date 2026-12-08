@@ -229,3 +229,31 @@ test("arm: GET sólo devuelve el hilo del propio token (sin enumerar)", async ()
   assert.equal(body.mensajes.length, 0);
   assert.equal("threads" in body, false, "no se filtra la bandeja");
 });
+
+test("arm (demo): sin Supabase el widget se ve y el bot responde con la semilla", async () => {
+  // GET → enabled:true con la bienvenida de la semilla (el widget se monta).
+  let api = await load({ configured: "false" });
+  let res = await api.GET(getRequest(`token=${TOKEN}&locale=es`));
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.equal(body.enabled, true);
+  assert.ok(body.welcome.includes("asistente"));
+  assert.deepEqual(body.mensajes, []);
+
+  // POST → respuesta del conocimiento de demo, sin precios ni PII.
+  api = await load({ configured: "false" });
+  res = await api.POST(request({ token: TOKEN, text: "¿Dónde están?" }));
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.demo, true);
+  assert.ok(body.reply.includes("km 28"));
+  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(body.reply));
+
+  // Una pregunta de precios cae en la reserva honesta: jamás una cifra.
+  api = await load({ configured: "false" });
+  res = await api.POST(request({ token: TOKEN, text: "¿Cuánto cuesta?" }));
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(body.reply));
+  assert.ok(body.reply.includes("WhatsApp") || body.reply.includes("equipo"));
+});
