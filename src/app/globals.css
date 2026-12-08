@@ -641,6 +641,42 @@
   color: transparent;
 }
 
+/* Mismo degradado con un barrido de luz especular en movimiento: la
+   palabra se enciende sola (kinetic type). Sin JS: sólo CSS. */
+@utility text-shimmer-brand {
+  background-image: linear-gradient(
+    100deg,
+    #8f0f15 0%,
+    #ff4d55 22%,
+    #ffd9da 50%,
+    #ff4d55 78%,
+    #8f0f15 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: shimmer 3.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer-brand {
+    animation: none;
+  }
+}
+
+/* Grano de película sobre todo el sitio: los fondos negros dejan de
+   verse planos. Sólo textura — no intercepta clics (pointer-events). */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
 /* Título hueco (solo contorno), como el lettering del cartel del local */
 @utility text-outline {
   color: transparent;

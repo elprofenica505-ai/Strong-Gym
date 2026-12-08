@@ -12,7 +12,10 @@ export function Testimonials({ locale }: { locale: Locale }) {
   if (dict.testimonials.items.length === 0) return null;
 
   return (
-    <Section id="opiniones" className="border-b border-white/10 bg-night">
+    <Section
+      id="opiniones"
+      className="border-b border-white/10 bg-night bg-[radial-gradient(900px_420px_at_50%_115%,rgba(216,26,34,0.16),transparent_70%)]"
+    >
       <SectionHeading
         light
         title={dict.testimonials.title}

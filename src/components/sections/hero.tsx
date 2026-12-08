@@ -143,7 +143,7 @@ export function Hero({
             <Reveal delay={80}>
               <h1 className="display-xl mt-6 text-[3.25rem] leading-[0.86] sm:text-[4.5rem] lg:text-[6.5rem] xl:text-[7.5rem]">
                 <span className="block text-white">{dict.hero.titleTop}</span>
-                <span className="block text-gradient-brand">{dict.hero.titleAccent}</span>
+                <span className="block text-shimmer-brand">{dict.hero.titleAccent}</span>
                 <span className="block text-white/35">{dict.hero.titleBottom}</span>
               </h1>
             </Reveal>
@@ -178,13 +178,14 @@ export function Hero({
               </div>
             </Reveal>
 
-            {/* Datos reales del gimnasio */}
+            {/* Datos reales del gimnasio, en tarjetas de vidrio */}
             <Reveal delay={320}>
-              <dl
-                className={`mt-12 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-7 border-t border-white/15 pt-8 sm:gap-x-4 ${showBoxing ? "sm:grid-cols-4" : "sm:grid-cols-2"}`}
-              >
+              <dl className="mt-12 flex max-w-2xl flex-wrap gap-3">
                 {stats.map((stat) => (
-                  <div key={stat.label}>
+                  <div
+                    key={stat.label}
+                    className="min-w-[9.5rem] flex-1 rounded-2xl border border-white/12 bg-white/[0.06] px-5 py-4 backdrop-blur-md transition-colors duration-300 hover:border-brand/45 hover:bg-white/[0.09]"
+                  >
                     <dt className="sr-only">{stat.label}</dt>
                     <dd>
                       <span className="display-xl block text-[1.75rem] text-brand sm:text-[2rem]">

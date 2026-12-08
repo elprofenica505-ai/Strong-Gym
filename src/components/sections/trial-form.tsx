@@ -75,7 +75,10 @@ export function TrialForm() {
   }
 
   return (
-    <Section id="clase-de-prueba" className="border-b border-line bg-cloud">
+    <Section
+      id="clase-de-prueba"
+      className="border-b border-line bg-cloud bg-[radial-gradient(900px_380px_at_88%_-10%,rgba(216,26,34,0.15),transparent_65%)]"
+    >
       <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
         {/* Copy + beneficios */}
         <Reveal>
@@ -86,7 +89,7 @@ export function TrialForm() {
 
           <h2 className="display-xl mt-4 text-[2rem] leading-[0.92] text-ink sm:text-[2.75rem] lg:text-[3.25rem]">
             <span className="block">{dict.trial.titleTop}</span>
-            <span className="block text-gradient-brand">
+            <span className="block text-shimmer-brand">
               {dict.trial.titleAccent}
             </span>
           </h2>

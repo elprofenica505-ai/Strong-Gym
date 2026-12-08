@@ -40,7 +40,10 @@ export async function Plans({
   );
 
   return (
-    <Section id="planes" className="border-b border-line">
+    <Section
+      id="planes"
+      className="border-b border-line bg-night bg-[radial-gradient(1000px_420px_at_50%_-15%,rgba(216,26,34,0.18),transparent_70%)]"
+    >
       <SectionHeading
         title={dict.plans.title}
         subtitle={dict.plans.subtitle}
@@ -93,7 +96,7 @@ export async function Plans({
                   "relative flex h-full flex-col rounded-3xl border p-6 transition-all duration-300 hover:-translate-y-1 sm:p-7",
                   plan.is_popular
                     ? "glow-brand border-brand/50 bg-gradient-to-b from-brand-soft to-card"
-                    : "border-line bg-card shadow-[0_18px_50px_-38px_rgba(216,26,34,0.45)] hover:border-brand/40",
+                    : "border-line bg-card shadow-[0_18px_50px_-38px_rgba(216,26,34,0.45)] hover:border-brand/50 hover:shadow-[0_28px_70px_-30px_rgba(216,26,34,0.6)]",
                 )}
               >
                 {plan.is_popular ? (
