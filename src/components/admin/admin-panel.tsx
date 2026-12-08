@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import {
   BadgeCheck,
+  Bot,
   CalendarClock,
   CalendarDays,
   Check,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { LeadsInbox } from "@/components/admin/leads-inbox";
+import { ArmInbox } from "@/components/admin/arm-inbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { accentOnDark, cn } from "@/lib/utils";
@@ -76,7 +78,13 @@ interface Props {
   canManageClasses: boolean;
 }
 
-type Tab = "overview" | "bookings" | "messages" | "classes" | "leads";
+type Tab =
+  | "overview"
+  | "bookings"
+  | "messages"
+  | "classes"
+  | "leads"
+  | "arm";
 type Notice = { tone: "ok" | "error"; text: string } | null;
 type BookingSaving = { id: string; status: StaffBookingTargetStatus } | null;
 type MessageSaving = { id: string; isRead: boolean } | null;
@@ -96,6 +104,8 @@ export function AdminPanel({
   const [tab, setTab] = useState<Tab>("overview");
   // Embudo de ventas: badge de «seguimiento pendiente» y avance de prospectos.
   const [leadsPending, setLeadsPending] = useState(0);
+  // Asistente ARM: hilos con mensajes sin leer del equipo.
+  const [armUnread, setArmUnread] = useState(0);
   const [prospectIds, setProspectIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -110,6 +120,24 @@ export function AdminPanel({
         if (alive && typeof data?.pendingFollowUp === "number") {
           setLeadsPending(data.pendingFollowUp);
         }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let alive = true;
+    fetch("/api/admin/arm", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { threads?: { staff_unread?: number }[] } | null) => {
+        if (!alive || !Array.isArray(data?.threads)) return;
+        const pendientes = data.threads.filter(
+          (h) => (h.staff_unread ?? 0) > 0,
+        ).length;
+        setArmUnread(pendientes);
       })
       .catch(() => undefined);
     return () => {
@@ -533,6 +561,12 @@ export function AdminPanel({
       label: dict.admin.tabs.leads,
       Icon: Target,
       badge: leadsPending,
+    },
+    {
+      id: "arm",
+      label: dict.admin.tabs.arm,
+      Icon: Bot,
+      badge: armUnread,
     },
   ];
 
@@ -1038,6 +1072,11 @@ export function AdminPanel({
       {/* --- Ventas: interesados del embudo --- */}
       {tab === "leads" ? (
         <LeadsInbox isDemo={isDemo} onPendingChange={setLeadsPending} />
+      ) : null}
+
+      {/* --- Asistente ARM: bandeja y configuración --- */}
+      {tab === "arm" ? (
+        <ArmInbox isDemo={isDemo} onUnreadChange={setArmUnread} />
       ) : null}
 
       {/* --- Clases --- */}
