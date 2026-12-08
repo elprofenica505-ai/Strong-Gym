@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Reveal } from "@/components/ui/reveal";
 import { Section } from "@/components/ui/section";
+import Image from "next/image";
 
 type FormState = "idle" | "sending" | "sent" | "error" | "tooFast";
 
@@ -121,6 +122,27 @@ export function TrialForm() {
               );
             })}
           </ul>
+
+          {/* Vida real del gimnasio: tres fotos con color que despierta
+              al pasar el mouse */}
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {["/images/sala2.jpg", "/images/cambio.jpg", "/images/abs.jpg"].map(
+              (src) => (
+                <figure
+                  key={src}
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-line"
+                >
+                  <Image
+                    src={src}
+                    alt=""
+                    fill
+                    sizes="(max-width: 1024px) 33vw, 15vw"
+                    className="object-cover saturate-[0.85] transition-all duration-500 group-hover:scale-110 group-hover:saturate-[1.1]"
+                  />
+                </figure>
+              ),
+            )}
+          </div>
         </Reveal>
 
         {/* Formulario */}

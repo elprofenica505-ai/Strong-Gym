@@ -38,6 +38,7 @@ export function SiteHeader({
   // El personal no reserva clases: no se muestra el botón de reserva en el encabezado.
   const staff = user?.role === "admin" || user?.role === "superadmin" || user?.role === "cashier" || user?.role === "trainer";
   const [scrolled, setScrolled] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [abierto, setAbierto] = useState<boolean | null>(null);
 
@@ -51,7 +52,12 @@ export function SiteHeader({
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+      const max =
+        document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(window.scrollY / max, 1) : 0);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -80,6 +86,12 @@ export function SiteHeader({
           : "border-line-soft",
       )}
     >
+      {/* Barra de progreso de lectura: acompaña el scroll en toda la página */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-gradient-to-r from-brand via-brand-300 to-brand-300"
+        style={{ transform: `scaleX(${progress})` }}
+        aria-hidden="true"
+      />
       <div className="container-x">
         <div className="flex h-16 items-center justify-between gap-3 sm:h-18">
           <div className="flex items-center gap-2">

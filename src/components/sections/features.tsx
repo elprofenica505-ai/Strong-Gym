@@ -3,6 +3,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
+import { GymPhoto } from "@/components/ui/gym-photo";
 import {
   BOXING_CLASS_SLUG,
   ZUMBA_CLASS_SLUG,
@@ -52,6 +53,25 @@ export function Features({
         title={dict.features.title}
         subtitle={subtitle}
       />
+
+      <Reveal delay={60} className="mt-10 sm:mt-14">
+        <figure className="group relative h-48 overflow-hidden rounded-3xl border border-white/10 sm:h-60 lg:h-72">
+          <GymPhoto
+            src="/images/sala1.jpg"
+            alt=""
+            sizes="(max-width: 1024px) 100vw, 1200px"
+            className="object-cover object-center saturate-[0.85] transition-all duration-700 group-hover:scale-[1.04] group-hover:saturate-[1.1]"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-night/85 via-night/25 to-transparent"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-[radial-gradient(600px_220px_at_15%_100%,rgba(216,26,34,0.35),transparent_70%)]"
+            aria-hidden="true"
+          />
+        </figure>
+      </Reveal>
 
       <div className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ item, index }) => {

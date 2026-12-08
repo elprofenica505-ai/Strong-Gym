@@ -93,6 +93,28 @@ export function Hero({
     (_, index) => showBoxing || (index !== 1 && index !== 3),
   );
 
+  /* Parallax suave de la foto: al hacer scroll la imagen se desplaza
+     más lento que la página (profundidad). Sin JS ni con «reducir
+     movimiento» la foto queda fija. */
+  const [parallax, setParallax] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() =>
+        setParallax(Math.min(window.scrollY, 700)),
+      );
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <section className="relative isolate overflow-hidden bg-night">
       {/* Fondo */}
@@ -107,6 +129,9 @@ export function Hero({
             priority
             sizes="100vw"
             className="object-cover object-center opacity-70"
+            style={{
+              transform: `translateY(${parallax * 0.06}px) scale(1.12)`,
+            }}
           />
         ) : null}
 
@@ -161,7 +186,7 @@ export function Hero({
                 <ButtonLink
                   href={`/${locale}#clase-de-prueba`}
                   size="lg"
-                  className="w-full sm:w-auto"
+                  className="w-full animate-pulse-ring sm:w-auto"
                 >
                   <CalendarCheck className="size-4.5" aria-hidden="true" />
                   {dict.hero.primary}
