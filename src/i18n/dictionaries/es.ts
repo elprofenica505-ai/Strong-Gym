@@ -578,6 +578,7 @@ const es = {
       bookingsWeek: "Reservas esta semana",
       members: "Clientes registrados",
       messages: "Consultas sin leer",
+      followUp: "Seguimiento pendiente",
       occupancy: "Ocupación media",
     },
     tabs: {
@@ -585,6 +586,7 @@ const es = {
       bookings: "Reservas",
       messages: "Consultas",
       classes: "Clases",
+      leads: "Ventas",
     },
     table: {
       member: "Cliente",
@@ -660,6 +662,48 @@ const es = {
       offline:
         "Sin conexión. No confirmamos la generación; revisá Horarios antes de reintentar.",
       adminOnly: "Solo la administración puede generar sesiones futuras.",
+    },
+    leads: {
+      title: "Interesados del embudo",
+      loading: "Cargando interesados…",
+      empty:
+        "Todavía no hay interesados. Quien complete el formulario de la portada aparece acá al instante.",
+      error: "No se pudieron cargar los interesados. Probá de nuevo.",
+      all: "Todos",
+      status: {
+        nuevo: "Nuevo",
+        contactado: "Contactado",
+        interesado: "Interesado",
+        visitado: "Visitado",
+        cliente: "Cliente",
+        descartado: "Descartado",
+      },
+      source: {
+        landing: "Portada",
+        whatsapp: "WhatsApp",
+        manual: "Manual",
+        asistente: "Asistente",
+      },
+      followUpLabel: "Seguimiento",
+      followUpPlaceholder: "Sin fecha",
+      clearFollowUp: "Quitar fecha",
+      notesLabel: "Notas",
+      save: "Guardar",
+      saved: "Guardado",
+      saveFailed: "No se guardó. Probá de nuevo.",
+      convert: "Convertir a cliente",
+      converting: "Convirtiendo…",
+      converted: "Lead marcado como cliente.",
+      alreadyClient:
+        "Ese teléfono ya tenía ficha: el lead queda como cliente.",
+      convertFailed: "No se pudo crear la ficha. Probá de nuevo.",
+      prospectOk: "Pasado a prospecto.",
+      prospectFailed: "No se pudo pasar a prospecto.",
+      toProspect: "A prospecto",
+      needPhone:
+        "Ese mensaje no tiene teléfono: agregalo a la consulta antes de pasarlo a prospecto.",
+      pendingToday: "seguimiento de hoy",
+      call: "Llamar",
     },
     empty: {
       bookings: "Todavía no hay reservas registradas.",

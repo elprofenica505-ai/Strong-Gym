@@ -24,7 +24,7 @@
 --
 -- Reversión:
 --   drop function public.embudo_guardar_lead(text,text,text,text,text,text);
---   drop function public.embudo_marcar(uuid,text,date,text);
+--   drop function public.embudo_marcar(uuid,text,date,text,boolean);
 --   drop table public.embudo_leads;
 
 begin;
@@ -152,10 +152,11 @@ $$;
  * Sólo personal con MFA; el validador de estado vive acá, no en el cliente.
  */
 create or replace function public.embudo_marcar(
-  p_id             uuid,
-  p_status         text,
-  p_next_follow_up date default null,
-  p_notes          text default null
+  p_id                uuid,
+  p_status            text,
+  p_next_follow_up    date default null,
+  p_notes             text default null,
+  p_clear_follow_up   boolean default false
 ) returns void
 language plpgsql
 security definer
@@ -175,7 +176,10 @@ begin
 
   update public.embudo_leads
      set status         = p_status,
-         next_follow_up = coalesce(p_next_follow_up, next_follow_up),
+         next_follow_up = case
+                            when p_clear_follow_up then null
+                            else coalesce(p_next_follow_up, next_follow_up)
+                          end,
          notes          = coalesce(p_notes, notes),
          updated_at     = now()
    where id = p_id;
@@ -190,9 +194,9 @@ revoke all on function public.embudo_guardar_lead(text,text,text,text,text,text)
 grant execute on function public.embudo_guardar_lead(text,text,text,text,text,text)
   to anon, authenticated;
 
-revoke all on function public.embudo_marcar(uuid,text,date,text)
+revoke all on function public.embudo_marcar(uuid,text,date,text,boolean)
   from public, anon;
-grant execute on function public.embudo_marcar(uuid,text,date,text)
+grant execute on function public.embudo_marcar(uuid,text,date,text,boolean)
   to authenticated;
 
 notify pgrst, 'reload schema';

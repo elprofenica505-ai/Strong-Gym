@@ -206,6 +206,36 @@ check(
   marcado.status === "contactado" && marcado.notes === "Llamado el lunes",
 );
 
+await rpcAs(admin, "aal2", "embudo_marcar", [
+  anaId,
+  "contactado",
+  "2026-12-15",
+]);
+check(
+  "embudo_marcar agenda una fecha de seguimiento",
+  (
+    await row("select next_follow_up::text as d from public.embudo_leads where id = $1", [
+      anaId,
+    ])
+  ).d === "2026-12-15",
+);
+
+await rpcAs(admin, "aal2", "embudo_marcar", [
+  anaId,
+  "contactado",
+  null,
+  null,
+  true,
+]);
+check(
+  "embudo_marcar puede quitar la fecha de seguimiento",
+  (
+    await row("select next_follow_up from public.embudo_leads where id = $1", [
+      anaId,
+    ])
+  ).next_follow_up === null,
+);
+
 await denied(
   "embudo_marcar rechaza estados inventados",
   rpcAs(admin, "aal2", "embudo_marcar", [anaId, "volando"]),

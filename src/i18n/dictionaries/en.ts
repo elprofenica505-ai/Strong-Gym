@@ -575,6 +575,7 @@ const en = {
       bookingsWeek: "Bookings this week",
       members: "Registered members",
       messages: "Unread enquiries",
+      followUp: "Follow-ups due",
       occupancy: "Average occupancy",
     },
     tabs: {
@@ -582,6 +583,7 @@ const en = {
       bookings: "Bookings",
       messages: "Enquiries",
       classes: "Classes",
+      leads: "Sales",
     },
     table: {
       member: "Member",
@@ -654,6 +656,47 @@ const en = {
       offline:
         "No connection. Generation was not confirmed; check the schedule before retrying.",
       adminOnly: "Only an administrator can generate future sessions.",
+    },
+    leads: {
+      title: "Sales pipeline",
+      loading: "Loading leads…",
+      empty:
+        "No leads yet. Anyone who fills in the homepage form shows up here instantly.",
+      error: "Leads could not be loaded. Try again.",
+      all: "All",
+      status: {
+        nuevo: "New",
+        contactado: "Contacted",
+        interesado: "Interested",
+        visitado: "Visited",
+        cliente: "Client",
+        descartado: "Discarded",
+      },
+      source: {
+        landing: "Homepage",
+        whatsapp: "WhatsApp",
+        manual: "Manual",
+        asistente: "Assistant",
+      },
+      followUpLabel: "Follow-up",
+      followUpPlaceholder: "No date",
+      clearFollowUp: "Clear date",
+      notesLabel: "Notes",
+      save: "Save",
+      saved: "Saved",
+      saveFailed: "Not saved. Try again.",
+      convert: "Convert to client",
+      converting: "Converting…",
+      converted: "Lead marked as client.",
+      alreadyClient: "That phone already had a file: the lead is now a client.",
+      convertFailed: "The client file could not be created. Try again.",
+      prospectOk: "Moved to prospects.",
+      prospectFailed: "Could not move to prospects.",
+      toProspect: "To prospect",
+      needPhone:
+        "That enquiry has no phone: add one before moving it to prospects.",
+      pendingToday: "follow-up due today",
+      call: "Call",
     },
     empty: {
       bookings: "No bookings recorded yet.",

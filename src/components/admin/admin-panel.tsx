@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers/app-provider";
 import {
   BadgeCheck,
+  CalendarClock,
   CalendarDays,
   Check,
   LayoutDashboard,
@@ -12,11 +13,13 @@ import {
   Mail,
   MessageSquare,
   ShieldAlert,
+  Target,
   TrendingUp,
   Users,
   X,
 } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
+import { LeadsInbox } from "@/components/admin/leads-inbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { accentOnDark, cn } from "@/lib/utils";
@@ -73,7 +76,7 @@ interface Props {
   canManageClasses: boolean;
 }
 
-type Tab = "overview" | "bookings" | "messages" | "classes";
+type Tab = "overview" | "bookings" | "messages" | "classes" | "leads";
 type Notice = { tone: "ok" | "error"; text: string } | null;
 type BookingSaving = { id: string; status: StaffBookingTargetStatus } | null;
 type MessageSaving = { id: string; isRead: boolean } | null;
@@ -91,6 +94,28 @@ export function AdminPanel({
   const { toast } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
+  // Embudo de ventas: badge de «seguimiento pendiente» y avance de prospectos.
+  const [leadsPending, setLeadsPending] = useState(0);
+  const [prospectIds, setProspectIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [prospectSaving, setProspectSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let alive = true;
+    fetch("/api/admin/leads", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { pendingFollowUp?: number } | null) => {
+        if (alive && typeof data?.pendingFollowUp === "number") {
+          setLeadsPending(data.pendingFollowUp);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isDemo]);
 
   // Solo se guardan los cambios ya confirmados por el servidor. El resto
   // sigue mostrando el estado que vino de la base en `bookings`.
@@ -412,6 +437,41 @@ export function AdminPanel({
     (b) => formatDateNumeric(new Date(b.startsAt), "es") === todayISO,
   ).length;
 
+  /** «Pasar a prospecto»: copia la consulta al embudo (idempotente por teléfono). */
+  async function passToProspect(message: ContactMessage) {
+    const digits = (message.phone ?? "").replace(/\D/g, "");
+    if (digits.length < 6) {
+      toast(dict.admin.leads.needPhone, "error");
+      return;
+    }
+    setProspectSaving(message.id);
+    try {
+      const res = await fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "from-message", messageId: message.id }),
+      });
+      if (res.ok) {
+        setProspectIds((prev) => new Set(prev).add(message.id));
+        toast(dict.admin.leads.prospectOk, "success");
+        const summary = await fetch("/api/admin/leads", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        if (typeof summary?.pendingFollowUp === "number") {
+          setLeadsPending(summary.pendingFollowUp);
+        }
+      } else if (res.status === 422) {
+        toast(dict.admin.leads.needPhone, "error");
+      } else {
+        toast(dict.admin.leads.prospectFailed, "error");
+      }
+    } catch {
+      toast(dict.admin.leads.prospectFailed, "error");
+    } finally {
+      setProspectSaving(null);
+    }
+  }
+
   const startOfWeek = useMemo(() => {
     const day = now.getDay();
     const diff = day === 0 ? 6 : day - 1;
@@ -446,6 +506,11 @@ export function AdminPanel({
       value: unreadCount,
       Icon: Mail,
     },
+    {
+      label: dict.admin.stats.followUp,
+      value: leadsPending,
+      Icon: CalendarClock,
+    },
   ];
 
   const tabs: {
@@ -463,6 +528,12 @@ export function AdminPanel({
       badge: unreadCount,
     },
     { id: "classes", label: dict.admin.tabs.classes, Icon: BadgeCheck },
+    {
+      id: "leads",
+      label: dict.admin.tabs.leads,
+      Icon: Target,
+      badge: leadsPending,
+    },
   ];
 
   return (
@@ -903,6 +974,33 @@ export function AdminPanel({
 
                       <button
                         type="button"
+                        disabled={
+                          isDemo ||
+                          prospectSaving !== null ||
+                          prospectIds.has(message.id)
+                        }
+                        onClick={() => void passToProspect(message)}
+                        aria-busy={prospectSaving === message.id}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.6875rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                          prospectIds.has(message.id)
+                            ? "border-ok/50 text-ok"
+                            : "border-brand/50 text-brand-300 hover:bg-brand/10",
+                        )}
+                      >
+                        {prospectSaving === message.id ? (
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {prospectIds.has(message.id)
+                          ? `✓ ${dict.admin.leads.toProspect}`
+                          : dict.admin.leads.toProspect}
+                      </button>
+
+                      <button
+                        type="button"
                         disabled={isDemo || messageSaving !== null}
                         onClick={() =>
                           void updateMessageRead(message, !isRead)
@@ -935,6 +1033,11 @@ export function AdminPanel({
             })
           )}
         </div>
+      ) : null}
+
+      {/* --- Ventas: interesados del embudo --- */}
+      {tab === "leads" ? (
+        <LeadsInbox isDemo={isDemo} onPendingChange={setLeadsPending} />
       ) : null}
 
       {/* --- Clases --- */}
