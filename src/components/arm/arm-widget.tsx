@@ -241,10 +241,11 @@ export function ArmWidget() {
         : [];
 
   // Con chat abierto no hay robot flotante: el panel (con el robot en la
-  // cabecera) ocupa su lugar. Al cerrar, vuelve el mismo robot flotante.
+  // cabecera) se muestra CENTRADO en la pantalla. Al cerrar, vuelve el
+  // mismo robot flotante.
   if (abierto) {
     return (
-      <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6 motion-safe:animate-rise">
+      <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center p-4 motion-safe:animate-rise">
         <div className="pointer-events-auto h-[min(30rem,calc(100dvh-8rem))] w-[min(22rem,calc(100vw-2rem))]">
           <ArmChat
             assistantName={assistantName}
@@ -266,7 +267,7 @@ export function ArmWidget() {
     : undefined;
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-40 motion-safe:animate-rise">
+    <div className="pointer-events-none fixed top-0 left-0 z-40 motion-safe:animate-rise">
       <ArmBubble
         abierto={false}
         onToggle={alternar}
@@ -325,7 +326,7 @@ export function ArmBubble({
       aria-label={abierto ? dict.arm.close : robotLabel ?? dict.arm.open}
       style={{ touchAction: "none", ...style }}
       className={[
-        "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand shadow-xl shadow-black/40 transition hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         drifting ? "motion-safe:animate-arm-roam" : "",
       ]
         .filter(Boolean)

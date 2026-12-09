@@ -96,36 +96,32 @@
 }
 
 /* ---- Movimiento del robot ARM (imagen personalizada) ----
-   Recorrido por TODA la pantalla: barre un área amplia (de lado a lado,
-   con leve subida/bajada) dentro del área segura, sin salir del viewport
-   y sin tapar header/CTA/menú. Sólo transforms (GPU, sin reflow) → no
-   retrasa ni afecta botones. El robot sigue clickeable: el movimiento no
-   impide tocarlo. Respeta prefers-reduced-motion (motion-safe). */
+   Recorrido por TODA LA PANTALLA, INCLUSIVE LA PARTE SUPERIOR: barre el
+   perímetro completo del viewport (las cuatro esquinas + centro) con
+   leve rotación. La base del robot está en la esquina superior izquierda
+   y el recorrido alcanza la derecha, la parte inferior e incluso el centro,
+   sin salir del viewport. Sólo transforms (GPU, sin reflow) → no retrasa
+   ni afecta botones. El robot sigue clickeable: el movimiento no impide
+   tocarlo. Respeta prefers-reduced-motion (motion-safe). */
 @keyframes arm-roam {
   0%,
   100% {
-    transform: translateX(0) translateY(0) rotate(-2deg);
+    transform: translateX(0) translateY(0) rotate(-3deg);
   }
-  12% {
-    transform: translateX(-38vw) translateY(-4vh) rotate(0deg);
+  22% {
+    transform: translateX(calc(100vw - 56px)) translateY(0) rotate(2deg);
   }
-  24% {
-    transform: translateX(-70vw) translateY(-12vh) rotate(2deg);
+  44% {
+    transform: translateX(calc(100vw - 56px))
+      translateY(calc(100dvh - 56px - 0.25rem)) rotate(-2deg);
   }
-  36% {
-    transform: translateX(-70vw) translateY(-24vh) rotate(0deg);
+  66% {
+    transform: translateX(0)
+      translateY(calc(100dvh - 56px - 0.25rem)) rotate(3deg);
   }
-  48% {
-    transform: translateX(-38vw) translateY(-30vh) rotate(-2deg);
-  }
-  60% {
-    transform: translateX(0) translateY(-24vh) rotate(0deg);
-  }
-  72% {
-    transform: translateX(38vw) translateY(-12vh) rotate(2deg);
-  }
-  84% {
-    transform: translateX(38vw) translateY(-4vh) rotate(0deg);
+  88% {
+    transform: translateX(calc(50vw - 28px))
+      translateY(calc(50dvh - 28px)) rotate(0deg);
   }
 }
 
