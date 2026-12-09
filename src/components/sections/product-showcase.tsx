@@ -142,6 +142,9 @@ export function ProductShowcase({
    *    velocidad: no detienen el movimiento continuo, solo accionan.
    */
   const AUTO_VEL = 0.12; // deg/frame del movimiento ambiente
+  /** Sensibilidad del arrastre (deg por px). Mayor = más "agarre": con
+   *  un arrastre breve se avanza fácilmente al siguiente producto. */
+  const DRAG_SENS = 0.7;
   useEffect(() => {
     if (count <= 1 || reduceMotion || dragging) return;
     let raf = 0;
@@ -198,14 +201,14 @@ export function ProductShowcase({
     const dx = e.clientX - dragStart.current.x;
     if (!dragMovedRef.current && Math.abs(dx) < TAP_UMBRAL) return;
     dragMovedRef.current = true;
-    const next = dragStart.current.rotation + dx * 0.4;
+    const next = dragStart.current.rotation + dx * DRAG_SENS;
     setRotation(next);
     // VELOCIDAD para la inercia al soltar: deg/frame (normalizado a 16ms).
     const now = performance.now();
     const ddt = now - dragStart.current.lastT;
     if (ddt > 0) {
       const ddx = e.clientX - dragStart.current.lastX;
-      velocityRef.current = (ddx * 0.4 * 16) / ddt;
+      velocityRef.current = (ddx * DRAG_SENS * 16) / ddt;
       dragStart.current.lastX = e.clientX;
       dragStart.current.lastT = now;
     }
@@ -217,7 +220,7 @@ export function ProductShowcase({
     // INERCIA: conservar la velocidad del último movimiento (limitada)
     // para que el carrusel siga girando y se apague con fricción. No
     // hay snap ni pausa: el movimiento continuo no se detiene.
-    velocityRef.current = Math.max(-7, Math.min(7, velocityRef.current));
+    velocityRef.current = Math.max(-9, Math.min(9, velocityRef.current));
   };
 
   /* Evita que, tras un arrastre, el click posterior active el botón
