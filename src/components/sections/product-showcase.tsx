@@ -35,6 +35,14 @@ interface ShowcaseText {
 }
 
 /**
+ * Plantilla del mensaje WhatsApp con un marcador `{name}` que se
+ * reemplaza por el nombre del producto. Se pasa como **string** (no
+ * como función) porque cruza la frontera Server → Client y Next.js no
+ * puede serializar funciones en el payload RSC: pasar una función
+ * disparaba "error del servidor" al cargar la página.
+ */
+
+/**
  * Vitrina 3D interactiva de la tienda.
  *
  * Los productos se colocan en un carrusel 3D con perspectiva CSS. Se
@@ -63,7 +71,7 @@ export function ProductShowcase({
   locale: Locale;
   text: ShowcaseText;
   mode?: "cart" | "whatsapp";
-  whatsappMsg?: (name: string) => string;
+  whatsappMsg?: string;
 }) {
   const count = products.length;
   // Ángulo entre productos y radio (en %, escalado al tamaño del stage).
@@ -184,7 +192,7 @@ export function ProductShowcase({
   // El producto activo para el panel de detalles.
   const current = products[active];
   const msg = whatsappMsg
-    ? whatsappMsg(current.name)
+    ? whatsappMsg.replace("{name}", current.name)
     : locale === "es"
       ? `Hola, me interesa "${current.name}". ¿Lo tienen disponible?`
       : `Hi, I am interested in "${current.name}". Is it available?`;

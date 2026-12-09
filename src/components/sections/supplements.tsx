@@ -36,10 +36,12 @@ export function Supplements({ locale }: { locale: Locale }) {
     hint: dict.supplements.note,
   };
 
-  const whatsappMsg = (name: string) =>
+  // Plantilla con {name} (string serializable: una función cruzando la
+  // frontera Server → Client causaba "error del servidor" al cargar).
+  const whatsappMsg =
     locale === "es"
-      ? `Hola, quiero consultar precio y disponibilidad de ${name}.`
-      : `Hi, I would like to ask about the price and availability of ${name}.`;
+      ? "Hola, quiero consultar precio y disponibilidad de {name}."
+      : "Hi, I would like to ask about the price and availability of {name}.";
 
   return (
     <Section
