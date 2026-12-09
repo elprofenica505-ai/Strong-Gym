@@ -244,9 +244,10 @@ export function ArmWidget() {
     const dy = e.clientY - drag.startY;
     let nx = drag.baseX + dx;
     let ny = drag.baseY + dy;
-    // Clamar al área segura del viewport (80px = size-20 del botón).
-    const maxX = window.innerWidth - MARGEN - 80;
-    const maxY = window.innerHeight - MARGEN - 80;
+    // Clamar al área segura del viewport (112px = size-28 del botón en
+    // escritorio, el mayor; es seguro para todos los breakpoints).
+    const maxX = window.innerWidth - MARGEN - 112;
+    const maxY = window.innerHeight - MARGEN - 112;
     nx = Math.max(MARGEN, Math.min(maxX, nx));
     ny = Math.max(MARGEN, Math.min(maxY, ny));
     const next = { x: nx, y: ny };
@@ -340,7 +341,13 @@ export function ArmWidget() {
  * Robot flotante único: la imagen del asistente es el botón que abre el
  * chat. Exportado aparte para las pruebas de UI.
  *
- * · Cuando `drifting` se desliza lateralmente (motion-safe).
+ * · El wrapper (del tamaño del círculo) porta la animación de recorrido
+ *   y la posición de arrastre. La etiqueta llamativa 「Asistente Strong
+ *   Gym」 se posciona ABSOLUTA arriba, como placa de nombre, sin aumentar
+ *   el ancho del grupo (así el recorrido sigue calculando con el tamaño
+ *   del círculo y no se sale del viewport).
+ * · El círculo es más grande en escritorio (size responsivo).
+ * · Cuando `drifting` recorre toda la pantalla (motion-safe).
  * · Si `style` trae una posición (arrastre), se respeta y no anima.
  * · `touch-action: none` permite arrastrar sin mover la página.
  */
@@ -367,36 +374,47 @@ export function ArmBubble({
 }) {
   const { dict } = useDictionary();
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      aria-expanded={abierto}
-      aria-controls="arm-panel"
-      aria-label={abierto ? dict.arm.close : robotLabel ?? dict.arm.open}
-      style={{ touchAction: "none", ...style }}
+    <div
       className={[
-        "pointer-events-auto flex size-20 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        "relative inline-flex",
         drifting ? "motion-safe:animate-arm-roam" : "",
       ]
         .filter(Boolean)
         .join(" ")}
+      style={style}
     >
-      {abierto ? (
-        <X aria-hidden="true" className="size-7" />
-      ) : (
-        <Image
-          src={ARM_ROBOT_ICON}
-          alt=""
-          aria-hidden="true"
-          width={56}
-          height={56}
-          className="block"
-        />
-      )}
-    </button>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-8 left-1/2 z-10 w-max max-w-[12rem] -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-3 py-1 text-center text-[0.65rem] font-bold uppercase tracking-wide text-onbrand shadow-lg shadow-black/40 sm:text-sm"
+      >
+        Asistente Strong Gym
+      </span>
+      <button
+        type="button"
+        onClick={onToggle}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        aria-expanded={abierto}
+        aria-controls="arm-panel"
+        aria-label={abierto ? dict.arm.close : robotLabel ?? dict.arm.open}
+        style={{ touchAction: "none" }}
+        className="pointer-events-auto flex size-20 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-24 lg:size-28"
+      >
+        {abierto ? (
+          <X aria-hidden="true" className="size-7" />
+        ) : (
+          <Image
+            src={ARM_ROBOT_ICON}
+            alt=""
+            aria-hidden="true"
+            width={56}
+            height={56}
+            className="block size-14 sm:size-16 lg:size-20"
+          />
+        )}
+      </button>
+    </div>
   );
 }
