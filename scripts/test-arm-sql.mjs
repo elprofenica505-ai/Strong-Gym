@@ -1,5 +1,5 @@
-// Pruebas SQL/RLS del asistente ARM (00101): los 7 casos obligatorios del
-// spec + flujo básico de conversación.
+// Pruebas SQL/RLS del asistente ARM (00101 + 00102): los 7 casos
+// obligatorios del spec + flujo básico de conversación + catálogo público.
 import assert from "node:assert/strict";
 import { createTestDb, actors } from "./helpers/sql-test-db.mjs";
 
@@ -8,6 +8,7 @@ const db = await createTestDb({
     "supabase/migrations/00098_limites_de_abuso.sql",
     "supabase/migrations/00100_ventas_embudo.sql",
     "supabase/migrations/00101_asistente_interno.sql",
+    "supabase/migrations/00102_arm_datos_publicos.sql",
   ],
 });
 const { row, as, rpcAs } = actors(db);
@@ -249,4 +250,46 @@ check(
   ),
 );
 
-console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101)`);
+// -------------------------------------------------------- 00102 catálogo
+// El visitante anónimo SÍ puede leer el catálogo público por RPC.
+const catalogo = await asRole(
+  "anon",
+  "select public.arm_datos_publicos() as c",
+);
+const raw = catalogo.rows[0].c;
+const cat =
+  typeof raw === "string"
+    ? JSON.parse(raw)
+    : { planes: raw.planes ?? [], productos: raw.productos ?? [] };
+check(
+  "8a) anon lee el catálogo público (planes + productos)",
+  Array.isArray(cat.planes) && Array.isArray(cat.productos),
+);
+check(
+  "8b) el catálogo trae precio y NO expone costos ni márgenes",
+  cat.planes.every(
+    (p) =>
+      "price" in p &&
+      "slug" in p &&
+      !("cost" in p) &&
+      !("profit" in p) &&
+      !("attributes" in p),
+  ) &&
+    cat.productos.every(
+      (p) =>
+        "price" in p && "name" in p && !("cost" in p) && !("profit" in p),
+    ),
+);
+const planesActivos = await row(
+  "select count(*)::int as n from public.plans where is_active",
+);
+const productosActivos = await row(
+  "select count(*)::int as n from public.products where status = 'activo'",
+);
+check(
+  "8c) sólo activos: ningún producto inactivo ni plan deshabilitado",
+  cat.planes.length === planesActivos.n &&
+    cat.productos.length === productosActivos.n,
+);
+
+console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101 + 00102)`);

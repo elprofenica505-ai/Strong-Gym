@@ -249,11 +249,31 @@ test("arm (demo): sin Supabase el widget se ve y el bot responde con la semilla"
   assert.ok(body.reply.includes("km 28"));
   assert.ok(!/\d+\s?(USD|NIO|\$)/.test(body.reply));
 
-  // Una pregunta de precios cae en la reserva honesta: jamás una cifra.
+  // Una pregunta de precios muestra el catálogo DEMO (semilla, igual que
+  // el conocimiento): miembros reales del seed, jamás cifras inventadas.
   api = await load({ configured: "false" });
-  res = await api.POST(request({ token: TOKEN, text: "¿Cuánto cuesta?" }));
+  res = await api.POST(request({ token: TOKEN, text: "¿Cuánto cuesta una membresía?" }));
   assert.equal(res.status, 200);
   body = await res.json();
-  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(body.reply));
-  assert.ok(body.reply.includes("WhatsApp") || body.reply.includes("equipo"));
+  assert.ok(body.reply.includes("C$"), "la semilla trae precios");
+  assert.ok(body.reply.includes("membres"), "y no inventa otro dato");
+  assert.ok(!/US\$\s?\d|8\d{3}/.test(body.reply), "ningún precio ajeno al seed");
+
+  // Sin catálogo (datos vacíos) cae en la reserva honesta: jamás una cifra.
+  api = await load({ configured: "false" });
+  const loadBrain = createLoader({
+    "server-only": "export {};",
+    "@/lib/supabase/env": `export const isSupabaseConfigured=true;`,
+  });
+  const brain = await loadBrain("lib/arm/brain.ts");
+  const vacio = brain.responderArm({
+    items: [],
+    ajustes: null,
+    datos: { planes: [], productos: [] },
+    estado: { full_name: null, phone: null },
+    text: "¿Cuánto cuesta?",
+    locale: "es",
+  });
+  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(vacio.reply));
+  assert.ok(vacio.reply.includes("WhatsApp") || vacio.reply.includes("equipo"));
 });

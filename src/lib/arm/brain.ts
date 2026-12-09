@@ -17,6 +17,7 @@ import {
   type Ajustes,
   type ArmLocale,
   type ConocimientoItem,
+  type DatosPublicos,
 } from "./knowledge";
 
 export interface ArmEstado {
@@ -61,14 +62,46 @@ function digitsDe(texto: string): string {
  * Una vuelta del cerebro: decide la respuesta (y si toca avanzar en la
  * captura) sin tocar la base de datos.
  */
+/** Formato de un precio público sin inventarlo: `C$ 1,600` o `US$ 30`. */
+function formatoPrecio(
+  price: number | null | undefined,
+  currency: "NIO" | "USD" | null | undefined,
+): string | null {
+  if (price === null || price === undefined || !Number.isFinite(price)) return null;
+  const symbol = currency === "USD" ? "US$" : "C$";
+  return `${symbol} ${Math.round(price).toLocaleString("es-NI")}`;
+}
+
+/** «/mes» según el periodo del plan (coincide con el `dict` de la portada). */
+function periodoLabel(period: string): string {
+  if (period === "session") return "/ sesión";
+  if (period === "week") return "/ semana";
+  if (period === "fortnight") return "/ quincena";
+  return "/ mes";
+}
+
+function periodLabelEn(period: string): string {
+  if (period === "session") return "/ session";
+  if (period === "week") return "/ week";
+  if (period === "fortnight") return "/ fortnight";
+  return "/ month";
+}
+
+/**
+ * Una vuelta del cerebro: decide la respuesta (y si toca avanzar en la
+ * captura) sin tocar la base de datos. `datos` puede ser vacío: en ese
+ * caso los precios caen en la reserva honesta, jamás en una cifra inventada.
+ */
 export function responderArm(entrada: {
   items: ConocimientoItem[];
   ajustes: Ajustes | null;
   estado: ArmEstado;
   text: string;
   locale: ArmLocale;
+  datos?: DatosPublicos;
 }): ArmResultado {
   const { items, ajustes, estado, text, locale } = entrada;
+  const datos: DatosPublicos = entrada.datos ?? { planes: [], productos: [] };
   const es = locale === "es";
   const reserva = ajustes
     ? es
@@ -140,12 +173,56 @@ export function responderArm(entrada: {
     };
   }
 
-  // 4) Precios: sólo conocimiento configurado; jamás inventa.
-  if (/(precio|cuanto|cuesta|costo|price|how much|cost)/.test(q)) {
-    const respuesta = buscarRespuesta(items, text);
+  // 4) Precios y membresías: prioridad al catálogo REAL (00102); si no
+  //    hay catálogo, al conocimiento configurado; jamás inventa una cifra.
+  if (/(membresia|membresias|cuota|plan de|precio|cuanto|cuesta|costo|price|how much|cost)/.test(q)) {
+    const conoc = buscarRespuesta(items, text);
+
+    if (datos.planes.length > 0) {
+      const lista = datos.planes
+        .slice(0, 6)
+        .map((p) => {
+          const precio = formatoPrecio(p.price, p.currency);
+          const periodo = p.period
+            ? es
+              ? periodoLabel(p.period)
+              : periodLabelEn(p.period)
+            : "";
+          return `${p.name}${precio ? ` — ${precio}${periodo}` : ""}`;
+        })
+        .join(" · ");
+      const pop = datos.planes.some((p) => p.is_popular)
+        ? es
+          ? " El plan más elegido está marcado con ★."
+          : " The most chosen plan is marked with ★."
+        : "";
+      return {
+        reply: es
+          ? `Las membresías que tenemos ahora: ${lista}.${pop} Te ayudo a elegir la que mejor te queda.`
+          : `Our current memberships: ${lista}.${pop} I can help you pick the one that suits you.`,
+      };
+    }
+
     // El conocimiento de suplementos habla de «precios por WhatsApp»; si no
     // hay match específico, reservamos en lugar de armar una cifra.
-    return { reply: respuesta ?? reserva };
+    return { reply: conoc ?? reserva };
+  }
+
+  // 4b) Tienda: catálogo real de productos con precio (00102); sin
+  //     catálogo, conocimiento; jamás inventa una cifra.
+  if (datos.productos.length > 0 && /(producto|productos|tienda|suplemento|proteina|cretina|venden|shop)/.test(q)) {
+    const lista = datos.productos
+      .slice(0, 6)
+      .map((p) => {
+        const precio = formatoPrecio(p.price, p.currency);
+        return `${p.name}${precio ? ` — ${precio}` : ""}`;
+      })
+      .join(" · ");
+    return {
+      reply: es
+        ? `En tienda tenemos: ${lista}. Si quieres algo que no veas, te lo chequeo.`
+        : `In store we have: ${lista}. Ask me about anything else you need.`,
+    };
   }
 
   // 5) Conocimiento configurado (clases, ubicación, tienda, prueba…).

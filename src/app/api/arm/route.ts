@@ -27,8 +27,10 @@ import { responderArm } from "@/lib/arm/brain";
 import {
   cargarAjustes,
   cargarConocimiento,
+  cargarDatosPublicos,
   DEMO_AJUSTES,
   DEMO_CONOCIMIENTO,
+  DEMO_DATOS_PUBLICOS,
   type ArmLocale,
 } from "@/lib/arm/knowledge";
 
@@ -179,6 +181,7 @@ export async function POST(request: Request) {
       const demo = responderArm({
         items: DEMO_CONOCIMIENTO[locale],
         ajustes: DEMO_AJUSTES,
+        datos: DEMO_DATOS_PUBLICOS,
         estado: { full_name: null, phone: null },
         text,
         locale,
@@ -261,14 +264,16 @@ export async function POST(request: Request) {
       });
     }
 
-    const [items, ajustes] = await Promise.all([
+    const [items, ajustes, datos] = await Promise.all([
       cargarConocimiento(db, locale),
       cargarAjustes(db),
+      cargarDatosPublicos(db),
     ]);
 
     const resultado = responderArm({
       items,
       ajustes,
+      datos,
       estado: {
         full_name: hist.contacto.full_name,
         phone: hist.contacto.phone,

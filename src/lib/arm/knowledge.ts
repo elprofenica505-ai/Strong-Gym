@@ -25,6 +25,34 @@ export interface Ajustes {
   hours_en: string;
 }
 
+/**
+ * Datos públicos reales (00102): planes de membresía y productos con
+ * precio, tomados de `plans` y `products`. Sólo campos públicos: nunca
+ * costos, márgenes ni atributos internos. Pueden ser vacíos o nulos
+ * cuando el catálogo no existe o el RPC no responde — el cerebro jamás
+ * inventa una cifra.
+ */
+export interface PlanPublico {
+  slug: string;
+  name: string;
+  price: number | null;
+  currency: "NIO" | "USD";
+  period: string | null;
+  is_popular: boolean;
+}
+
+export interface ProductoPublico {
+  name: string;
+  price: number | null;
+  currency: "NIO" | "USD";
+  category: string;
+}
+
+export interface DatosPublicos {
+  planes: PlanPublico[];
+  productos: ProductoPublico[];
+}
+
 /** Cualquier cliente con `.rpc` (Supabase o el doble de tests). */
 export type RpcClient = {
   rpc: (
@@ -49,6 +77,44 @@ export async function cargarAjustes(db: RpcClient): Promise<Ajustes | null> {
   if (error || !data || typeof data !== "object") return null;
   return data as Ajustes;
 }
+
+/**
+ * Catálogo público de memberships + productos (00102). Devuelto por una
+ * RPC `security definer` que filtra solo campos públicos; el cerebro usa
+ * los precios reales y jamás inventa uno.
+ */
+export async function cargarDatosPublicos(
+  db: RpcClient,
+): Promise<DatosPublicos> {
+  const { data, error } = await db.rpc("arm_datos_publicos");
+  if (error || !data || typeof data !== "object") return { planes: [], productos: [] };
+  const raw = data as { planes?: unknown; productos?: unknown };
+  const planes = Array.isArray(raw.planes) ? (raw.planes as PlanPublico[]) : [];
+  const productos = Array.isArray(raw.productos)
+    ? (raw.productos as ProductoPublico[])
+    : [];
+  return {
+    planes: planes.filter((p) => p && typeof p.name === "string"),
+    productos: productos.filter((p) => p && typeof p.name === "string"),
+  };
+}
+
+/**
+ * Semilla DEMO de catálogo — sólo cuando NO hay Supabase (preview local).
+ * Muestra el mismo formato que la RPC `arm_datos_publicos`; sin Supabase
+ * presente manda siempre la base real editable desde el panel.
+ */
+export const DEMO_DATOS_PUBLICOS: DatosPublicos = {
+  planes: [
+    { slug: "mes", name: "Plan mensual", price: 1600, currency: "NIO", period: "month", is_popular: false },
+    { slug: "trimestral", name: "Plan trimestral", price: 4200, currency: "NIO", period: "month", is_popular: true },
+    { slug: "anual", name: "Plan anual", price: 14400, currency: "NIO", period: "month", is_popular: false },
+  ],
+  productos: [
+    { name: "Proteína Whey", price: 2400, currency: "NIO", category: "suplementos" },
+    { name: "Creatina monohidrato", price: 1800, currency: "NIO", category: "suplementos" },
+  ],
+};
 
 /**
  * Semilla de DEMO — sólo se usa cuando NO hay Supabase configurado (el
