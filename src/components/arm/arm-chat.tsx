@@ -80,6 +80,32 @@ export function ArmChat({
     }
   }
 
+  /** Enviar una sugerencia rápida (sin evento de form). */
+  async function enviarPorSugerencia(texto: string) {
+    const limpio = texto.trim();
+    if (!limpio || enviando) return;
+    setEnviando(true);
+    setError(null);
+    setTexto("");
+    setMensajes((prev) => [...prev, { role: ROL_VISITANTE, text: limpio }]);
+    try {
+      const respuesta = await onSend(limpio);
+      setMensajes((prev) => [...prev, { role: "asistente", text: respuesta }]);
+    } catch (e) {
+      setTexto(limpio);
+      const codigo = e instanceof Error ? e.message : "";
+      setError(
+        codigo.includes("RATE_LIMIT")
+          ? dict.arm.rateLimited
+          : codigo.includes("CANAL_APAGADO") || codigo.includes("CERRADO")
+            ? dict.arm.closedThread
+            : dict.arm.error,
+      );
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <section
       id="arm-panel"
@@ -159,6 +185,26 @@ export function ArmChat({
         ) : null}
         <div ref={finRef} />
       </div>
+
+      {/* Sugerencias rápidas: sólo al iniciar la conversación. */}
+      {mensajes.filter((m) => m.role === ROL_VISITANTE).length === 0 ? (
+        <div className="flex flex-wrap gap-2 border-t border-line px-3 pt-3">
+          {(dict.arm.suggestions ?? []).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                if (enviando) return;
+                setTexto("");
+                void enviarPorSugerencia(s);
+              }}
+              className="rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink transition hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <form
         onSubmit={enviar}
