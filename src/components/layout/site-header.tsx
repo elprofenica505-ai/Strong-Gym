@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "./language-switcher";
 import { Logo } from "./logo";
+import { CartButton } from "@/components/cart/cart-button";
 
 /**
  * Barra superior simplificada: la navegación vive en el panel lateral
@@ -75,6 +76,7 @@ export function SiteHeader({
           </div>
 
           <div className="flex items-center gap-2">
+            <CartButton href={`/${locale}/carrito`} label={dict.cart.title} />
             {abierto !== null ? (
               <span
                 className={cn(

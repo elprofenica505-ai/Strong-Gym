@@ -12,7 +12,7 @@ import { Hero } from "@/components/sections/hero";
 import { Marquee } from "@/components/sections/marquee";
 import { Plans } from "@/components/sections/plans";
 import { Rules } from "@/components/sections/rules";
-import { Supplements } from "@/components/sections/supplements";
+import { Store } from "@/components/sections/store";
 import { Testimonials } from "@/components/sections/testimonials";
 import { MemberSummary } from "@/components/account/member-summary";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -77,7 +77,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <ClassesGrid locale={safeLocale} />
       {visibility.showBoxing ? <Boxing locale={safeLocale} /> : null}
       <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
-      <Supplements locale={safeLocale} />
+      <Store locale={safeLocale} />
       <Gallery locale={safeLocale} />
       <Community locale={safeLocale} />
       <Testimonials locale={safeLocale} />
