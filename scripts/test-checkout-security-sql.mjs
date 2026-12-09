@@ -45,9 +45,9 @@ await db.exec("create or replace function public.plan_validity_terms(p_plan text
 await db.exec("create or replace function public.finance_record_movement(p_request uuid, p_kind text, p_client uuid, p_amount numeric, p_currency text, p_method text, p_account text, p_concept text, p_fx numeric, p_category text default null) returns uuid language sql security definer set search_path to public, pg_temp as $$ insert into _stub_fin(count) values (1); select gen_random_uuid(); $$;");
 await db.exec("create or replace function public.plan_register_segment(p_client uuid, p_plan text, p_amount numeric, p_currency text, p_request uuid, p_transaction uuid, p_source text) returns jsonb language sql security definer set search_path to public, pg_temp as $$ insert into _stub_seg(count) values (1); select jsonb_build_object('ok', true); $$;");
 
-await db.exec(sql('supabase/migrations/00102_tienda_publica.sql'));
-await db.exec(sql('supabase/migrations/00103_embudo_stock_validado.sql'));
-ok('00102+00103 se aplican sobre la cadena sin error', true);
+await db.exec(sql('supabase/migrations/00104_tienda_publica.sql'));
+await db.exec(sql('supabase/migrations/00105_embudo_stock_validado.sql'));
+ok('00104+00105 se aplican sobre la cadena sin error', true);
 
 // Datos: producto, plan, método de pago, cuenta NIO, embudo_config.
 await db.exec(`insert into public.products (id, name, category, status, cost, price, stock_min) values

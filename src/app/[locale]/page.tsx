@@ -13,7 +13,9 @@ import { Marquee } from "@/components/sections/marquee";
 import { Plans } from "@/components/sections/plans";
 import { Rules } from "@/components/sections/rules";
 import { Store } from "@/components/sections/store";
+import { Supplements } from "@/components/sections/supplements";
 import { Testimonials } from "@/components/sections/testimonials";
+import { TrialForm } from "@/components/sections/trial-form";
 import { MemberSummary } from "@/components/account/member-summary";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
@@ -69,6 +71,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         showBoxing={visibility.showBoxing}
         showZumba={visibility.showZumba}
       />
+      {/* Captación primero: el formulario de clase de prueba crea el lead. */}
+      <TrialForm />
+      {/* Venta: membresías y, enseguida, la tienda (segundo ingreso). */}
+      <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
+      <Supplements locale={safeLocale} />
+      <Testimonials locale={safeLocale} />
       <Features
         locale={safeLocale}
         showBoxing={visibility.showBoxing}
@@ -80,7 +88,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <Store locale={safeLocale} />
       <Gallery locale={safeLocale} />
       <Community locale={safeLocale} />
-      <Testimonials locale={safeLocale} />
       <Coaches locale={safeLocale} showBoxing={visibility.showBoxing} />
       <Rules locale={safeLocale} />
       <Faq

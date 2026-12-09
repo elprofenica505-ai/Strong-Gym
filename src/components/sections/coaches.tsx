@@ -44,7 +44,6 @@ export async function Coaches({
   return (
     <Section id="equipo" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.coaches}
         title={dict.coaches.title}
         subtitle={
           showBoxing ? dict.coaches.subtitle : dict.coaches.subtitleGeneral

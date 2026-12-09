@@ -1,15 +1,71 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown, MapPin, MessageCircle } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CalendarCheck, ChevronDown, MapPin } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
-import { whatsappLink } from "@/config/site";
 import {
   selectPublicDisciplineText,
   type PublicDisciplineVisibility,
 } from "@/lib/public-disciplines";
+
+function subscribeReduceMotion(callback: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+/**
+ * Cuenta desde0 hasta el valor real cuando el dato entra en pantalla.
+ * El HTML inicial (SSR) ya trae el valor final: sin JS, o con «reducir
+ * movimiento», se ve correcto de entrada.
+ */
+function StatValue({ value }: { value: string }) {
+  const reduceMotion = useSyncExternalStore(
+    subscribeReduceMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+  const [shown, setShown] = useState(value);
+  const ref = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    const match = /^(\$?)(\d+)$/.exec(value);
+    if (!match || reduceMotion) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const prefix = match[1];
+    const target = Number(match[2]);
+    let frame = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        const start = performance.now();
+        const duration = 700;
+        setShown(`${prefix}0`);
+        const tick = (now: number) => {
+          const progress = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          setShown(`${prefix}${Math.round(target * eased)}`);
+          if (progress < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value, reduceMotion]);
+
+  return <span ref={ref}>{shown}</span>;
+}
 
 /**
  * Portada: la foto real de la fachada de noche, con la banderola roja
@@ -37,6 +93,28 @@ export function Hero({
     (_, index) => showBoxing || (index !== 1 && index !== 3),
   );
 
+  /* Parallax suave de la foto: al hacer scroll la imagen se desplaza
+     más lento que la página (profundidad). Sin JS ni con «reducir
+     movimiento» la foto queda fija. */
+  const [parallax, setParallax] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() =>
+        setParallax(Math.min(window.scrollY, 700)),
+      );
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <section className="relative isolate overflow-hidden bg-night">
       {/* Fondo */}
@@ -51,12 +129,26 @@ export function Hero({
             priority
             sizes="100vw"
             className="object-cover object-center opacity-70"
+            style={{
+              transform: `translateY(${parallax * 0.06}px) scale(1.12)`,
+            }}
           />
         ) : null}
 
         <div className="absolute inset-0 bg-gradient-to-b from-night/85 via-night/60 to-night" />
         <div className="absolute inset-0 bg-gradient-to-r from-night via-night/75 to-transparent" />
         <div className="absolute inset-0 bg-grid-dark opacity-50" />
+
+        {/* Esferas de luz en flotación: dan movimiento sutil al fondo */}
+        <div
+          className="absolute -top-40 -right-32 size-[26rem] animate-float rounded-full bg-brand/25 blur-[110px]"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-32 left-1/3 size-72 animate-float rounded-full bg-brand/15 blur-[90px]"
+          style={{ animationDelay: "-3.5s" }}
+          aria-hidden="true"
+        />
       </div>
 
       <div className="container-x">
@@ -76,7 +168,7 @@ export function Hero({
             <Reveal delay={80}>
               <h1 className="display-xl mt-6 text-[3.25rem] leading-[0.86] sm:text-[4.5rem] lg:text-[6.5rem] xl:text-[7.5rem]">
                 <span className="block text-white">{dict.hero.titleTop}</span>
-                <span className="block text-gradient-brand">{dict.hero.titleAccent}</span>
+                <span className="block text-shimmer-brand">{dict.hero.titleAccent}</span>
                 <span className="block text-white/35">{dict.hero.titleBottom}</span>
               </h1>
             </Reveal>
@@ -92,22 +184,16 @@ export function Hero({
             <Reveal delay={240}>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <ButtonLink
-                  href={whatsappLink(
-                    locale === "es"
-                      ? "Hola, quiero información de Strong Fitness Gym."
-                      : "Hi, I would like information about Strong Fitness Gym.",
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={`/${locale}#clase-de-prueba`}
                   size="lg"
-                  className="w-full sm:w-auto"
+                  className="w-full animate-pulse-ring sm:w-auto"
                 >
-                  <MessageCircle className="size-4.5" aria-hidden="true" />
+                  <CalendarCheck className="size-4.5" aria-hidden="true" />
                   {dict.hero.primary}
                 </ButtonLink>
 
                 <ButtonLink
-                  href={`/${locale}#galeria`}
+                  href={`/${locale}#suplementos`}
                   variant="outline-dark"
                   size="lg"
                   className="w-full sm:w-auto"
@@ -117,17 +203,18 @@ export function Hero({
               </div>
             </Reveal>
 
-            {/* Datos reales del gimnasio */}
+            {/* Datos reales del gimnasio, en tarjetas de vidrio */}
             <Reveal delay={320}>
-              <dl
-                className={`mt-12 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-7 border-t border-white/15 pt-8 sm:gap-x-4 ${showBoxing ? "sm:grid-cols-4" : "sm:grid-cols-2"}`}
-              >
+              <dl className="mt-12 flex max-w-2xl flex-wrap gap-3">
                 {stats.map((stat) => (
-                  <div key={stat.label}>
+                  <div
+                    key={stat.label}
+                    className="min-w-[9.5rem] flex-1 rounded-2xl border border-white/12 bg-white/[0.06] px-5 py-4 backdrop-blur-md transition-colors duration-300 hover:border-brand/45 hover:bg-white/[0.09]"
+                  >
                     <dt className="sr-only">{stat.label}</dt>
                     <dd>
                       <span className="display-xl block text-[1.75rem] text-brand sm:text-[2rem]">
-                        {stat.value}
+                        <StatValue value={stat.value} />
                       </span>
                       <span className="mt-1 block text-[0.75rem] leading-snug text-white/55">
                         {stat.label}
@@ -144,7 +231,7 @@ export function Hero({
       {/* Indicador de scroll */}
       <div className="hidden justify-center pb-6 lg:flex">
         <a
-          href="#por-que"
+          href="#clase-de-prueba"
           className="flex flex-col items-center gap-2 text-[0.6875rem] tracking-[0.2em] text-white/50 uppercase transition-colors hover:text-brand"
         >
           {dict.hero.scroll}

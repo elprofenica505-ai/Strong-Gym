@@ -1,4 +1,4 @@
--- 00102 — Tienda pública (carrito/checkout) para Strong Fitness Gym.
+-- 00104 — Tienda pública (carrito/checkout) para Strong Fitness Gym.
 -- Añade las RPC públicas que exponen el catálogo de productos activos con
 -- precio y disponibilidad (stock calculado del ledger) y los métodos de
 -- pago activos, sin exponer datos sensibles (costos internos, notas, IDs

@@ -70,6 +70,7 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
+  --animate-arm-roam: arm-roam 24s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -91,6 +92,36 @@
   }
   50% {
     transform: translateY(-14px);
+  }
+}
+
+/* ---- Movimiento del robot ARM (imagen personalizada) ----
+   Recorrido por TODA LA PANTALLA, INCLUSIVE LA PARTE SUPERIOR: barre el
+   perímetro completo del viewport (las cuatro esquinas + centro) con
+   leve rotación. La base del robot está en la esquina superior izquierda
+   y el recorrido alcanza la derecha, la parte inferior e incluso el centro,
+   sin salir del viewport. Sólo transforms (GPU, sin reflow) → no retrasa
+   ni afecta botones. El robot sigue clickeable: el movimiento no impide
+   tocarlo. Respeta prefers-reduced-motion (motion-safe). */
+@keyframes arm-roam {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0) rotate(-3deg);
+  }
+  22% {
+    transform: translateX(calc(100vw - 112px)) translateY(0) rotate(2deg);
+  }
+  44% {
+    transform: translateX(calc(100vw - 112px))
+      translateY(calc(100dvh - 112px - 0.25rem)) rotate(-2deg);
+  }
+  66% {
+    transform: translateX(0)
+      translateY(calc(100dvh - 112px - 0.25rem)) rotate(3deg);
+  }
+  88% {
+    transform: translateX(calc(50vw - 56px))
+      translateY(calc(50dvh - 56px)) rotate(0deg);
   }
 }
 
@@ -639,6 +670,42 @@
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
+}
+
+/* Mismo degradado con un barrido de luz especular en movimiento: la
+   palabra se enciende sola (kinetic type). Sin JS: sólo CSS. */
+@utility text-shimmer-brand {
+  background-image: linear-gradient(
+    100deg,
+    #8f0f15 0%,
+    #ff4d55 22%,
+    #ffd9da 50%,
+    #ff4d55 78%,
+    #8f0f15 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: shimmer 3.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer-brand {
+    animation: none;
+  }
+}
+
+/* Grano de película sobre todo el sitio: los fondos negros dejan de
+   verse planos. Sólo textura — no intercepta clics (pointer-events). */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 
 /* Título hueco (solo contorno), como el lettering del cartel del local */

@@ -1,4 +1,4 @@
-// Prueba local de 00103 (validación de stock en el embudo) sobre la
+// Prueba local de 00105 (validación de stock en el embudo) sobre la
 // cadena de migraciones hasta 00042 + el fixture del embudo.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
@@ -48,8 +48,8 @@ insert into public.payment_methods (id, name, currency, fee_pct, is_active, disp
   ('pm_sinpe', 'SINPE', 'NIO', 0, true, 1);
 insert into public.embudo_config (key, value) values ('instrucciones', 'Haz la transferencia');`);
 
-await db.exec(sql('supabase/migrations/00103_embudo_stock_validado.sql'));
-ok('00103 se aplica sobre 00042+embudo sin error', true);
+await db.exec(sql('supabase/migrations/00105_embudo_stock_validado.sql'));
+ok('00105 se aplica sobre 00042+embudo sin error', true);
 
 // 1) Stock insuficiente: qty 3 > stock 2 → STOCK_INSUFICIENTE.
 let rechazado = false;

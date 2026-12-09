@@ -1,4 +1,4 @@
-// Prueba local de 00102 (tienda pública: catálogo con stock y métodos de
+// Prueba local de 00104 (tienda pública: catálogo con stock y métodos de
 // pago) sobre la cadena de migraciones hasta 00042.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
@@ -49,8 +49,8 @@ await db.exec(`insert into public.payment_methods (id, name, currency, fee_pct, 
   ('pm_sinpe', 'SINPE Transferencia', 'NIO', 0, true, 1),
   ('pm_efectivo', 'Efectivo', 'NIO', 0, false, 2);`);
 
-await db.exec(sql('supabase/migrations/00102_tienda_publica.sql'));
-ok('00102 se aplica sobre 00042 sin error', true);
+await db.exec(sql('supabase/migrations/00104_tienda_publica.sql'));
+ok('00104 se aplica sobre 00042 sin error', true);
 
 const cat = await db.query('select * from public.tienda_catalogo() order by name');
 ok('tienda_catalogo devuelve los 3 productos activos', cat.rows.length === 3);
@@ -65,6 +65,6 @@ ok('tienda_metodos_pago devuelve el SINPE activo', metodos.rows[0].id === 'pm_si
 
 // Permisos: anónimo y autenticado pueden ejecutar; no se grant a PUBLIC.
 const anon = await db.query("select 1").catch(() => null);
-ok('base responde tras 00102', anon !== null);
+ok('base responde tras 00104', anon !== null);
 
 console.log(`\n${checks}/${checks} checks pasaron`);

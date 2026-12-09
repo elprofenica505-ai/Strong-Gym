@@ -1,4 +1,4 @@
--- 00103 — Validación de stock en el embudo de ventas (checkout público).
+-- 00105 — Validación de stock en el embudo de ventas (checkout público).
 -- Reemplaza `embudo_crear_orden` y `embudo_confirmar_orden` para rechazar
 -- con `STOCK_INSUFICIENTE` cuando el stock disponible del ledger
 -- (`stock_movements`) no alcanza la cantidad pedida.
@@ -75,7 +75,7 @@ begin
         select * into v_prod from public.products
          where id = (v_item->>'product_id')::uuid and status = 'activo';
         if found then
-          -- 00103: rechazar si no hay stock suficiente en el ledger.
+          -- 00105: rechazar si no hay stock suficiente en el ledger.
           select coalesce((
             select sum(m.qty)
               from public.stock_movements m
@@ -222,7 +222,7 @@ begin
   for v_idx, v_producto in
     select t.ord, t.val from jsonb_array_elements(o.items) with ordinality as t(val, ord)
   loop
-    -- 00103: rechazar si el stock disponible no alcanza la cantidad pedida.
+    -- 00105: rechazar si el stock disponible no alcanza la cantidad pedida.
     select coalesce((
       select sum(m.qty)
         from public.stock_movements m

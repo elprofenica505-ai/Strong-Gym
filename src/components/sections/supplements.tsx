@@ -34,8 +34,8 @@ export function Supplements({ locale }: { locale: Locale }) {
         {/* Lista */}
         <div className="lg:col-span-7">
           <Reveal delay={80}>
-            <span className="eyebrow">
-              <span className="h-px w-6 bg-brand" aria-hidden="true" />
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
               {dict.supplements.eyebrow}
             </span>
 
@@ -64,6 +64,23 @@ export function Supplements({ locale }: { locale: Locale }) {
                 </li>
               ))}
             </ul>
+          </Reveal>
+
+          {/* Catálogo que viene: la tienda es el segundo motor de ingresos */}
+          <Reveal delay={170}>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-dashed border-line px-4 py-3.5">
+              <span className="mr-1 text-[0.75rem] font-semibold tracking-[0.14em] text-mist uppercase">
+                {dict.supplements.soonLabel}
+              </span>
+              {dict.supplements.soon.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-brand/40 bg-brand-soft px-3 py-1 text-[0.8125rem] font-medium text-brand-300"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
           </Reveal>
 
           <Reveal delay={200}>
