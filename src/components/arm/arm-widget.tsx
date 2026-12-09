@@ -17,6 +17,26 @@ import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ArmChat, type ArmMensaje } from "./arm-chat";
 import { ArmRobot } from "./arm-robot";
 
+/**
+ * Robot que RECORRE toda la pantalla: barre el perímetro del viewport en
+ * un bucle suave (motion-safe). Es pura decoración:
+ *   · `pointer-events-none` → NUNCA captura clics, no afecta ningún botón.
+ *   · Sólo transforms (GPU) → sin reflow, sin retrasar la interfaz.
+ *   · z por debajo del panel/burbuja (que quedan clickeables arriba).
+ */
+function ArmRoamer() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-30 motion-safe:animate-arm-roam"
+    >
+      <div className="motion-safe:animate-arm-bob">
+        <ArmRobot size={84} />
+      </div>
+    </div>
+  );
+}
+
 const TOKEN_KEY = "arm-token";
 const MIN_KEY = "arm-min";
 
@@ -142,21 +162,26 @@ export function ArmWidget() {
         : [];
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6 motion-safe:animate-rise">
-      {abierto ? (
-        <div className="pointer-events-auto h-[min(30rem,calc(100dvh-8rem))] w-[min(22rem,calc(100vw-2rem))]">
-          <ArmChat
-            assistantName={assistantName}
-            mensajes={iniciales}
-            onSend={enviar}
-            onClose={cerrar}
-            open={abierto}
-          />
-        </div>
-      ) : null}
+    <>
+      {/* Personaje que recorre toda la pantalla (decoración, no bloquea). */}
+      <ArmRoamer />
 
-      <ArmBubble abierto={abierto} onToggle={alternar} />
-    </div>
+      <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6 motion-safe:animate-rise">
+        {abierto ? (
+          <div className="pointer-events-auto h-[min(30rem,calc(100dvh-8rem))] w-[min(22rem,calc(100vw-2rem))]">
+            <ArmChat
+              assistantName={assistantName}
+              mensajes={iniciales}
+              onSend={enviar}
+              onClose={cerrar}
+              open={abierto}
+            />
+          </div>
+        ) : null}
+
+        <ArmBubble abierto={abierto} onToggle={alternar} />
+      </div>
+    </>
   );
 }
 
