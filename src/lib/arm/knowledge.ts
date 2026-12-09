@@ -219,6 +219,14 @@ export const DEMO_CONOCIMIENTO: Record<ArmLocale, ConocimientoItem[]> = {
         "Escríbele por WhatsApp al equipo de Strong Gym: te responden enseguida para aclarar horarios, precios y reservar tu clase.",
       sort: 100,
     },
+    {
+      id: "demo-es-110",
+      question: "¿Cuál es el número de WhatsApp del gimnasio?",
+      keywords: "numero whatsapp telefono gimnasio",
+      answer:
+        "El WhatsApp del gimnasio es +505 8449 1486 (wa.me/50584491486). Escríbenos ahí y te respondemos enseguida.",
+      sort: 110,
+    },
   ],
   en: [
     {
@@ -300,6 +308,14 @@ export const DEMO_CONOCIMIENTO: Record<ArmLocale, ConocimientoItem[]> = {
       answer:
         "Message the Strong Gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.",
       sort: 100,
+    },
+    {
+      id: "demo-en-110",
+      question: "What is the gym's WhatsApp number?",
+      keywords: "number whatsapp phone gym",
+      answer:
+        "The gym's WhatsApp is +505 8449 1486 (wa.me/50584491486). Message us there and we'll reply right away.",
+      sort: 110,
     },
   ],
 };

@@ -326,7 +326,7 @@ export function ArmBubble({
       style={{ touchAction: "none", ...style }}
       className={[
         "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand shadow-xl shadow-black/40 transition hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-        drifting ? "motion-safe:animate-arm-drift" : "",
+        drifting ? "motion-safe:animate-arm-roam" : "",
       ]
         .filter(Boolean)
         .join(" ")}

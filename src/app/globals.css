@@ -70,7 +70,7 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
-  --animate-arm-drift: arm-drift 9s ease-in-out infinite;
+  --animate-arm-roam: arm-roam 16s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -96,23 +96,36 @@
 }
 
 /* ---- Movimiento del robot ARM (imagen personalizada) ----
-   Desurre LATERAL suave dentro del área segura de la pantalla, con leve
-   subida/bajada. Sólo transforms (GPU, sin reflow) → no retrasa ni
-   afecta botones. El robot sigue siendo clickeable: el movimiento no
+   Recorrido por TODA la pantalla: barre un área amplia (de lado a lado,
+   con leve subida/bajada) dentro del área segura, sin salir del viewport
+   y sin tapar header/CTA/menú. Sólo transforms (GPU, sin reflow) → no
+   retrasa ni afecta botones. El robot sigue clickeable: el movimiento no
    impide tocarlo. Respeta prefers-reduced-motion (motion-safe). */
-@keyframes arm-drift {
+@keyframes arm-roam {
   0%,
   100% {
     transform: translateX(0) translateY(0) rotate(-2deg);
   }
-  25% {
-    transform: translateX(-12vw) translateY(-6px) rotate(0deg);
+  12% {
+    transform: translateX(-38vw) translateY(-4vh) rotate(0deg);
   }
-  50% {
-    transform: translateX(0) translateY(-3px) rotate(2deg);
+  24% {
+    transform: translateX(-70vw) translateY(-12vh) rotate(2deg);
   }
-  75% {
-    transform: translateX(12vw) translateY(-6px) rotate(0deg);
+  36% {
+    transform: translateX(-70vw) translateY(-24vh) rotate(0deg);
+  }
+  48% {
+    transform: translateX(-38vw) translateY(-30vh) rotate(-2deg);
+  }
+  60% {
+    transform: translateX(0) translateY(-24vh) rotate(0deg);
+  }
+  72% {
+    transform: translateX(38vw) translateY(-12vh) rotate(2deg);
+  }
+  84% {
+    transform: translateX(38vw) translateY(-4vh) rotate(0deg);
   }
 }
 

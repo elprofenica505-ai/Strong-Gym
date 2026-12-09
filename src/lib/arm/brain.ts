@@ -19,6 +19,7 @@ import {
   type ConocimientoItem,
   type DatosPublicos,
 } from "./knowledge";
+import { siteConfig } from "@/config/site";
 
 export interface ArmEstado {
   full_name: string | null;
@@ -47,10 +48,13 @@ function esNombre(texto: string): boolean {
   if (TELEFONO_RE.test(t)) return false;
   if (t.length < 2 || t.length > 60) return false;
   if (!NOMBRE_RE.test(t)) return false;
-  // Frases comunes que no son nombres (evita capturas tontas).
+  // Frases comunes que no son nombres (evita capturas tontas): preguntas
+  // de contacto (WhatsApp/teléfono) nunca se tratan como nombre propio.
   const q = normalizar(t);
   const noEsNombre =
-    /(que|hola|precio|horario|clase|gracias|donde|cuanto|info|quiero)/.test(q);
+    /(que|hola|precio|horario|clase|gracias|donde|cuanto|info|quiero|whatsapp|telefono|telefon|numero|contacto|llamar|wa\.me|phone|contact|gimn)/.test(
+      q,
+    );
   return !noEsNombre;
 }
 
@@ -166,6 +170,20 @@ export function responderArm(entrada: {
   // 2) Saludo.
   if (q.length <= 30 && SALUDO_ES.test(q)) {
     return { reply: saludo };
+  }
+
+  // 2b) WhatsApp / teléfono / contacto: responde con el NÚMERO REAL del
+  //     gimnasio (de siteConfig), jamás inventado ni derivado a precios.
+  //     Prioridad ABOVE de precios para que «número del WhatsApp» no se
+  //     confunda con «cuánto cuesta».
+  if (/(whatsapp|telefono|telefon|numero|numero de|contacto|llamar|wa\.me|phone|contact)/.test(q)) {
+    const wa = siteConfig.whatsapp;
+    const tel = siteConfig.phoneIntl;
+    return {
+      reply: es
+        ? `El WhatsApp del gimnasio es ${tel} (wa.me/${wa}). Escríbenos ahí y te respondemos enseguida.`
+        : `The gym's WhatsApp is ${tel} (wa.me/${wa}). Message us there and we'll reply right away.`,
+    };
   }
 
   // 3) Horarios: texto configurado (jamás inventado).

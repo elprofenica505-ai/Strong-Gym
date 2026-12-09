@@ -277,4 +277,16 @@ test("arm (demo): sin Supabase el widget se ve y el bot responde con la semilla"
   });
   assert.ok(!/\d+\s?(USD|NIO|\$)/.test(vacio.reply));
   assert.ok(vacio.reply.includes("WhatsApp") || vacio.reply.includes("equipo"));
+
+  // WhatsApp/teléfono: responde con el número REAL, jamás precios.
+  const wa = brain.responderArm({
+    items: [],
+    ajustes: null,
+    datos: { planes: [], productos: [] },
+    estado: { full_name: null, phone: null },
+    text: "¿Cuál es el número del WhatsApp del gimnasio?",
+    locale: "es",
+  });
+  assert.ok(wa.reply.includes("50584491486"), "trae el número real de WhatsApp");
+  assert.ok(!/C\$|US\$|membres/i.test(wa.reply), "NO devuelve precios");
 });

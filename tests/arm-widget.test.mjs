@@ -69,9 +69,9 @@ test("el widget sólo anima con motion-safe y el CSS respeta reduced-motion", ()
     onToggle: () => {},
     drifting: true,
   });
-  assert.match(burbuja, /motion-safe:animate-arm-drift/);
+  assert.match(burbuja, /motion-safe:animate-arm-roam/);
   assert.ok(
-    !burbuja.includes("animate-arm-drift") || burbuja.includes("motion-safe:"),
+    !burbuja.includes("animate-arm-roam") || burbuja.includes("motion-safe:"),
     "sin motion-safe la animación no puede ir sola",
   );
 
