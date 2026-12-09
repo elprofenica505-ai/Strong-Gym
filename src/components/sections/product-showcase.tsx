@@ -12,6 +12,7 @@ import type { Locale } from "@/i18n/config";
 import { whatsappLink } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
+import { playSelect } from "@/lib/sound";
 
 /** Producto para la vitrina 3D. */
 export interface ShowcaseProduct {
@@ -159,6 +160,9 @@ export function ProductShowcase({
     (index: number) => {
       const next = ((index % count) + count) % count;
       pauseAuto();
+      // Sonido de selección (siempre viene de una interacción del usuario:
+      // arrastre, botón, dots o teclado, así el audio está permitido).
+      playSelect();
       // active se deriva del rotation en el render siguiente.
       setRotation(-angleStep * next);
     },
@@ -221,7 +225,7 @@ export function ProductShowcase({
         role="group"
         aria-roledescription="carrusel 3D"
         aria-label={text.rotate}
-        className="stage-3d relative aspect-square w-full max-w-xl select-none lg:max-w-none"
+        className="stage-3d relative aspect-square w-full max-w-xl select-none touch-action-none lg:max-w-none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
