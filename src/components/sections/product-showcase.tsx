@@ -46,20 +46,18 @@ interface ShowcaseText {
 /**
  * Vitrina 3D interactiva de la tienda.
  *
- * Los productos se colocan en un carrusel 3D con perspectiva CSS. Se
- * puede rotar con el cursor o el tacto (drag), los laterales se alejan
- * y se difuminan y el del centro se enfoca con su precio, disponibilidad
- * y botón de compra/consulta por WhatsApp.
+ * Los productos se colocan en una circunferencia 3D con perspectiva CSS.
+ * Se rota con cursor o tacto (drag), el producto del centro se enfoca y
+ * muestra precio, disponibilidad y botón de compra/consulta por WhatsApp.
  *
  * Sin WebGL ni librerías externas: es transform 3D (GPU). Respeta
- * prefers-reduced-motion (sin rotación automática y sin transiciones
- * al reducir movimiento). El contenido se renderiza en SSR con el
- * primer producto enfocado, así que sin JS se ve completo.
+ * prefers-reduced-motion. El contenido se renderiza en SSR con el primer
+ * producto al frente, así que sin JS se ve completo.
  *
  * `mode`:
  *  - "cart":   tienda con precio y "Agregar al carrito" + WhatsApp.
- *  - "whatsapp": suplementos sin precio fijo; la acción es consultar
- *              por WhatsApp con el producto ya escrito en el mensaje.
+ *  - "whatsapp": suplementos sin precio fijo; la acción es consultar por
+ *              WhatsApp con el producto ya escrito en el mensaje.
  */
 export function ProductShowcase({
   products,
@@ -75,7 +73,6 @@ export function ProductShowcase({
   whatsappMsg?: string;
 }) {
   const count = products.length;
-  // Ángulo entre productos y radio (en %, escalado al tamaño del stage).
   const angleStep = count > 0 ? 360 / count : 0;
 
   const [rotation, setRotation] = useState(0);
@@ -90,7 +87,9 @@ export function ProductShowcase({
   }
   const reduceMotion = useSyncExternalStore(
     subscribeReduceMotion,
-    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     () => false,
   );
 
@@ -111,11 +110,13 @@ export function ProductShowcase({
 
   const dragStart = useRef({ x: 0, rotation: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  /** Verdadero si el gesto actual superó el umbral de arrastre (para
+   *  no disparar un click en el botón "Agregar" después de arrastrar). */
+  const dragMovedRef = useRef(false);
 
-  /* Radio de la circunferencia donde se colocan los productos. Se mide
-     el ancho real del stage (aspect-square) para que la distribución
-     3D se adapte a cualquier tamaño: los productos quedan en círculo
-     alrededor del centro, no todos superpuestos en el mismo punto. */
+  /* Radio de la circunferencia. Se mide el ancho real del stage
+     (aspect-square) con ResizeObserver para que la distribución 3D se
+     adapte a cualquier tamaño. */
   const [stageWidth, setStageWidth] = useState(0);
   useEffect(() => {
     const el = stageRef.current;
@@ -126,21 +127,17 @@ export function ProductShowcase({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const radius = stageWidth > 0 ? stageWidth * 0.44 : 0;
+  const radius = stageWidth > 0 ? stageWidth * 0.46 : 0;
 
-  /* Pausa de la rotación automática tras una interacción. Antes, al
-     soltar el drag o hacer clic en un botón, el effecto de rotación se
-     reanudaba al instante y sobreescribe la posición elegida cada frame,
-     así que el carrusel nunca se quedaba en el producto escogido y
-     parecía que «regresaba a la posición inicial». Tras cada interacción
-     se pausa la rotación por un cooldown para que la elección permanezca. */
+  /* Pausa de la rotación automática tras una interacción, para que la
+     elección del usuario permanezca (sin esto, la rotación la reanudaba
+     al instante y sobreescribía la posición elegida). */
   const pauseUntilRef = useRef(0);
   const pauseAuto = useCallback(() => {
     pauseUntilRef.current = Date.now() + 6000;
   }, []);
 
-  // Rotación automática lenta cuando no hay interacción ni cooldown
-  // activo (sólo si hay más de un producto y no se reduce movimiento).
+  // Rotación automática lenta cuando no hay interacción ni cooldown.
   useEffect(() => {
     if (count <= 1 || reduceMotion || dragging) return;
     let raf = 0;
@@ -160,34 +157,50 @@ export function ProductShowcase({
     (index: number) => {
       const next = ((index % count) + count) % count;
       pauseAuto();
-      // Sonido de selección (siempre viene de una interacción del usuario:
-      // arrastre, botón, dots o teclado, así el audio está permitido).
       playSelect();
-      // active se deriva del rotation en el render siguiente.
       setRotation(-angleStep * next);
     },
     [angleStep, count, pauseAuto],
   );
 
-  // Handlers de drag (puntero unifica cursor + tacto).
+  // Umbral (px) para distinguir toque de arrastre.
+  const TAP_UMBRAL = 10;
+
+  // ---- Drag robusto ----
+  // Se captura el puntero en el STAGE (no en el hijo anidado, que
+  // re-renderiza al cambiar el producto activo y rompía el seguimiento).
   const onPointerDown = (e: React.PointerEvent) => {
     if (count <= 1) return;
-    setDragging(true);
+    dragMovedRef.current = false;
     dragStart.current = { x: e.clientX, rotation };
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDragging(true);
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!dragging) return;
     const dx = e.clientX - dragStart.current.x;
-    const next = dragStart.current.rotation + dx * 0.32;
+    if (!dragMovedRef.current && Math.abs(dx) < TAP_UMBRAL) return;
+    dragMovedRef.current = true;
+    const next = dragStart.current.rotation + dx * 0.4;
     setRotation(next);
   };
   const endDrag = (e: React.PointerEvent) => {
     if (!dragging) return;
     setDragging(false);
-    (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    // Snap al producto más cercano.
+    (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+    // Snap al producto más cercano bajo el dedo.
     goTo(active);
+  };
+
+  /* Evita que, tras un arrastre, el click posterior active el botón
+     "Agregar" del producto. En fase capture se ejecuta ANTES del onClick
+     del botón, así que stopPropagation lo cancela. */
+  const onStageClickCapture = (e: React.MouseEvent) => {
+    if (dragMovedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      dragMovedRef.current = false;
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -209,7 +222,6 @@ export function ProductShowcase({
 
   if (count === 0) return null;
 
-  // El producto activo para el panel de detalles.
   const current = products[active];
   const msg = whatsappMsg
     ? whatsappMsg.replace("{name}", current.name)
@@ -230,6 +242,7 @@ export function ProductShowcase({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onClickCapture={onStageClickCapture}
         onKeyDown={onKeyDown}
         tabIndex={0}
       >
@@ -245,21 +258,21 @@ export function ProductShowcase({
             const isActive = index === active;
             const dist = Math.abs(((rotation + angle) % 360 + 360) % 360);
             const frontDist = Math.min(dist, 360 - dist);
-            const scale = isActive ? 1 : Math.max(0.55, 1 - frontDist / 160);
-            const opacity = isActive ? 1 : Math.max(0.22, 1 - frontDist / 95);
-            const blur = isActive ? 0 : Math.min(3, frontDist / 40);
-            // Cada producto va a su posición en la circunferencia (radio) y
-            // el activo se acerca un poco hacia el espectador.
-            const translateZ = isActive ? `${radius + 28}px` : `${radius}px`;
+            const scale = isActive ? 1 : Math.max(0.5, 1 - frontDist / 150);
+            const opacity = isActive ? 1 : Math.max(0.18, 1 - frontDist / 90);
+            const blur = isActive ? 0 : Math.min(3, frontDist / 38);
+            // Cada producto va a su posición en la circunferencia; el
+            // activo se acerca hacia el espectador.
+            const translateZ = isActive ? `${radius + 30}px` : `${radius}px`;
 
             return (
-                <div
-                  key={product.id}
-                  className={cn(
-                    "product-3d grid place-items-center",
-                    (reduceMotion || dragging) && "transition-none",
-                    isActive && "product-3d-active",
-                  )}
+              <div
+                key={product.id}
+                className={cn(
+                  "product-3d grid place-items-center",
+                  (reduceMotion || dragging) && "transition-none",
+                  isActive && "product-3d-active",
+                )}
                 style={{
                   transform: `rotateY(${angle}deg) translateZ(${translateZ}) scale(${scale})`,
                   opacity,
@@ -400,7 +413,7 @@ export function ProductShowcase({
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-night-3 px-5 py-3 text-[0.875rem] font-semibold text-white transition-colors hover:border-brand hover:bg-brand/15 active:scale-[0.98]"
             >
               <MessageCircle className="size-4" aria-hidden="true" />
-              {mode === "cart" ? text.consult : text.consult}
+              {text.consult}
             </a>
           </div>
 
