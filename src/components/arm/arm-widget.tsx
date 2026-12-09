@@ -244,9 +244,9 @@ export function ArmWidget() {
     const dy = e.clientY - drag.startY;
     let nx = drag.baseX + dx;
     let ny = drag.baseY + dy;
-    // Clamar al área segura del viewport (64px = size-16 del botón).
-    const maxX = window.innerWidth - MARGEN - 64;
-    const maxY = window.innerHeight - MARGEN - 64;
+    // Clamar al área segura del viewport (80px = size-20 del botón).
+    const maxX = window.innerWidth - MARGEN - 80;
+    const maxY = window.innerHeight - MARGEN - 80;
     nx = Math.max(MARGEN, Math.min(maxX, nx));
     ny = Math.max(MARGEN, Math.min(maxY, ny));
     const next = { x: nx, y: ny };
@@ -379,21 +379,21 @@ export function ArmBubble({
       aria-label={abierto ? dict.arm.close : robotLabel ?? dict.arm.open}
       style={{ touchAction: "none", ...style }}
       className={[
-        "pointer-events-auto flex size-16 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        "pointer-events-auto flex size-20 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         drifting ? "motion-safe:animate-arm-roam" : "",
       ]
         .filter(Boolean)
         .join(" ")}
     >
       {abierto ? (
-        <X aria-hidden="true" className="size-6" />
+        <X aria-hidden="true" className="size-7" />
       ) : (
         <Image
           src={ARM_ROBOT_ICON}
           alt=""
           aria-hidden="true"
-          width={38}
-          height={38}
+          width={56}
+          height={56}
           className="block"
         />
       )}

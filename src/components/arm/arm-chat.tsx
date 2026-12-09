@@ -113,14 +113,14 @@ export function ArmChat({
       className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-2xl shadow-black/40 motion-safe:animate-rise"
       data-testid="arm-panel"
     >
-      <header className="flex items-center gap-3 border-b border-line bg-cloud px-4 py-3">
+      <header className="flex items-center gap-4 border-b border-line bg-cloud px-4 py-4">
         <Image
           src={ARM_ROBOT_ICON}
           alt=""
           aria-hidden="true"
-          width={44}
-          height={44}
-          className="size-11 shrink-0"
+          width={64}
+          height={64}
+          className="size-16 shrink-0"
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">
