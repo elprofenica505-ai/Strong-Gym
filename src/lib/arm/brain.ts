@@ -103,13 +103,17 @@ export function responderArm(entrada: {
   const { items, ajustes, estado, text, locale } = entrada;
   const datos: DatosPublicos = entrada.datos ?? { planes: [], productos: [] };
   const es = locale === "es";
+  // Reserva HONESTA y PROACTIVA: nunca dice «lo intento más al rato». Si
+  // no sabe, deriva de inmediato al equipo por WhatsApp (y ofrece dejar el
+  // número para que le escriban). Si hay texto configurado, se respeta.
+  const reservaProactiva = es
+    ? "No tengo esa respuesta ahora, pero el equipo de Strong Gym te la da por WhatsApp. ¿Dejas tu número para que te escriban?"
+    : "I don't have that answer right now, but the Strong Gym team will get it to you on WhatsApp. Want to leave your number so they message you?";
   const reserva = ajustes
     ? es
       ? ajustes.fallback_es
       : ajustes.fallback_en
-    : es
-      ? "El equipo te confirma ese dato por WhatsApp."
-      : "The team will confirm that on WhatsApp.";
+    : reservaProactiva;
   const saludo = ajustes
     ? es
       ? ajustes.welcome_es

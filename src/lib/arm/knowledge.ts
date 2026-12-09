@@ -128,9 +128,9 @@ export const DEMO_AJUSTES: Ajustes = {
     "¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?",
   welcome_en: "Hi! I am the Strong Fitness Gym assistant. How can I help?",
   fallback_es:
-    "Eso te lo confirma el equipo por WhatsApp — no quiero darte datos imprecisos.",
+    "No tengo esa respuesta ahora, pero el equipo de Strong Gym te la da por WhatsApp. ¿Dejas tu número para que te escriban?",
   fallback_en:
-    "The team will confirm that on WhatsApp — I would rather not give you wrong details.",
+    "I don't have that answer right now, but the Strong Gym team will get it to you on WhatsApp. Want to leave your number so they message you?",
   hours_es:
     "Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.",
   hours_en:

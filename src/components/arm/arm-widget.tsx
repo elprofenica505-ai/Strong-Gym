@@ -12,9 +12,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ArmChat, type ArmMensaje } from "./arm-chat";
+import { ArmRobot } from "./arm-robot";
 
 const TOKEN_KEY = "arm-token";
 const MIN_KEY = "arm-min";
@@ -183,7 +184,12 @@ export function ArmBubble({
       {abierto ? (
         <X aria-hidden="true" className="size-6" />
       ) : (
-        <MessageCircle aria-hidden="true" className="size-6" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none block motion-safe:animate-arm-sway"
+        >
+          <ArmRobot size={30} />
+        </span>
       )}
     </button>
   );
