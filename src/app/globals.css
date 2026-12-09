@@ -70,6 +70,8 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
+  --animate-arm-roam: arm-roam 20s ease-in-out infinite;
+  --animate-arm-bob: arm-bob 4s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -91,6 +93,42 @@
   }
   50% {
     transform: translateY(-14px);
+  }
+}
+
+/* ---- Movimiento del robot ARM (imagen personalizada) ----
+   Sólo transforms (GPU, sin reflow) → no retrasa ni afecta botones.
+   El contenedor es pointer-events-none: NUNCA captura clics. */
+@keyframes arm-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+
+/* Recorrido por TODA la pantalla: el robot barre el perímetro del
+   viewport en un bucle suave, de esquina a esquina. */
+@keyframes arm-roam {
+  0% {
+    transform: translate(2vw, 74vh) rotate(-6deg);
+  }
+  20% {
+    transform: translate(82vw, 76vh) rotate(5deg);
+  }
+  40% {
+    transform: translate(93vw, 26vh) rotate(-5deg);
+  }
+  60% {
+    transform: translate(74vw, 3vw) rotate(6deg);
+  }
+  80% {
+    transform: translate(5vw, 5vw) rotate(-5deg);
+  }
+  100% {
+    transform: translate(2vw, 74vh) rotate(-6deg);
   }
 }
 

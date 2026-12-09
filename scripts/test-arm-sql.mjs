@@ -9,6 +9,7 @@ const db = await createTestDb({
     "supabase/migrations/00100_ventas_embudo.sql",
     "supabase/migrations/00101_asistente_interno.sql",
     "supabase/migrations/00102_arm_datos_publicos.sql",
+    "supabase/migrations/00103_arm_conocimiento_ampliado.sql",
   ],
 });
 const { row, as, rpcAs } = actors(db);
@@ -292,4 +293,32 @@ check(
     cat.productos.length === productosActivos.n,
 );
 
-console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101 + 00102)`);
+// -------------------------------------------------------- 00103 conocimiento
+// El conocimiento ampliado alcanza ~10 preguntas por idioma (idempotente).
+const knEs = await row(
+  "select count(*)::int as n from public.arm_knowledge where locale = 'es' and enabled",
+);
+const knEn = await row(
+  "select count(*)::int as n from public.arm_knowledge where locale = 'en' and enabled",
+);
+check(
+  "9a) el conocimiento llega a ~10 preguntas por idioma (es)",
+  knEs.n >= 10,
+);
+check(
+  "9b) el conocimiento llega a ~10 preguntas por idioma (en)",
+  knEn.n >= 10,
+);
+// El RPC público de conocimiento devuelve las nuevas preguntas.
+const kn = await asRole(
+  "anon",
+  "select public.arm_conocimiento('es') as k",
+);
+const knArr = Array.isArray(kn.rows[0].k) ? kn.rows[0].k : [];
+check(
+  "9c) el RPC de conocimiento expone las preguntas nuevas por RPC",
+  knArr.length >= 10 &&
+    knArr.some((q) => /anotaro|anotar|sign up/i.test(q.question)),
+);
+
+console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101 + 00102 + 00103)`);

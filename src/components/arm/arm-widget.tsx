@@ -18,6 +18,30 @@ import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ArmChat, type ArmMensaje } from "./arm-chat";
 import { ARM_ROBOT_ICON } from "./arm-icon";
 
+/**
+ * Robot que SE MUEVE por TODA la pantalla: barre el perímetro del
+ * viewport en un bucle suave (motion-safe). Es pura decoración:
+ *   · `pointer-events-none` → NUNCA captura clics, no afecta ningún botón.
+ *   · Sólo transforms (GPU) → sin reflow, sin retrasar la interfaz.
+ *   · z por debajo del panel/burbuja (que quedan clickeables arriba).
+ */
+function ArmRoamer() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-30 motion-safe:animate-arm-roam"
+    >
+      <Image
+        src={ARM_ROBOT_ICON}
+        alt=""
+        width={96}
+        height={96}
+        className="motion-safe:animate-arm-bob"
+      />
+    </div>
+  );
+}
+
 const TOKEN_KEY = "arm-token";
 const MIN_KEY = "arm-min";
 
@@ -143,7 +167,11 @@ export function ArmWidget() {
         : [];
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6 motion-safe:animate-rise">
+    <>
+      {/* Personaje que se mueve por toda la pantalla (decoración, no bloquea). */}
+      <ArmRoamer />
+
+      <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6 motion-safe:animate-rise">
         {abierto ? (
           <div className="pointer-events-auto h-[min(30rem,calc(100dvh-8rem))] w-[min(22rem,calc(100vw-2rem))]">
             <ArmChat
@@ -158,6 +186,7 @@ export function ArmWidget() {
 
         <ArmBubble abierto={abierto} onToggle={alternar} />
       </div>
+    </>
   );
 }
 

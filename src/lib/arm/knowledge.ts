@@ -179,6 +179,46 @@ export const DEMO_CONOCIMIENTO: Record<ArmLocale, ConocimientoItem[]> = {
         "Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.",
       sort: 50,
     },
+    {
+      id: "demo-es-60",
+      question: "¿Cómo me anotaro para una clase?",
+      keywords: "anotaro registro inscribirse apuntarme como me apunto",
+      answer:
+        "Agenda tu clase por WhatsApp o completá el formulario de la portada. Te confirmamos el día, la hora y el lugar para tu primera clase gratuita.",
+      sort: 60,
+    },
+    {
+      id: "demo-es-70",
+      question: "¿Qué debo llevar a la clase?",
+      keywords: "que llevar traje ropa zapatos toalla agua",
+      answer:
+        "Ropa cómoda para moverte, zapatos deportivos, toalla y agua. Para boxeo lleva guantes; si no tienes, te prestamos los primeros días.",
+      sort: 70,
+    },
+    {
+      id: "demo-es-80",
+      question: "¿Tienen entrenadores o profes?",
+      keywords: "entrenadores profes trainers coaches instructor",
+      answer:
+        "Sí: un equipo de entrenadores certificados en boxeo, bailoterapia y pesas, que te guían en cada clase y tu rutina.",
+      sort: 80,
+    },
+    {
+      id: "demo-es-90",
+      question: "¿Cómo puedo pagar?",
+      keywords: "pagar pago metodo forma manera paga",
+      answer:
+        "Aceptamos transferencia, efectivo y tarjeta. Te coordinamos el pago por WhatsApp según el plan que elijas.",
+      sort: 90,
+    },
+    {
+      id: "demo-es-100",
+      question: "¿Cómo contacto por WhatsApp?",
+      keywords: "whatsapp contacto llamar telefono mensaje",
+      answer:
+        "Escríbele por WhatsApp al equipo de Strong Gym: te responden enseguida para aclarar horarios, precios y reservar tu clase.",
+      sort: 100,
+    },
   ],
   en: [
     {
@@ -220,6 +260,46 @@ export const DEMO_CONOCIMIENTO: Record<ArmLocale, ConocimientoItem[]> = {
       answer:
         "We open 6 days a week; Monday to Friday from 6:00 AM. The team confirms the exact daily schedule on WhatsApp.",
       sort: 50,
+    },
+    {
+      id: "demo-en-60",
+      question: "How do I sign up for a class?",
+      keywords: "sign up register enroll how join book",
+      answer:
+        "Book your class on WhatsApp or fill in the homepage form. We confirm the day, time and place for your free first class.",
+      sort: 60,
+    },
+    {
+      id: "demo-en-70",
+      question: "What should I bring to class?",
+      keywords: "bring what wear clothes shoes towel water",
+      answer:
+        "Comfortable clothes to move in, sports shoes, a towel and water. For boxing, bring gloves; if you do not have any, we lend them for the first days.",
+      sort: 70,
+    },
+    {
+      id: "demo-en-80",
+      question: "Do you have trainers?",
+      keywords: "trainers coaches instructors",
+      answer:
+        "Yes: a team of certified trainers in boxing, dance cardio and weights who guide you in every class and your routine.",
+      sort: 80,
+    },
+    {
+      id: "demo-en-90",
+      question: "How can I pay?",
+      keywords: "pay payment method",
+      answer:
+        "We accept transfer, cash and card. We arrange the payment on WhatsApp according to the plan you choose.",
+      sort: 90,
+    },
+    {
+      id: "demo-en-100",
+      question: "How do I contact you on WhatsApp?",
+      keywords: "whatsapp contact call message",
+      answer:
+        "Message the Strong Gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.",
+      sort: 100,
     },
   ],
 };
