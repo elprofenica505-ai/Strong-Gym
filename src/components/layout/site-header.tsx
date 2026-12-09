@@ -113,7 +113,16 @@ export function SiteHeader({
           </div>
 
           <div className="flex items-center gap-2">
-            <CartButton href={`/${locale}/carrito`} label={dict.cart.title} />
+            {/* El carrito es del cliente; en el panel (lo administra el
+                personal) no aparece. En celular, donde el encabezado ya
+                está lleno, se muestra desde sm+ para no desbordar. */}
+            {!showSearch ? (
+              <CartButton
+                href={`/${locale}/carrito`}
+                label={dict.cart.title}
+                className="hidden sm:inline-flex"
+              />
+            ) : null}
             {abierto !== null ? (
               <span
                 className={cn(
