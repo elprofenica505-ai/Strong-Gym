@@ -17,7 +17,9 @@ import {
   type Ajustes,
   type ArmLocale,
   type ConocimientoItem,
+  type DatosPublicos,
 } from "./knowledge";
+import { siteConfig } from "@/config/site";
 
 export interface ArmEstado {
   full_name: string | null;
@@ -46,10 +48,13 @@ function esNombre(texto: string): boolean {
   if (TELEFONO_RE.test(t)) return false;
   if (t.length < 2 || t.length > 60) return false;
   if (!NOMBRE_RE.test(t)) return false;
-  // Frases comunes que no son nombres (evita capturas tontas).
+  // Frases comunes que no son nombres (evita capturas tontas): preguntas
+  // de contacto (WhatsApp/teléfono) nunca se tratan como nombre propio.
   const q = normalizar(t);
   const noEsNombre =
-    /(que|hola|precio|horario|clase|gracias|donde|cuanto|info|quiero)/.test(q);
+    /(que|hola|precio|horario|clase|gracias|donde|cuanto|info|quiero|whatsapp|telefono|telefon|numero|contacto|llamar|wa\.me|phone|contact|gimn)/.test(
+      q,
+    );
   return !noEsNombre;
 }
 
@@ -61,22 +66,58 @@ function digitsDe(texto: string): string {
  * Una vuelta del cerebro: decide la respuesta (y si toca avanzar en la
  * captura) sin tocar la base de datos.
  */
+/** Formato de un precio público sin inventarlo: `C$ 1,600` o `US$ 30`. */
+function formatoPrecio(
+  price: number | null | undefined,
+  currency: "NIO" | "USD" | null | undefined,
+): string | null {
+  if (price === null || price === undefined || !Number.isFinite(price)) return null;
+  const symbol = currency === "USD" ? "US$" : "C$";
+  return `${symbol} ${Math.round(price).toLocaleString("es-NI")}`;
+}
+
+/** «/mes» según el periodo del plan (coincide con el `dict` de la portada). */
+function periodoLabel(period: string): string {
+  if (period === "session") return "/ sesión";
+  if (period === "week") return "/ semana";
+  if (period === "fortnight") return "/ quincena";
+  return "/ mes";
+}
+
+function periodLabelEn(period: string): string {
+  if (period === "session") return "/ session";
+  if (period === "week") return "/ week";
+  if (period === "fortnight") return "/ fortnight";
+  return "/ month";
+}
+
+/**
+ * Una vuelta del cerebro: decide la respuesta (y si toca avanzar en la
+ * captura) sin tocar la base de datos. `datos` puede ser vacío: en ese
+ * caso los precios caen en la reserva honesta, jamás en una cifra inventada.
+ */
 export function responderArm(entrada: {
   items: ConocimientoItem[];
   ajustes: Ajustes | null;
   estado: ArmEstado;
   text: string;
   locale: ArmLocale;
+  datos?: DatosPublicos;
 }): ArmResultado {
   const { items, ajustes, estado, text, locale } = entrada;
+  const datos: DatosPublicos = entrada.datos ?? { planes: [], productos: [] };
   const es = locale === "es";
+  // Reserva HONESTA y PROACTIVA: nunca dice «lo intento más al rato». Si
+  // no sabe, deriva de inmediato al equipo por WhatsApp (y ofrece dejar el
+  // número para que le escriban). Si hay texto configurado, se respeta.
+  const reservaProactiva = es
+    ? "No tengo esa respuesta ahora, pero el equipo de Strong Gym te la da por WhatsApp. ¿Dejas tu número para que te escriban?"
+    : "I don't have that answer right now, but the Strong Gym team will get it to you on WhatsApp. Want to leave your number so they message you?";
   const reserva = ajustes
     ? es
       ? ajustes.fallback_es
       : ajustes.fallback_en
-    : es
-      ? "El equipo te confirma ese dato por WhatsApp."
-      : "The team will confirm that on WhatsApp.";
+    : reservaProactiva;
   const saludo = ajustes
     ? es
       ? ajustes.welcome_es
@@ -131,6 +172,20 @@ export function responderArm(entrada: {
     return { reply: saludo };
   }
 
+  // 2b) WhatsApp / teléfono / contacto: responde con el NÚMERO REAL del
+  //     gimnasio (de siteConfig), jamás inventado ni derivado a precios.
+  //     Prioridad ABOVE de precios para que «número del WhatsApp» no se
+  //     confunda con «cuánto cuesta».
+  if (/(whatsapp|telefono|telefon|numero|numero de|contacto|llamar|wa\.me|phone|contact)/.test(q)) {
+    const wa = siteConfig.whatsapp;
+    const tel = siteConfig.phoneIntl;
+    return {
+      reply: es
+        ? `El WhatsApp del gimnasio es ${tel} (wa.me/${wa}). Escríbenos ahí y te respondemos enseguida.`
+        : `The gym's WhatsApp is ${tel} (wa.me/${wa}). Message us there and we'll reply right away.`,
+    };
+  }
+
   // 3) Horarios: texto configurado (jamás inventado).
   if (/(horario|abren|abre|hora|open|hours|schedule)/.test(q)) {
     const respuesta = buscarRespuesta(items, text);
@@ -140,12 +195,56 @@ export function responderArm(entrada: {
     };
   }
 
-  // 4) Precios: sólo conocimiento configurado; jamás inventa.
-  if (/(precio|cuanto|cuesta|costo|price|how much|cost)/.test(q)) {
-    const respuesta = buscarRespuesta(items, text);
+  // 4) Precios y membresías: prioridad al catálogo REAL (00102); si no
+  //    hay catálogo, al conocimiento configurado; jamás inventa una cifra.
+  if (/(membresia|membresias|cuota|plan de|precio|cuanto|cuesta|costo|price|how much|cost)/.test(q)) {
+    const conoc = buscarRespuesta(items, text);
+
+    if (datos.planes.length > 0) {
+      const lista = datos.planes
+        .slice(0, 6)
+        .map((p) => {
+          const precio = formatoPrecio(p.price, p.currency);
+          const periodo = p.period
+            ? es
+              ? periodoLabel(p.period)
+              : periodLabelEn(p.period)
+            : "";
+          return `${p.name}${precio ? ` — ${precio}${periodo}` : ""}`;
+        })
+        .join(" · ");
+      const pop = datos.planes.some((p) => p.is_popular)
+        ? es
+          ? " El plan más elegido está marcado con ★."
+          : " The most chosen plan is marked with ★."
+        : "";
+      return {
+        reply: es
+          ? `Las membresías que tenemos ahora: ${lista}.${pop} Te ayudo a elegir la que mejor te queda.`
+          : `Our current memberships: ${lista}.${pop} I can help you pick the one that suits you.`,
+      };
+    }
+
     // El conocimiento de suplementos habla de «precios por WhatsApp»; si no
     // hay match específico, reservamos en lugar de armar una cifra.
-    return { reply: respuesta ?? reserva };
+    return { reply: conoc ?? reserva };
+  }
+
+  // 4b) Tienda: catálogo real de productos con precio (00102); sin
+  //     catálogo, conocimiento; jamás inventa una cifra.
+  if (datos.productos.length > 0 && /(producto|productos|tienda|suplemento|proteina|cretina|venden|shop)/.test(q)) {
+    const lista = datos.productos
+      .slice(0, 6)
+      .map((p) => {
+        const precio = formatoPrecio(p.price, p.currency);
+        return `${p.name}${precio ? ` — ${precio}` : ""}`;
+      })
+      .join(" · ");
+    return {
+      reply: es
+        ? `En tienda tenemos: ${lista}. Si quieres algo que no veas, te lo chequeo.`
+        : `In store we have: ${lista}. Ask me about anything else you need.`,
+    };
   }
 
   // 5) Conocimiento configurado (clases, ubicación, tienda, prueba…).

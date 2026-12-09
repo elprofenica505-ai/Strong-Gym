@@ -23,6 +23,7 @@ const dictionary = `export const useDictionary = () => ({ locale: "es", dict: ${
 
 const loader = createLoader({
   "server-only": "export {};",
+    "next/image": `export default function Image(props){ return "img"; }`,
   "@/components/providers/dictionary-provider": dictionary,
 });
 
@@ -63,10 +64,14 @@ test("el panel se puede minimizar y cerrar, con etiquetas", () => {
 
 // ----------------------------------------------------------- reduced-motion
 test("el widget sólo anima con motion-safe y el CSS respeta reduced-motion", () => {
-  const burbuja = render(ArmBubble, { abierto: false, onToggle: () => {} });
-  assert.match(burbuja, /motion-safe:animate-float/);
+  const burbuja = render(ArmBubble, {
+    abierto: false,
+    onToggle: () => {},
+    drifting: true,
+  });
+  assert.match(burbuja, /motion-safe:animate-arm-roam/);
   assert.ok(
-    !burbuja.includes("animate-float") || burbuja.includes("motion-safe:"),
+    !burbuja.includes("animate-arm-roam") || burbuja.includes("motion-safe:"),
     "sin motion-safe la animación no puede ir sola",
   );
 
@@ -85,6 +90,22 @@ test("el widget sólo anima con motion-safe y el CSS respeta reduced-motion", ()
     "utf8",
   );
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+// --------------------------------------------------------- sugerencias rápidas
+test("el chat muestra sugerencias rápidas al iniciar", () => {
+  const html = render(ArmChat, {
+    assistantName: "ARM",
+    mensajes: [],
+    onSend: async () => "",
+    onClose: () => {},
+    open: true,
+  });
+  const sugerencias = dict.arm.suggestions ?? [];
+  assert.ok(sugerencias.length > 0, "hay sugerencias configuradas");
+  for (const s of sugerencias) {
+    assert.ok(html.includes(s), `la sugerencia «${s}» se renderiza`);
+  }
 });
 
 // ------------------------------------------------------------- conversación

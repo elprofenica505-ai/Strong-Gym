@@ -34,6 +34,7 @@ const getRequest = (query) =>
 const load = (env = {}) =>
   createLoader({
     "server-only": "export {};",
+    "next/image": `export default function Image(props){ return "img"; }`,
     "@/lib/supabase/env": `export const isSupabaseConfigured=${
       env.configured ?? "true"
     };export const DEMO_MODE=false;export const CONFIGURATION_UNAVAILABLE=false;`,
@@ -228,4 +229,64 @@ test("arm: GET sólo devuelve el hilo del propio token (sin enumerar)", async ()
   assert.equal(Array.isArray(body.mensajes), true);
   assert.equal(body.mensajes.length, 0);
   assert.equal("threads" in body, false, "no se filtra la bandeja");
+});
+
+test("arm (demo): sin Supabase el widget se ve y el bot responde con la semilla", async () => {
+  // GET → enabled:true con la bienvenida de la semilla (el widget se monta).
+  let api = await load({ configured: "false" });
+  let res = await api.GET(getRequest(`token=${TOKEN}&locale=es`));
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.equal(body.enabled, true);
+  assert.ok(body.welcome.includes("asistente"));
+  assert.deepEqual(body.mensajes, []);
+
+  // POST → respuesta del conocimiento de demo, sin precios ni PII.
+  api = await load({ configured: "false" });
+  res = await api.POST(request({ token: TOKEN, text: "¿Dónde están?" }));
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.demo, true);
+  assert.ok(body.reply.includes("km 28"));
+  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(body.reply));
+
+  // Una pregunta de precios muestra el catálogo DEMO (semilla, igual que
+  // el conocimiento): miembros reales del seed, jamás cifras inventadas.
+  api = await load({ configured: "false" });
+  res = await api.POST(request({ token: TOKEN, text: "¿Cuánto cuesta una membresía?" }));
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.ok(body.reply.includes("C$"), "la semilla trae precios");
+  assert.ok(body.reply.includes("membres"), "y no inventa otro dato");
+  assert.ok(!/US\$\s?\d|8\d{3}/.test(body.reply), "ningún precio ajeno al seed");
+
+  // Sin catálogo (datos vacíos) cae en la reserva honesta: jamás una cifra.
+  api = await load({ configured: "false" });
+  const loadBrain = createLoader({
+    "server-only": "export {};",
+    "@/lib/supabase/env": `export const isSupabaseConfigured=true;`,
+  });
+  const brain = await loadBrain("lib/arm/brain.ts");
+  const vacio = brain.responderArm({
+    items: [],
+    ajustes: null,
+    datos: { planes: [], productos: [] },
+    estado: { full_name: null, phone: null },
+    text: "¿Cuánto cuesta?",
+    locale: "es",
+  });
+  assert.ok(!/\d+\s?(USD|NIO|\$)/.test(vacio.reply));
+  assert.ok(vacio.reply.includes("WhatsApp") || vacio.reply.includes("equipo"));
+
+  // WhatsApp/teléfono: responde con el número REAL, jamás precios.
+  const wa = brain.responderArm({
+    items: [],
+    ajustes: null,
+    datos: { planes: [], productos: [] },
+    estado: { full_name: null, phone: null },
+    text: "¿Cuál es el número del WhatsApp del gimnasio?",
+    locale: "es",
+  });
+  assert.ok(wa.reply.includes("50584491486"), "trae el número real de WhatsApp");
+  assert.ok(!/C\$|US\$|membres/i.test(wa.reply), "NO devuelve precios");
 });

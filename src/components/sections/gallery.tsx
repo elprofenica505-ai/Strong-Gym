@@ -27,7 +27,6 @@ export function Gallery({ locale }: { locale: Locale }) {
   return (
     <Section id="galeria" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.gallery}
         title={dict.gallery.title}
         subtitle={dict.gallery.subtitle}
       />
@@ -47,7 +46,7 @@ export function Gallery({ locale }: { locale: Locale }) {
                   src={photo.src}
                   alt={item.label}
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  className="object-cover saturate-[0.9] transition-all duration-700 group-hover:scale-105 group-hover:saturate-[1.15]"
                 />
 
                 <div className="absolute inset-0 bg-gradient-to-t from-night via-night/25 to-transparent" />

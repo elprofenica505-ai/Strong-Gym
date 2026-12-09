@@ -15,6 +15,7 @@ import { whatsappLink } from "@/config/site";
 import { Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
 import { ButtonLink } from "@/components/ui/button";
+import { GymPhoto } from "@/components/ui/gym-photo";
 import { accentOnDark, textOnAccent } from "@/lib/utils";
 import {
   publicDisciplineVisibility,
@@ -28,6 +29,13 @@ const ACCESS: Record<string, "book" | "free" | "ask"> = {
   boxeo: "book",
   musculacion: "free",
   zumba: "ask",
+};
+
+/** Foto real por disciplina: cuando la hay, la tarjeta se muestra con imagen. */
+const PHOTOS: Record<string, string> = {
+  boxeo: "/images/boxeo.jpg",
+  musculacion: "/images/pesas.jpg",
+  zumba: "/images/grupo.jpg",
 };
 
 export async function ClassesGrid({ locale }: { locale: Locale }) {
@@ -54,7 +62,6 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
     <Section id="clases" className="border-b border-line bg-cloud">
       <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <SectionHeading
-          eyebrow={dict.nav.classes}
           title={dict.classes.title}
           subtitle={subtitle}
         />
@@ -82,6 +89,21 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
             return (
               <Reveal key={gymClass.id} delay={index * 50} className="h-full">
                 <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_18px_50px_-30px_rgba(216,26,34,0.55)]">
+                  {PHOTOS[gymClass.slug] ? (
+                    <div className="relative -mx-6 -mt-6 mb-5 h-40 overflow-hidden">
+                      <GymPhoto
+                        src={PHOTOS[gymClass.slug]!}
+                        alt={name}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover saturate-[0.85] transition-all duration-700 group-hover:scale-105 group-hover:saturate-[1.1]"
+                      />
+                      <div
+                        className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  ) : null}
+
                   {/* Barra de color superior */}
                   <span
                     className="absolute inset-x-0 top-0 h-1"

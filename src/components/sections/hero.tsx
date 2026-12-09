@@ -93,6 +93,28 @@ export function Hero({
     (_, index) => showBoxing || (index !== 1 && index !== 3),
   );
 
+  /* Parallax suave de la foto: al hacer scroll la imagen se desplaza
+     más lento que la página (profundidad). Sin JS ni con «reducir
+     movimiento» la foto queda fija. */
+  const [parallax, setParallax] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() =>
+        setParallax(Math.min(window.scrollY, 700)),
+      );
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <section className="relative isolate overflow-hidden bg-night">
       {/* Fondo */}
@@ -107,12 +129,26 @@ export function Hero({
             priority
             sizes="100vw"
             className="object-cover object-center opacity-70"
+            style={{
+              transform: `translateY(${parallax * 0.06}px) scale(1.12)`,
+            }}
           />
         ) : null}
 
         <div className="absolute inset-0 bg-gradient-to-b from-night/85 via-night/60 to-night" />
         <div className="absolute inset-0 bg-gradient-to-r from-night via-night/75 to-transparent" />
         <div className="absolute inset-0 bg-grid-dark opacity-50" />
+
+        {/* Esferas de luz en flotación: dan movimiento sutil al fondo */}
+        <div
+          className="absolute -top-40 -right-32 size-[26rem] animate-float rounded-full bg-brand/25 blur-[110px]"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-32 left-1/3 size-72 animate-float rounded-full bg-brand/15 blur-[90px]"
+          style={{ animationDelay: "-3.5s" }}
+          aria-hidden="true"
+        />
       </div>
 
       <div className="container-x">
@@ -132,7 +168,7 @@ export function Hero({
             <Reveal delay={80}>
               <h1 className="display-xl mt-6 text-[3.25rem] leading-[0.86] sm:text-[4.5rem] lg:text-[6.5rem] xl:text-[7.5rem]">
                 <span className="block text-white">{dict.hero.titleTop}</span>
-                <span className="block text-gradient-brand">{dict.hero.titleAccent}</span>
+                <span className="block text-shimmer-brand">{dict.hero.titleAccent}</span>
                 <span className="block text-white/35">{dict.hero.titleBottom}</span>
               </h1>
             </Reveal>
@@ -150,7 +186,7 @@ export function Hero({
                 <ButtonLink
                   href={`/${locale}#clase-de-prueba`}
                   size="lg"
-                  className="w-full sm:w-auto"
+                  className="w-full animate-pulse-ring sm:w-auto"
                 >
                   <CalendarCheck className="size-4.5" aria-hidden="true" />
                   {dict.hero.primary}
@@ -167,13 +203,14 @@ export function Hero({
               </div>
             </Reveal>
 
-            {/* Datos reales del gimnasio */}
+            {/* Datos reales del gimnasio, en tarjetas de vidrio */}
             <Reveal delay={320}>
-              <dl
-                className={`mt-12 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-7 border-t border-white/15 pt-8 sm:gap-x-4 ${showBoxing ? "sm:grid-cols-4" : "sm:grid-cols-2"}`}
-              >
+              <dl className="mt-12 flex max-w-2xl flex-wrap gap-3">
                 {stats.map((stat) => (
-                  <div key={stat.label}>
+                  <div
+                    key={stat.label}
+                    className="min-w-[9.5rem] flex-1 rounded-2xl border border-white/12 bg-white/[0.06] px-5 py-4 backdrop-blur-md transition-colors duration-300 hover:border-brand/45 hover:bg-white/[0.09]"
+                  >
                     <dt className="sr-only">{stat.label}</dt>
                     <dd>
                       <span className="display-xl block text-[1.75rem] text-brand sm:text-[2rem]">

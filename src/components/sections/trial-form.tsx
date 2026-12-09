@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Reveal } from "@/components/ui/reveal";
 import { Section } from "@/components/ui/section";
+import Image from "next/image";
 
 type FormState = "idle" | "sending" | "sent" | "error" | "tooFast";
 
@@ -75,18 +76,21 @@ export function TrialForm() {
   }
 
   return (
-    <Section id="clase-de-prueba" className="border-b border-line bg-cloud">
+    <Section
+      id="clase-de-prueba"
+      className="border-b border-line bg-cloud bg-[radial-gradient(900px_380px_at_88%_-10%,rgba(216,26,34,0.15),transparent_65%)]"
+    >
       <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
         {/* Copy + beneficios */}
         <Reveal>
-          <span className="eyebrow">
-            <span className="h-px w-6 bg-brand" aria-hidden="true" />
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
             {dict.trial.eyebrow}
           </span>
 
           <h2 className="display-xl mt-4 text-[2rem] leading-[0.92] text-ink sm:text-[2.75rem] lg:text-[3.25rem]">
             <span className="block">{dict.trial.titleTop}</span>
-            <span className="block text-gradient-brand">
+            <span className="block text-shimmer-brand">
               {dict.trial.titleAccent}
             </span>
           </h2>
@@ -101,7 +105,7 @@ export function TrialForm() {
               return (
                 <li
                   key={perk.title}
-                  className="flex items-start gap-4 rounded-2xl border border-line bg-card px-4 py-4"
+                  className="flex items-start gap-4 rounded-2xl border border-line bg-card px-4 py-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-[0_16px_40px_-28px_rgba(216,26,34,0.45)]"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand/35 bg-brand-soft text-brand-300">
                     <Icon className="size-5" aria-hidden="true" />
@@ -118,6 +122,27 @@ export function TrialForm() {
               );
             })}
           </ul>
+
+          {/* Vida real del gimnasio: tres fotos con color que despierta
+              al pasar el mouse */}
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {["/images/sala2.jpg", "/images/cambio.jpg", "/images/abs.jpg"].map(
+              (src) => (
+                <figure
+                  key={src}
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-line"
+                >
+                  <Image
+                    src={src}
+                    alt=""
+                    fill
+                    sizes="(max-width: 1024px) 33vw, 15vw"
+                    className="object-cover saturate-[0.85] transition-all duration-500 group-hover:scale-110 group-hover:saturate-[1.1]"
+                  />
+                </figure>
+              ),
+            )}
+          </div>
         </Reveal>
 
         {/* Formulario */}
@@ -144,7 +169,7 @@ export function TrialForm() {
             <form
               onSubmit={onSubmit}
               noValidate
-              className="rounded-3xl border border-line bg-card p-6 sm:p-8"
+              className="rounded-3xl border border-line bg-card p-6 shadow-[0_28px_80px_-32px_rgba(216,26,34,0.30)] sm:p-8"
             >
               <header className="mb-6">
                 <h3 className="display-xl text-[1.5rem] leading-none text-ink">

@@ -73,7 +73,7 @@ const en = {
   },
 
   trial: {
-    eyebrow: "Step 1 · Sign up",
+    eyebrow: "Free trial class",
     titleTop: "Your first class",
     titleAccent: "is free",
     subtitle:
@@ -778,6 +778,13 @@ const en = {
     thinking: "Typing…",
     welcome:
       "Hi! I'm the Strong Fitness Gym assistant. How can I help?",
+    suggestions: [
+      "How much is a membership?",
+      "What are your opening hours?",
+      "What classes do you have?",
+      "Is the first class free?",
+      "How do I contact you on WhatsApp?",
+    ],
     empty: "Ask us about classes, opening hours or the free trial.",
     closed:
       "The assistant is off for now. Leave us your question on WhatsApp.",

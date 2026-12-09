@@ -3,6 +3,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
+import { GymPhoto } from "@/components/ui/gym-photo";
 import {
   BOXING_CLASS_SLUG,
   ZUMBA_CLASS_SLUG,
@@ -49,10 +50,28 @@ export function Features({
   return (
     <Section id="por-que" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.classes}
         title={dict.features.title}
         subtitle={subtitle}
       />
+
+      <Reveal delay={60} className="mt-10 sm:mt-14">
+        <figure className="group relative h-48 overflow-hidden rounded-3xl border border-white/10 sm:h-60 lg:h-72">
+          <GymPhoto
+            src="/images/sala1.jpg"
+            alt=""
+            sizes="(max-width: 1024px) 100vw, 1200px"
+            className="object-cover object-center saturate-[0.85] transition-all duration-700 group-hover:scale-[1.04] group-hover:saturate-[1.1]"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-night/85 via-night/25 to-transparent"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-[radial-gradient(600px_220px_at_15%_100%,rgba(216,26,34,0.35),transparent_70%)]"
+            aria-hidden="true"
+          />
+        </figure>
+      </Reveal>
 
       <div className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ item, index }) => {
@@ -62,7 +81,7 @@ export function Features({
             <Reveal
               key={item.title}
               delay={index * 60}
-              className="group rounded-2xl border border-line bg-card p-6 transition-colors duration-300 hover:border-brand/45 sm:p-7 lg:p-8"
+              className="group rounded-2xl border border-line bg-card p-6 transition-colors duration-300 hover:border-brand/50 hover:shadow-[0_24px_60px_-32px_rgba(216,26,34,0.55)] sm:p-7 lg:p-8"
             >
               <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand-300 transition-colors duration-300 group-hover:bg-brand group-hover:text-onbrand">
                 <Icon className="size-5" aria-hidden="true" />

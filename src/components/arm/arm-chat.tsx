@@ -9,8 +9,10 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { ArrowUp, Minus, X } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
+import { ARM_ROBOT_ICON } from "./arm-icon";
 
 export interface ArmMensaje {
   role: string;
@@ -78,6 +80,32 @@ export function ArmChat({
     }
   }
 
+  /** Enviar una sugerencia rápida (sin evento de form). */
+  async function enviarPorSugerencia(texto: string) {
+    const limpio = texto.trim();
+    if (!limpio || enviando) return;
+    setEnviando(true);
+    setError(null);
+    setTexto("");
+    setMensajes((prev) => [...prev, { role: ROL_VISITANTE, text: limpio }]);
+    try {
+      const respuesta = await onSend(limpio);
+      setMensajes((prev) => [...prev, { role: "asistente", text: respuesta }]);
+    } catch (e) {
+      setTexto(limpio);
+      const codigo = e instanceof Error ? e.message : "";
+      setError(
+        codigo.includes("RATE_LIMIT")
+          ? dict.arm.rateLimited
+          : codigo.includes("CANAL_APAGADO") || codigo.includes("CERRADO")
+            ? dict.arm.closedThread
+            : dict.arm.error,
+      );
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <section
       id="arm-panel"
@@ -85,13 +113,15 @@ export function ArmChat({
       className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-2xl shadow-black/40 motion-safe:animate-rise"
       data-testid="arm-panel"
     >
-      <header className="flex items-center gap-3 border-b border-line bg-cloud px-4 py-3">
-        <span
+      <header className="flex items-center gap-4 border-b border-line bg-cloud px-4 py-4">
+        <Image
+          src={ARM_ROBOT_ICON}
+          alt=""
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-sm font-bold text-brand"
-        >
-          {assistantName.slice(0, 1).toUpperCase()}
-        </span>
+          width={64}
+          height={64}
+          className="size-16 shrink-0"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">
             {assistantName}
@@ -155,6 +185,26 @@ export function ArmChat({
         ) : null}
         <div ref={finRef} />
       </div>
+
+      {/* Sugerencias rápidas: sólo al iniciar la conversación. */}
+      {mensajes.filter((m) => m.role === ROL_VISITANTE).length === 0 ? (
+        <div className="flex flex-wrap gap-2 border-t border-line px-3 pt-3">
+          {(dict.arm.suggestions ?? []).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                if (enviando) return;
+                setTexto("");
+                void enviarPorSugerencia(s);
+              }}
+              className="rounded-full border border-line bg-paper px-3 py-1.5 text-xs text-ink transition hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <form
         onSubmit={enviar}

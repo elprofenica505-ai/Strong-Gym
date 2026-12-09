@@ -73,7 +73,7 @@ const es = {
   },
 
   trial: {
-    eyebrow: "Paso 1 · Captar",
+    eyebrow: "Clase de prueba",
     titleTop: "Tu primera clase",
     titleAccent: "es gratis",
     subtitle:
@@ -784,6 +784,13 @@ const es = {
     send: "Enviar",
     thinking: "Escribiendo…",
     welcome: "¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?",
+    suggestions: [
+      "¿Cuánto cuesta una membresía?",
+      "¿A qué hora abren?",
+      "¿Qué clases tienen?",
+      "¿La primera clase es gratis?",
+      "¿Cómo contacto por WhatsApp?",
+    ],
     empty: "Preguntanos por clases, horarios o la prueba gratuita.",
     closed:
       "El asistente está apagado por ahora. Dejanos tu consulta por WhatsApp.",

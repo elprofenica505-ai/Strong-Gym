@@ -34,8 +34,8 @@ export function Supplements({ locale }: { locale: Locale }) {
         {/* Lista */}
         <div className="lg:col-span-7">
           <Reveal delay={80}>
-            <span className="eyebrow">
-              <span className="h-px w-6 bg-brand" aria-hidden="true" />
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
               {dict.supplements.eyebrow}
             </span>
 
