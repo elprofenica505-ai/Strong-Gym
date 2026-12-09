@@ -127,12 +127,27 @@ export function ProductShowcase({
   }, []);
   const radius = stageWidth > 0 ? stageWidth * 0.44 : 0;
 
-  // Rotación automática lenta cuando no hay interacción (sólo si hay
-  // más de un producto y no se reduce movimiento).
+  /* Pausa de la rotación automática tras una interacción. Antes, al
+     soltar el drag o hacer clic en un botón, el effecto de rotación se
+     reanudaba al instante y sobreescribe la posición elegida cada frame,
+     así que el carrusel nunca se quedaba en el producto escogido y
+     parecía que «regresaba a la posición inicial». Tras cada interacción
+     se pausa la rotación por un cooldown para que la elección permanezca. */
+  const pauseUntilRef = useRef(0);
+  const pauseAuto = useCallback(() => {
+    pauseUntilRef.current = Date.now() + 6000;
+  }, []);
+
+  // Rotación automática lenta cuando no hay interacción ni cooldown
+  // activo (sólo si hay más de un producto y no se reduce movimiento).
   useEffect(() => {
     if (count <= 1 || reduceMotion || dragging) return;
     let raf = 0;
     const tick = () => {
+      if (Date.now() < pauseUntilRef.current) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       setRotation((r) => (r + 0.12) % 360);
       raf = requestAnimationFrame(tick);
     };
@@ -143,10 +158,11 @@ export function ProductShowcase({
   const goTo = useCallback(
     (index: number) => {
       const next = ((index % count) + count) % count;
+      pauseAuto();
       // active se deriva del rotation en el render siguiente.
       setRotation(-angleStep * next);
     },
-    [angleStep, count],
+    [angleStep, count, pauseAuto],
   );
 
   // Handlers de drag (puntero unifica cursor + tacto).
@@ -284,15 +300,27 @@ export function ProductShowcase({
           ) : null}
         </div>
 
-        {/* Dots de navegación */}
-        <div className="track-3d inset-x-6 bottom-6" aria-hidden="true">
-          <div
-            className="h-full rounded-full bg-brand transition-all duration-500"
-            style={{
-              width: `${count > 0 ? (100 / count) : 100}%`,
-              transform: `translateX(${active * 100}%)`,
-            }}
-          />
+        {/* Dots de navegación: cada uno va a un producto (cliqueables) */}
+        <div
+          className="track-3d inset-x-6 bottom-6 flex items-center justify-center gap-2"
+          role="group"
+          aria-label={text.rotate}
+        >
+          {products.map((product, i) => (
+            <button
+              key={product.id}
+              type="button"
+              onClick={() => goTo(i)}
+              aria-label={`${i + 1}`}
+              aria-current={i === active}
+              className={cn(
+                "size-2.5 rounded-full transition-all duration-300",
+                i === active
+                  ? "scale-150 bg-brand"
+                  : "bg-white/25 hover:bg-white/50",
+              )}
+            />
+          ))}
         </div>
       </div>
 
