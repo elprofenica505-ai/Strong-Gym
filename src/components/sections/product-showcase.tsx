@@ -108,11 +108,13 @@ export function ProductShowcase({
     }
   }
 
-  const dragStart = useRef({ x: 0, rotation: 0 });
+  const dragStart = useRef({ x: 0, rotation: 0, lastX: 0, lastT: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
   /** Verdadero si el gesto actual superó el umbral de arrastre (para
    *  no disparar un click en el botón "Agregar" después de arrastrar). */
   const dragMovedRef = useRef(false);
+  /** Velocidad de rotación (deg/frame) para la inercia al soltar. */
+  const velocityRef = useRef(0);
 
   /* Radio de la circunferencia. Se mide el ancho real del stage
      (aspect-square) con ResizeObserver para que la distribución 3D se
@@ -129,24 +131,31 @@ export function ProductShowcase({
   }, []);
   const radius = stageWidth > 0 ? stageWidth * 0.46 : 0;
 
-  /* Pausa de la rotación automática tras una interacción, para que la
-     elección del usuario permanezca (sin esto, la rotación la reanudaba
-     al instante y sobreescribía la posición elegida). */
-  const pauseUntilRef = useRef(0);
-  const pauseAuto = useCallback(() => {
-    pauseUntilRef.current = Date.now() + 6000;
-  }, []);
-
-  // Rotación automática lenta cuando no hay interacción ni cooldown.
+  /*
+   * Rotación CONTINUA con INERCIA (modelo OrbitControls):
+   *  · Mientras no se arrastra, hay un movimiento ambiente constante
+   *    (velocidad base) que nunca se detiene por un tap.
+   *  · Al soltar un arrastre, la velocidad reciente se conserva y se
+   *    aplica con fricción (inercia): el carrusel sigue girando y se
+   *    apagará suavemente hasta retomar el movimiento ambiente.
+   *  · Los taps (botón WhatsApp, Agregar, dots, info) NO tocan la
+   *    velocidad: no detienen el movimiento continuo, solo accionan.
+   */
+  const AUTO_VEL = 0.12; // deg/frame del movimiento ambiente
   useEffect(() => {
     if (count <= 1 || reduceMotion || dragging) return;
     let raf = 0;
     const tick = () => {
-      if (Date.now() < pauseUntilRef.current) {
-        raf = requestAnimationFrame(tick);
-        return;
+      const v = velocityRef.current;
+      if (Math.abs(v) > 0.02) {
+        // Inercia: aplica la velocidad y la disipa con fricción.
+        setRotation((r) => (r + v + 360) % 360);
+        velocityRef.current = v * 0.95;
+      } else {
+        // Movimiento ambiente continuo.
+        velocityRef.current = 0;
+        setRotation((r) => (r + AUTO_VEL + 360) % 360);
       }
-      setRotation((r) => (r + 0.12) % 360);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -156,23 +165,31 @@ export function ProductShowcase({
   const goTo = useCallback(
     (index: number) => {
       const next = ((index % count) + count) % count;
-      pauseAuto();
+      // Navegación (dots/flechas): solo pone el producto al frente.
+      // NO toca la velocidad: el movimiento continuo sigue (separación
+      // de eventos: la navegación no detiene la rotación).
       playSelect();
       setRotation(-angleStep * next);
     },
-    [angleStep, count, pauseAuto],
+    [angleStep, count],
   );
 
   // Umbral (px) para distinguir toque de arrastre.
   const TAP_UMBRAL = 10;
 
-  // ---- Drag robusto ----
+  // ---- Drag con inercia ----
   // Se captura el puntero en el STAGE (no en el hijo anidado, que
   // re-renderiza al cambiar el producto activo y rompía el seguimiento).
   const onPointerDown = (e: React.PointerEvent) => {
     if (count <= 1) return;
     dragMovedRef.current = false;
-    dragStart.current = { x: e.clientX, rotation };
+    velocityRef.current = 0;
+    dragStart.current = {
+      x: e.clientX,
+      rotation,
+      lastX: e.clientX,
+      lastT: performance.now(),
+    };
     setDragging(true);
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
   };
@@ -183,13 +200,24 @@ export function ProductShowcase({
     dragMovedRef.current = true;
     const next = dragStart.current.rotation + dx * 0.4;
     setRotation(next);
+    // VELOCIDAD para la inercia al soltar: deg/frame (normalizado a 16ms).
+    const now = performance.now();
+    const ddt = now - dragStart.current.lastT;
+    if (ddt > 0) {
+      const ddx = e.clientX - dragStart.current.lastX;
+      velocityRef.current = (ddx * 0.4 * 16) / ddt;
+      dragStart.current.lastX = e.clientX;
+      dragStart.current.lastT = now;
+    }
   };
   const endDrag = (e: React.PointerEvent) => {
     if (!dragging) return;
     setDragging(false);
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
-    // Snap al producto más cercano bajo el dedo.
-    goTo(active);
+    // INERCIA: conservar la velocidad del último movimiento (limitada)
+    // para que el carrusel siga girando y se apague con fricción. No
+    // hay snap ni pausa: el movimiento continuo no se detiene.
+    velocityRef.current = Math.max(-7, Math.min(7, velocityRef.current));
   };
 
   /* Evita que, tras un arrastre, el click posterior active el botón
