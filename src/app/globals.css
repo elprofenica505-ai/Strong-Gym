@@ -45,6 +45,7 @@
   /* --- Estados (no son identidad: sirven para avisos) --- */
   --color-alert: #fb923c;
   --color-ok: #34d399;
+  --color-danger: #f43f5e;
 
   /* --- Negro (portada, cinta, pie de página) --- */
   --color-night: #0c0c0e;
@@ -824,7 +825,11 @@ body::after {
   will-change: transform;
 }
 
-/* Cada producto dentro del carrusel: se coloca en 3D y rota. */
+/* Cada producto dentro del carrusel: se coloca en 3D y rota.
+   backface-visibility: hidden evita que la «espalda» de la tarjeta
+   (texto/imagen invertidos) se vea cuando el producto rota hacia la
+   parte trasera. La difuminación/opacidad calculada en JSX ya baja
+   antes de los 90°, así que la transición al ocultarse es suave. */
 @utility product-3d {
   position: absolute;
   inset: 0;

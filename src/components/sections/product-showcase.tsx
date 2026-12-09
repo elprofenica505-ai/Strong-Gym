@@ -101,6 +101,23 @@ export function ProductShowcase({
   }
 
   const dragStart = useRef({ x: 0, rotation: 0 });
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  /* Radio de la circunferencia donde se colocan los productos. Se mide
+     el ancho real del stage (aspect-square) para que la distribución
+     3D se adapte a cualquier tamaño: los productos quedan en círculo
+     alrededor del centro, no todos superpuestos en el mismo punto. */
+  const [stageWidth, setStageWidth] = useState(0);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) setStageWidth(entry.contentRect.width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const radius = stageWidth > 0 ? stageWidth * 0.44 : 0;
 
   // Rotación automática lenta cuando no hay interacción (sólo si hay
   // más de un producto y no se reduce movimiento).
@@ -176,6 +193,7 @@ export function ProductShowcase({
     <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
       {/* Stage 3D */}
       <div
+        ref={stageRef}
         role="group"
         aria-roledescription="carrusel 3D"
         aria-label={text.rotate}
@@ -190,7 +208,7 @@ export function ProductShowcase({
         <div
           className={cn(
             "carousel-3d absolute inset-0",
-            reduceMotion && "transition-none",
+            (reduceMotion || dragging) && "transition-none",
           )}
           style={{ transform: `rotateY(${rotation}deg)` }}
         >
@@ -202,15 +220,18 @@ export function ProductShowcase({
             const scale = isActive ? 1 : Math.max(0.55, 1 - frontDist / 160);
             const opacity = isActive ? 1 : Math.max(0.22, 1 - frontDist / 95);
             const blur = isActive ? 0 : Math.min(3, frontDist / 40);
-            const translateZ = isActive ? "60px" : "0px";
+            // Cada producto va a su posición en la circunferencia (radio) y
+            // el activo se acerca un poco hacia el espectador.
+            const translateZ = isActive ? `${radius + 28}px` : `${radius}px`;
 
             return (
-              <div
-                key={product.id}
-                className={cn(
-                  "product-3d grid place-items-center",
-                  isActive && "product-3d-active",
-                )}
+                <div
+                  key={product.id}
+                  className={cn(
+                    "product-3d grid place-items-center",
+                    (reduceMotion || dragging) && "transition-none",
+                    isActive && "product-3d-active",
+                  )}
                 style={{
                   transform: `rotateY(${angle}deg) translateZ(${translateZ}) scale(${scale})`,
                   opacity,
