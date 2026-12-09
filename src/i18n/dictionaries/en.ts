@@ -92,6 +92,11 @@ const en = {
         desc: "If you like it, stay. If not, you still came by.",
       },
     ],
+    trustStrip: [
+      { icon: "ShieldCheck", label: "Your data is safe, never shared" },
+      { icon: "MessageCircle", label: "We reply on WhatsApp the same day" },
+      { icon: "CreditCard", label: "No card, no commitment" },
+    ],
     formTitle: "Book your spot",
     formHint: "We'll confirm on WhatsApp the same day.",
     name: "Name",
@@ -130,6 +135,7 @@ const en = {
   ],
 
   features: {
+    eyebrow: "Areas and services",
     title: "Everything in one place",
     subtitle: "Train, dance, box and get your supplements without leaving Los Cedros.",
     subtitleBoxingOnly:
@@ -188,7 +194,7 @@ const en = {
   supplements: {
     eyebrow: "Supplements",
     title: "Supplements and sportswear",
-    subtitle: "Buy what you need for your training right here, no need to order elsewhere.",
+    subtitle: "Rotate the showcase, focus what you need for your training and ask for price and availability on WhatsApp, no need to order elsewhere.",
     items: {
       proteina: "Whey protein",
       creatina: "Creatine",
@@ -199,6 +205,13 @@ const en = {
     },
     note: "Prices and availability on WhatsApp: stock changes often.",
     cta: "Check availability",
+    rotate: "Rotate the supplement showcase",
+    priceLabel: "Price",
+    available: "Available",
+    soldOut: "Out of stock",
+    buy: "Request",
+    consult: "Ask on WhatsApp",
+    drag: "Drag to rotate",
     soonLabel: "Coming soon to the shop:",
     soon: ["Sportswear", "Bottles", "Resistance bands", "Gloves"],
   },
@@ -235,6 +248,7 @@ const en = {
   },
 
   classes: {
+    eyebrow: "Disciplines",
     title: "What we offer",
     subtitle:
       "Walk-in access to the weights and machine floor, plus coached boxing and dance cardio classes.",
@@ -313,6 +327,7 @@ const en = {
   },
 
   plans: {
+    eyebrow: "Prices and plans",
     title: "Prices",
     subtitle:
       "Check each card for its current price or whether you should ask us on WhatsApp.",
@@ -334,9 +349,19 @@ const en = {
     ],
     note: "Each price is shown in the currency indicated on its card. Ask about current promotions.",
     askForPlan: "Ask about this plan",
+    trustTitle: "A serious commitment",
+    trustBody:
+      "The gym works with clear prices and a team that welcomes and guides you from your first visit.",
+    trustNoCommitment: "No commitment",
+    trustNoCommitmentBody:
+      "If you like it, you stay. If not, you're welcome anyway. The first visit is to get to know us.",
+    trustWhatsApp: "WhatsApp right away",
+    trustWhatsAppBody:
+      "Message us on WhatsApp and we reply the same day with up-to-date prices, spots and schedules.",
   },
 
   coaches: {
+    eyebrow: "Team",
     title: "Our team",
     subtitle: "Boxing classes always have a coach in charge.",
     subtitleGeneral: "Our staff helps you train safely.",
@@ -375,6 +400,7 @@ const en = {
   },
 
   gallery: {
+    eyebrow: "Facilities",
     title: "See the gym",
     subtitle: "These are real photos of our floor and machines.",
     items: {
@@ -837,13 +863,19 @@ const en = {
 
   tienda: {
     title: "Gym store",
-    subtitle: "Supplements, apparel and accessories ready for pickup. Add what you want and check out in one order.",
+    subtitle: "Supplements, apparel and accessories ready for pickup. Rotate the showcase, focus a product and add what you want in one order.",
+    eyebrow: "Store",
     categoria: "Category",
     disponible: "Available",
     agotado: "Out of stock",
     precio: "Price",
+    priceUnit: "per unit",
     agregar: "Add to cart",
     verMas: "Go to cart",
+    consult: "Ask on WhatsApp",
+    drag: "Drag to rotate",
+    hint: "Price and availability are confirmed when the order is created. The server validates the real stock.",
+    rotate: "Rotate the product showcase",
     pendiente: "Price and stock are confirmed when the order is created.",
   },
 

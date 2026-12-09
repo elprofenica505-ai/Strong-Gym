@@ -120,6 +120,8 @@ export function Hero({
       {/* Fondo */}
       <div className="absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(1100px_600px_at_15%_100%,#7a0f14_0%,transparent_62%)]" />
+        {/* Glow rojo central superior: impacto al entrar */}
+        <div className="absolute -top-40 left-1/2 size-[80rem] -translate-x-1/2 rounded-full bg-brand/15 blur-[140px]" aria-hidden="true" />
 
         {fachada ? (
           <Image
@@ -145,7 +147,7 @@ export function Hero({
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-32 left-1/3 size-72 animate-float rounded-full bg-brand/15 blur-[90px]"
+          className="absolute -bottom-32 left-1/3 size-72 animate-float-slow rounded-full bg-brand/15 blur-[90px]"
           style={{ animationDelay: "-3.5s" }}
           aria-hidden="true"
         />

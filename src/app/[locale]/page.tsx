@@ -16,7 +16,6 @@ import { Store } from "@/components/sections/store";
 import { Supplements } from "@/components/sections/supplements";
 import { Testimonials } from "@/components/sections/testimonials";
 import { TrialForm } from "@/components/sections/trial-form";
-import { MemberSummary } from "@/components/account/member-summary";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
 import { homeJsonLd, serializeJsonLd } from "@/lib/structured-data";
@@ -45,7 +44,24 @@ export async function generateMetadata({
   };
 }
 
-export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+/**
+ * Portada — arquitectura de conversión.
+ *
+ * El flujo de lectura está jerarquizado para cerrar ventas:
+ *  1. Hero: impacto y primer mensaje.
+ *  2. Cinta: ritmo visual de marca.
+ *  3. Formulario de clase de prueba: captación de lead (primera conversión).
+ *  4. Planes y precios: lectura inmediata, el plan principal destaca.
+ *  5. Suplementos (vitrina 3D): segundo ingreso + consulta WhatsApp.
+ *  6. Testimonios, áreas, disciplinas, boxeo.
+ *  7. Tienda (vitrina 3D), galería, comunidad, equipo, normas.
+ *  8. FAQ, contacto y banda final de conversión.
+ */
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
   const { locale } = await params;
   const safeLocale = isLocale(locale) ? locale : "es";
   const dict = getDictionary(safeLocale);
@@ -73,8 +89,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       />
       {/* Captación primero: el formulario de clase de prueba crea el lead. */}
       <TrialForm />
-      {/* Venta: membresías y, enseguida, la tienda (segundo ingreso). */}
+      {/* Venta: planes y precios, con el plan principal destacado. */}
       <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
+      {/* Segundo ingreso: suplementos en vitrina 3D + consulta WhatsApp. */}
       <Supplements locale={safeLocale} />
       <Testimonials locale={safeLocale} />
       <Features
@@ -84,7 +101,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       />
       <ClassesGrid locale={safeLocale} />
       {visibility.showBoxing ? <Boxing locale={safeLocale} /> : null}
-      <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
+      {/* Tienda: vitrina 3D interactiva (carrito + WhatsApp). */}
       <Store locale={safeLocale} />
       <Gallery locale={safeLocale} />
       <Community locale={safeLocale} />

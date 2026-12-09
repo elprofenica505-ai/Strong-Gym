@@ -4,7 +4,10 @@ import { useState } from "react";
 import {
   CalendarCheck,
   CheckCircle2,
+  CreditCard,
+  MessageCircle,
   Send,
+  ShieldCheck,
   Target,
   UserCheck,
 } from "lucide-react";
@@ -122,6 +125,29 @@ export function TrialForm() {
               );
             })}
           </ul>
+
+          {/* Banda de señales de confianza: claridad en el flujo de conversión */}
+          <Reveal delay={150} className="mt-5">
+            <ul className="flex flex-wrap gap-2.5">
+              {dict.trial.trustStrip.map((item) => {
+                const Icon =
+                  item.icon === "ShieldCheck"
+                    ? ShieldCheck
+                    : item.icon === "MessageCircle"
+                      ? MessageCircle
+                      : CreditCard;
+                return (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-2 text-[0.75rem] font-medium text-mist"
+                  >
+                    <Icon className="size-3.5 text-brand" aria-hidden="true" />
+                    {item.label}
+                  </li>
+                );
+              })}
+            </ul>
+          </Reveal>
 
           {/* Vida real del gimnasio: tres fotos con color que despierta
               al pasar el mouse */}

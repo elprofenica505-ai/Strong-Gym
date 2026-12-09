@@ -16,7 +16,7 @@ import { Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
 import { ButtonLink } from "@/components/ui/button";
 import { GymPhoto } from "@/components/ui/gym-photo";
-import { accentOnDark, textOnAccent } from "@/lib/utils";
+import { accentOnDark, textOnAccent, cn } from "@/lib/utils";
 import {
   publicDisciplineVisibility,
   selectPublicDisciplineText,
@@ -38,6 +38,14 @@ const PHOTOS: Record<string, string> = {
   zumba: "/images/grupo.jpg",
 };
 
+/**
+ * Qué hacemos — tarjetas con presencia visual.
+ *
+ * Cada disciplina es una tarjeta con foto, barra de color superior,
+ * nombre display, intensidad, descripción y acción de acceso. Zoom
+ * y glow al pasar el cursor; la acción (reservar / acceso libre /
+ * WhatsApp) se ve de inmediato.
+ */
 export async function ClassesGrid({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const result = await readData(() => getClasses());
@@ -59,9 +67,13 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
   );
 
   return (
-    <Section id="clases" className="border-b border-line bg-cloud">
+    <Section
+      id="clases"
+      className="border-b border-line bg-cloud bg-[radial-gradient(900px_420px_at_50%_-10%,rgba(216,26,34,0.12),transparent_70%)]"
+    >
       <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <SectionHeading
+          eyebrow={dict.classes.eyebrow}
           title={dict.classes.title}
           subtitle={subtitle}
         />
@@ -76,7 +88,7 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
       {classes.length === 0 ? (
         <p className="mt-10 text-fog">{dict.classes.empty}</p>
       ) : (
-        <div className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((gymClass, index) => {
             const name = locale === "es" ? gymClass.name_es : gymClass.name_en;
             const description =
@@ -87,15 +99,15 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
             const access = ACCESS[gymClass.slug] ?? "ask";
 
             return (
-              <Reveal key={gymClass.id} delay={index * 50} className="h-full">
-                <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_18px_50px_-30px_rgba(216,26,34,0.55)]">
+              <Reveal key={gymClass.id} delay={index * 60} className="h-full">
+                <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_24px_70px_-32px_rgba(216,26,34,0.6)] sm:p-7">
                   {PHOTOS[gymClass.slug] ? (
-                    <div className="relative -mx-6 -mt-6 mb-5 h-40 overflow-hidden">
+                    <div className="relative -mx-6 -mt-6 mb-5 h-44 overflow-hidden">
                       <GymPhoto
                         src={PHOTOS[gymClass.slug]!}
                         alt={name}
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover saturate-[0.85] transition-all duration-700 group-hover:scale-105 group-hover:saturate-[1.1]"
+                        className="object-cover saturate-[0.85] transition-all duration-700 group-hover:scale-[1.06] group-hover:saturate-[1.1]"
                       />
                       <div
                         className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent"
@@ -106,7 +118,7 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
 
                   {/* Barra de color superior */}
                   <span
-                    className="absolute inset-x-0 top-0 h-1"
+                    className="absolute inset-x-0 top-0 h-1.5"
                     style={{ backgroundColor: accentOnDark(gymClass.color) }}
                     aria-hidden="true"
                   />
@@ -191,14 +203,19 @@ export async function ClassesGrid({ locale }: { locale: Locale }) {
                     <span className="flex min-w-0 flex-1 items-start gap-1.5">
                       <Users className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                       <span>
-                        {(access === "book" ? dict.classes.sessionCapacity : dict.classes.capacity)
+                        {(access === "book"
+                          ? dict.classes.sessionCapacity
+                          : dict.classes.capacity
+                        )
                           .replace("{count}", String(gymClass.capacity))}
                       </span>
                     </span>
 
                     {/* Barras de intensidad */}
                     <span
-                      className="ml-auto flex items-end gap-0.5"
+                      className={cn(
+                        "ml-auto flex items-end gap-0.5",
+                      )}
                       aria-hidden="true"
                     >
                       {[1, 2, 3].map((bar) => (

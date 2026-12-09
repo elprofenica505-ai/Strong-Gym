@@ -92,6 +92,11 @@ const es = {
         desc: "Si te gustás, seguís. Si no, quedaste de todas formas.",
       },
     ],
+    trustStrip: [
+      { icon: "ShieldCheck", label: "Datos seguros, nunca compartidos" },
+      { icon: "MessageCircle", label: "Te respondemos por WhatsApp el día" },
+      { icon: "CreditCard", label: "Sin tarjeta, sin compromiso" },
+    ],
     formTitle: "Reservá tu lugar",
     formHint: "Te confirmamos por WhatsApp en el día.",
     name: "Nombre",
@@ -130,6 +135,7 @@ const es = {
   ],
 
   features: {
+    eyebrow: "Áreas y servicios",
     title: "Todo en un solo lugar",
     subtitle:
       "Entrená, bailá, boxeá y conseguí tus suplementos sin salir de Los Cedros.",
@@ -190,7 +196,7 @@ const es = {
     eyebrow: "Suplementos",
     title: "Suplementos y ropa deportiva",
     subtitle:
-      "Comprá acá mismo lo que necesitás para tu entrenamiento, sin pedirlo a otro lado.",
+      "Rotá la vitrina, enfocá lo que necesitás para tu entrenamiento y consultá precio y disponibilidad por WhatsApp, sin pedirlo a otro lado.",
     items: {
       proteina: "Proteína whey",
       creatina: "Creatina",
@@ -201,6 +207,13 @@ const es = {
     },
     note: "Precios y disponibilidad por WhatsApp: el stock cambia seguido.",
     cta: "Consultar disponibilidad",
+    rotate: "Rotar vitrina de suplementos",
+    priceLabel: "Precio",
+    available: "Disponible",
+    soldOut: "Sin stock",
+    buy: "Solicitar",
+    consult: "Consultar por WhatsApp",
+    drag: "Arrastrá para rotar",
     soonLabel: "Próximamente en la tienda:",
     soon: ["Ropa deportiva", "Botellas", "Ligas", "Guantes"],
   },
@@ -239,6 +252,7 @@ const es = {
   },
 
   classes: {
+    eyebrow: "Disciplinas",
     title: "Qué hacemos",
     subtitle:
       "Sala de pesas y máquinas de acceso libre, más clases dirigidas de boxeo y bailoterapia.",
@@ -316,6 +330,7 @@ const es = {
   },
 
   plans: {
+    eyebrow: "Precios y planes",
     title: "Precios",
     subtitle:
       "Revisá cada tarjeta para ver su precio vigente o si debés consultarlo por WhatsApp.",
@@ -337,9 +352,19 @@ const es = {
     ],
     note: "Cada precio se muestra en la moneda indicada en su tarjeta. Preguntá por las promociones vigentes.",
     askForPlan: "Consultar por este plan",
+    trustTitle: "Compromiso serio",
+    trustBody:
+      "El gimnasio trabaja con precios claros y un equipo que te recibe y orienta desde tu primera visita.",
+    trustNoCommitment: "Sin compromiso",
+    trustNoCommitmentBody:
+      "Si te gustás, seguís. Si no, quedaste de todas formas. La primera visita es para conocernos.",
+    trustWhatsApp: "WhatsApp al instante",
+    trustWhatsAppBody:
+      "Escribinos por WhatsApp y te respondemos en el día con precios, cupos y horarios actualizados.",
   },
 
   coaches: {
+    eyebrow: "Equipo",
     title: "Nuestro equipo",
     subtitle: "Las clases de boxeo siempre tienen un entrenador a cargo.",
     subtitleGeneral: "El personal te acompaña para entrenar con seguridad.",
@@ -378,6 +403,7 @@ const es = {
   },
 
   gallery: {
+    eyebrow: "Instalaciones",
     title: "Conocé el gimnasio",
     subtitle: "Estas son las fotos reales de la sala y de las máquinas.",
     items: {
@@ -848,13 +874,19 @@ const es = {
 
   tienda: {
     title: "Tienda del gimnasio",
-    subtitle: "Suplementos, ropa y accesorios listos para retirar. Agregá lo que quieras y continuá la compra en un mismo pedido.",
+    subtitle: "Suplementos, ropa y accesorios listos para retirar. Rotá la vitrina, enfocá el producto y agregá lo que quieras en un mismo pedido.",
+    eyebrow: "Tienda",
     categoria: "Categoría",
     disponible: "Disponible",
     agotado: "Agotado",
     precio: "Precio",
+    priceUnit: "por unidad",
     agregar: "Agregar al carrito",
     verMas: "Ir al carrito",
+    consult: "Consultar por WhatsApp",
+    drag: "Arrastrá para rotar",
+    hint: "El precio y la disponibilidad se confirman al crear la orden. El servidor valida el stock real.",
+    rotate: "Rotar vitrina de productos",
     pendiente: "El precio y el stock se confirman al crear la orden.",
   },
 
