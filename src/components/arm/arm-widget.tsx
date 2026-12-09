@@ -64,16 +64,30 @@ export function ArmWidget() {
   const [cargando, setCargando] = useState(true);
 
   // Posición manual (arrastre) y flag de arrastre / scroll.
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  // Se inicializa desde la sesión previa (si la hay) para que el robot
+  // vuelva donde lo dejaste; el initializer se ejecuta una sola vez.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(POS_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw) as { x: number; y: number };
+        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+    return null;
+  });
   const [arrastrando, setArrastrando] = useState(false);
   const [scrollando, setScrollando] = useState(false);
-  const dragRef = useRef<{
-    startX: number;
-    startY: number;
-    baseX: number;
-    baseY: number;
-  } | null>(null);
-  const posRef = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<Arrastre | null>(null);
+  const posRef = useRef<{ x: number; y: number } | null>(pos);
+  /** Verdadero cuando el gesto fue un arrastre (no un toque). Se usa para
+   *  no doble-abrir el chat en el click posterior a un arrastre. */
+  const fueArrastreRef = useRef(false);
+
+  /** Umbral (px) para distinguir toque de arrastre. */
+  const TAP_UMBRAL = 10;
 
   useEffect(() => {
     const t = tokenDeSesion();
@@ -170,46 +184,69 @@ export function ArmWidget() {
   }
 
   // ---- Arrastrar el robot (posición manual, recordada por sesión) ----
-  function leerPosInicial(): { x: number; y: number } {
-    if (posRef.current) return posRef.current;
-    try {
-      const raw = sessionStorage.getItem(POS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { x: number; y: number };
-        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
-          posRef.current = parsed;
-          return parsed;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-    return { x: 0, y: 0 };
-  }
+  type Arrastre = {
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+    moved: boolean;
+  };
 
+  /** Toque o arrastre del robot. Se distingue por movimiento:
+   *  · Toque (sin moverse): abre el chat desde donde esté el robot, sin
+   *    saltar a ninguna esquina (la animación sigue hasta que el panel
+   *    ocupa su lugar).
+   *  · Arrastre (con moverse): detiene la animación y sigue el robot
+   *    desde su posición actual, sin saltos. */
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
-    if (abierto) return; // con el chat abierto no se arrastra
-    const base = leerPosInicial();
+    if (abierto) return; // con el chat abierto no se toca el robot
     dragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
-      baseX: base.x,
-      baseY: base.y,
+      baseX: 0,
+      baseY: 0,
+      moved: false,
     };
-    setArrastrando(true);
+    fueArrastreRef.current = false;
     (e.target as Element).setPointerCapture?.(e.pointerId);
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || drag.moved) {
+      // Ya se confirmó el arrastre: sigue moviendo.
+      if (drag) aplicarArrastre(e, drag);
+      return;
+    }
+    // Toque potencial: only se confirma arrastre si se mueve más del umbral.
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.hypot(dx, dy) < TAP_UMBRAL) return; // aun es un toque
+
+    // Se confirmó arrastre: captura la posición ACTUAL del robot (rect)
+    // para que no salte a la esquina base, y deja de animar.
+    drag.moved = true;
+    setArrastrando(true);
+    const rect = (e.currentTarget as Element).getBoundingClientRect();
+    drag.baseX = rect.left;
+    drag.baseY = rect.top;
+    const base = { x: drag.baseX, y: drag.baseY };
+    posRef.current = base;
+    setPos(base);
+    aplicarArrastre(e, drag);
+  }
+
+  function aplicarArrastre(
+    e: React.PointerEvent<HTMLButtonElement>,
+    drag: Arrastre,
+  ) {
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
     let nx = drag.baseX + dx;
     let ny = drag.baseY + dy;
-    // Clamar al área segura del viewport.
-    const maxX = window.innerWidth - MARGEN - 56; // 56px = size-14 del botón
-    const maxY = window.innerHeight - MARGEN - 56;
+    // Clamar al área segura del viewport (64px = size-16 del botón).
+    const maxX = window.innerWidth - MARGEN - 64;
+    const maxY = window.innerHeight - MARGEN - 64;
     nx = Math.max(MARGEN, Math.min(maxX, nx));
     ny = Math.max(MARGEN, Math.min(maxY, ny));
     const next = { x: nx, y: ny };
@@ -218,15 +255,31 @@ export function ArmWidget() {
   }
 
   function finalizarArrastre(e: React.PointerEvent<HTMLButtonElement>) {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
     dragRef.current = null;
-    setArrastrando(false);
-    try {
-      if (posRef.current) sessionStorage.setItem(POS_KEY, JSON.stringify(posRef.current));
-    } catch {
-      /* ignore */
+    if (drag.moved) {
+      // Fue arrastre: guarda la posición y evita que el click abra el chat.
+      fueArrastreRef.current = true;
+      try {
+        if (posRef.current)
+          sessionStorage.setItem(POS_KEY, JSON.stringify(posRef.current));
+      } catch {
+        /* ignore */
+      }
     }
+    setArrastrando(false);
     (e.target as Element).releasePointerCapture?.(e.pointerId);
+  }
+
+  /** Abre/cierra el chat. Si el gesto anterior fue un arrastre, se ignora
+   *  el click posterior para no abrir (o cerrar) el chat por error. */
+  function toggleChat() {
+    if (fueArrastreRef.current) {
+      fueArrastreRef.current = false;
+      return;
+    }
+    alternar();
   }
 
   // Cargando o canal apagado → nada en pantalla (no se muestra como disponible).
@@ -270,7 +323,7 @@ export function ArmWidget() {
     <div className="pointer-events-none fixed top-0 left-0 z-40 motion-safe:animate-rise">
       <ArmBubble
         abierto={false}
-        onToggle={alternar}
+        onToggle={toggleChat}
         drifting={animan}
         style={estilo}
         onPointerDown={onPointerDown}
@@ -326,7 +379,7 @@ export function ArmBubble({
       aria-label={abierto ? dict.arm.close : robotLabel ?? dict.arm.open}
       style={{ touchAction: "none", ...style }}
       className={[
-        "pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        "pointer-events-auto flex size-16 shrink-0 items-center justify-center rounded-full border border-line bg-cloud/80 shadow-xl shadow-black/40 transition hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         drifting ? "motion-safe:animate-arm-roam" : "",
       ]
         .filter(Boolean)
@@ -339,8 +392,8 @@ export function ArmBubble({
           src={ARM_ROBOT_ICON}
           alt=""
           aria-hidden="true"
-          width={30}
-          height={30}
+          width={38}
+          height={38}
           className="block"
         />
       )}
