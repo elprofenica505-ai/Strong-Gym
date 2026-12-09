@@ -34,6 +34,7 @@ const getRequest = (query) =>
 const load = (env = {}) =>
   createLoader({
     "server-only": "export {};",
+    "next/image": `export default function Image(props){ return "img"; }`,
     "@/lib/supabase/env": `export const isSupabaseConfigured=${
       env.configured ?? "true"
     };export const DEMO_MODE=false;export const CONFIGURATION_UNAVAILABLE=false;`,

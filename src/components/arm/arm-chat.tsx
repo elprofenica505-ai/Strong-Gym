@@ -9,9 +9,10 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { ArrowUp, Minus, X } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
-import { ArmRobot } from "./arm-robot";
+import { ARM_ROBOT_ICON } from "./arm-icon";
 
 export interface ArmMensaje {
   role: string;
@@ -87,12 +88,14 @@ export function ArmChat({
       data-testid="arm-panel"
     >
       <header className="flex items-center gap-3 border-b border-line bg-cloud px-4 py-3">
-        <div
+        <Image
+          src={ARM_ROBOT_ICON}
+          alt=""
           aria-hidden="true"
-          className="pointer-events-none flex size-11 shrink-0 items-center justify-center motion-safe:animate-arm-bob"
-        >
-          <ArmRobot size={44} />
-        </div>
+          width={44}
+          height={44}
+          className="size-11 shrink-0"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">
             {assistantName}

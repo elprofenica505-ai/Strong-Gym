@@ -23,6 +23,7 @@ const dictionary = `export const useDictionary = () => ({ locale: "es", dict: ${
 
 const loader = createLoader({
   "server-only": "export {};",
+    "next/image": `export default function Image(props){ return "img"; }`,
   "@/components/providers/dictionary-provider": dictionary,
 });
 

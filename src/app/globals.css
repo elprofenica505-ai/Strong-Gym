@@ -70,10 +70,6 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
-  --animate-arm-bob: arm-bob 5s ease-in-out infinite;
-  --animate-arm-flex: arm-flex 4s ease-in-out infinite;
-  --animate-arm-sway: arm-sway 6s ease-in-out infinite;
-  --animate-arm-roam: arm-roam 18s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -95,64 +91,6 @@
   }
   50% {
     transform: translateY(-14px);
-  }
-}
-
-/* ---- Movimiento del robot ARM ----
-   Sólo transforms (GPU, sin reflow) para no retrasar ni afectar botones.
-   El personaje es decorativo (pointer-events-none): no intercepta clics. */
-@keyframes arm-bob {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1.2deg);
-  }
-  50% {
-    transform: translateY(-6px) rotate(1.2deg);
-  }
-}
-
-@keyframes arm-flex {
-  0%,
-  100% {
-    transform: scaleX(1);
-  }
-  45% {
-    transform: scaleX(1.06);
-  }
-}
-
-@keyframes arm-sway {
-  0%,
-  100% {
-    transform: translateX(0) rotate(0deg);
-  }
-  50% {
-    transform: translateX(3px) rotate(0.6deg);
-  }
-}
-
-/* Recorrido por TODA la pantalla: el robot barre el perímetro del
-   viewport (esquina a esquina). Sólo transforms → sin reflow, sin
-   retrasar ni afectar botones. El contenedor es pointer-events-none:
-   nunca captura clics. */
-@keyframes arm-roam {
-  0% {
-    transform: translate(2vw, 72vh) rotate(-7deg);
-  }
-  20% {
-    transform: translate(80vw, 74vh) rotate(6deg);
-  }
-  40% {
-    transform: translate(92vw, 28vh) rotate(-6deg);
-  }
-  60% {
-    transform: translate(72vw, 4vw) rotate(7deg);
-  }
-  80% {
-    transform: translate(6vw, 6vw) rotate(-6deg);
-  }
-  100% {
-    transform: translate(2vw, 72vh) rotate(-7deg);
   }
 }
 
