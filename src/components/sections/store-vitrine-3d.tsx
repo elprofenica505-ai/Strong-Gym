@@ -134,15 +134,34 @@ export function Vitrine3D({
 
     let disposed = false;
     let raf = 0;
-    let current = 0;
-    let targetRot = 0;
-    let currentRot = 0;
-    let velocity = 0;
+    let current = 0; // índice activo "conformado" (entero, fontero para auto/dots)
+    let activeFloat = 0; // índice activo suavizado: permite deslizamiento fluido
     let isDragging = false;
-    let prevX = 0;
+    let dragStartX = 0; // x inicial del arrastre
+    let dragStartActive = 0; // activeFloat al inicio del arrastre
     let autoTimer: ReturnType<typeof setTimeout> | null = null;
+    let targetActive = 0; // destino del índice activo float (para suavizado)
 
-    const step = count > 0 ? (Math.PI * 2) / count : 1;
+    // ---- Distribución en ABANICO (coverflow), NO circunferencia completa ----
+    // Con 80 productos, una circunferencia a ~4.5° cada una provoca que las
+    // tarjetas vecinas (ancho 1.6) se solapen masivamente: no se distingue el
+    // producto principal. Se muestra sólo una VENTANA de tarjetas alrededor
+    // del producto activo, distribuidas en un abanico con separación angular
+    // suficiente para que NO se solapen. El catálogo completo (80 productos)
+    // se mantiene: dots, navegación y panel siguen referenciando todos; sólo
+    // cambian las tarjetas visibles en el stage.
+    const WINDOW = 2; // activo ±2 → 5 tarjetas visibles (activo + 2 por lado)
+    const FAN_STEP = (34 * Math.PI) / 180; // 34° entre vecinas: cuerda ~1.98 > ancho 1.6 → sin solapamiento
+    const DRAG_SENS = 0.01; // índices de producto por px arrastrados
+
+    /** Distancia angular (en índices) de `i` respecto a `active`, normalizada
+     *  al rango [-count/2, count/2] para manejar el wraparound. */
+    const fanOffset = (i: number, active: number) => {
+      let d = i - active;
+      if (d > count / 2) d -= count;
+      else if (d < -count / 2) d += count;
+      return d;
+    };
 
     // Precargar imágenes de los productos para dibujarlas en las tarjetas.
     const imgCache = new Map<string, HTMLImageElement>();
@@ -317,11 +336,16 @@ export function Vitrine3D({
         back.rotation.y = Math.PI;
         cardGroup.add(back);
 
-        const angle = (index / count) * Math.PI * 2;
-        cardGroup.position.x = Math.sin(angle) * radius;
-        cardGroup.position.z = Math.cos(angle) * radius;
+        // Posición inicial en el abanico relativa al índice 0 (el animate
+        // la recalcula cada frame según el producto activo). Se usa el
+        // ángulo de abanico, NO el de la circunferencia completa: con 80
+        // productos en circunferencia las tarjetas se solaparían.
+        const initOffset = fanOffset(index, 0);
+        const initAngle = initOffset * FAN_STEP;
+        cardGroup.position.x = Math.sin(initAngle) * radius;
+        cardGroup.position.z = Math.cos(initAngle) * radius;
         cardGroup.position.y = 0;
-        cardGroup.rotation.y = angle;
+        cardGroup.rotation.y = initAngle;
         cardGroup.userData = { index, product };
         group.add(cardGroup);
         cards.push(cardGroup);
@@ -331,9 +355,10 @@ export function Vitrine3D({
 
       const goTo = (index: number) => {
         const next = ((index % count) + count) % count;
+        // Definimos el destino del "índice activo float" y el índice
+        // conformado (entero) que muestra el panel / dots / auto-rotación.
+        targetActive = next;
         current = next;
-        targetRot = -next * step;
-        velocity = 0;
         setActive(next);
         if (visibleRef.current) playSelect();
         resetAuto();
@@ -351,25 +376,27 @@ export function Vitrine3D({
         if (visible) resetAuto();
       };
 
-      // Drag
+      // Drag: mueve el índice activo float directamente (abanico), sin
+      // rotar el grupo 3D. Al soltar, se conforma al índice más cercano.
       const onPointerDown = (e: PointerEvent) => {
         isDragging = true;
-        prevX = e.clientX;
-        velocity = 0;
+        dragStartX = e.clientX;
+        dragStartActive = activeFloat;
         wrap.setPointerCapture(e.pointerId);
         if (autoTimer) clearTimeout(autoTimer);
       };
       const onPointerMove = (e: PointerEvent) => {
         if (!isDragging) return;
-        const dx = e.clientX - prevX;
-        prevX = e.clientX;
-        velocity = dx * 0.005;
-        targetRot += velocity;
+        const dx = e.clientX - dragStartX;
+        activeFloat = dragStartActive - dx * DRAG_SENS;
       };
       const onPointerUp = () => {
+        if (!isDragging) return;
         isDragging = false;
-        const nearest = Math.round(-targetRot / step);
-        goTo(nearest);
+        // Conformar al índice más cercano (wraparound) y seguir desde ahí.
+        current = ((Math.round(activeFloat) % count) + count) % count;
+        activeFloat = current;
+        goTo(current);
       };
 
       // Zoom por rueda
@@ -403,19 +430,41 @@ export function Vitrine3D({
         if (disposed) return;
         const t = clock.getElapsedTime();
 
+        // Suavisamos el índice activo float hacia su destino (cuando no se
+        // arrastra). Durante el drag, activeFloat se controla directamente
+        // en el handler, así que aquí no lo tocamos.
         if (!isDragging) {
-          currentRot += (targetRot - currentRot) * 0.08;
-        } else {
-          currentRot += (targetRot - currentRot) * 0.2;
+          activeFloat += (targetActive - activeFloat) * 0.12;
         }
-        group.rotation.y = currentRot;
 
-        cards.forEach((card, i) => {
-          const dist = Math.abs(((i - current) % count + count) % count);
-          const dist2 = Math.min(dist, count - dist);
-          const scale = dist2 === 0 ? 1.12 : 0.92 - dist2 * 0.04;
+        // El abanico se reconstruye por tarjeta: cada producto se posiciona
+        // según su offset respecto al activo float. Las tarjetas fuera de la
+        // VENTANA se ocultan para que NO se solapen con las visibles. El
+        // grupo NO rota: la rotación total era lo que amontonaba las 80
+        // tarjetas en una circunferencia de 4.5° y las mezclaba.
+        const active = activeFloat;
+        cards.forEach((card) => {
+          const offset = fanOffset(card.userData.index, active);
+          const absOffset = Math.abs(offset);
+          if (absOffset > WINDOW) {
+            // Fuera de la ventana: fuera de cámara y invisible.
+            card.visible = false;
+            return;
+          }
+          card.visible = true;
+          const angle = offset * FAN_STEP;
+          // Posición en el abanico: el activo (offset 0) queda al frente
+          // (z máximo) y las vecinas se apartan y retroceden.
+          card.position.x = Math.sin(angle) * radius;
+          card.position.z = Math.cos(angle) * radius;
+          card.rotation.y = angle;
+
+          // Escala y altura: el activo es el más grande y leve; las vecinas
+          // decrecen con la distancia para reforzar el "protagonista".
+          const scale = absOffset === 0 ? 1.12 : 0.92 - absOffset * 0.16;
           card.scale.setScalar(THREE.MathUtils.lerp(card.scale.x, scale, 0.1));
-          card.position.y = dist2 === 0 ? Math.sin(t * 1.8) * 0.06 : 0;
+          card.position.y =
+            absOffset === 0 ? Math.sin(t * 1.8) * 0.06 : 0;
         });
 
         camera.position.z = THREE.MathUtils.lerp(camera.position.z, zoom, 0.06);
