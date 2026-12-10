@@ -3,10 +3,11 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { demoSupplements } from "@/lib/data/demo-content";
 import { Reveal } from "@/components/ui/reveal";
-import { ProductShowcase, type ShowcaseProduct } from "./product-showcase";
+import { Vitrine3D } from "./store-vitrine-3d";
+import type { ShowcaseProduct } from "./product-showcase";
 
 /**
- * Suplementos y ropa deportiva — vitrina 3D interactiva.
+ * Suplementos y ropa deportiva — vitrina 3D REAL (WebGL / Three.js).
  *
  * Los suplementos no tienen precio fijo (cambia seguido), así que se
  * muestran en la misma vitrina 3D que la tienda, pero la acción por
@@ -25,17 +26,6 @@ export function Supplements({ locale }: { locale: Locale }) {
     image: undefined,
   }));
 
-  const text = {
-    rotate: dict.supplements.rotate,
-    price: dict.supplements.priceLabel,
-    available: dict.supplements.available,
-    soldOut: dict.supplements.soldOut,
-    buy: dict.supplements.buy,
-    consult: dict.supplements.consult,
-    drag: dict.supplements.drag,
-    hint: dict.supplements.note,
-  };
-
   // Plantilla con {name} (string serializable: una función cruzando la
   // frontera Server → Client causaba "error del servidor" al cargar).
   const whatsappMsg =
@@ -48,7 +38,7 @@ export function Supplements({ locale }: { locale: Locale }) {
       id="suplementos"
       className="relative overflow-hidden border-b border-line bg-vitrine"
     >
-      {/* Luz roja inferior para depth */}
+      {/* Luz roja inferior para profundidad */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-[radial-gradient(60%_100%_at_50%_100%,rgba(216,26,34,0.22),transparent_70%)]"
@@ -80,10 +70,8 @@ export function Supplements({ locale }: { locale: Locale }) {
         </Reveal>
 
         <Reveal delay={80} className="mt-12 sm:mt-16">
-          <ProductShowcase
+          <Vitrine3D
             products={products}
-            locale={locale}
-            text={text}
             mode="whatsapp"
             whatsappMsg={whatsappMsg}
           />

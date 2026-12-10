@@ -24,7 +24,6 @@ function categoryColor(category: string, index: number): number {
   if (c.includes("suplemento") || c.includes("nutr")) return 0xd81a22; // rojo
   if (c.includes("ropa") || c.includes("vestid")) return 0x1a1a1f; // negro
   if (c.includes("acceso") || c.includes("acces")) return 0x2a2a33; // gris
-  // Fallback: rojo, con variación para no repetir exacto.
   return index % 2 === 0 ? 0xd81a22 : 0x8f0f15;
 }
 
@@ -52,19 +51,35 @@ function drawLabel(
   ctx.fillText(line, x, y);
 }
 
+/** Plantilla WhatsApp con un marcador `{name}` (string, no función: cruza
+ *  Server → Client y no se serializa). */
+function renderWhatsappMsg(template: string, name: string, price: number): string {
+  return template.replace(/\{name\}/g, `${name} (${formatMoney(price, "NIO")})`);
+}
+
 /**
- * Vitrina 3D REAL (WebGL / Three.js) de la tienda.
+ * Vitrina 3D REAL (WebGL / Three.js) — reutilizable para la tienda y los
+ * suplementos/ropa.
  *
  * Replica el carrusel 3D de la referencia: tarjetas de producto sobre una
- * circunferencia 3D, rotación por arrastre con inercia, rotación automática,
- * dots, flechas de navegación, zoom por rueda, y panel de información del
- * producto activo con precio, "Agregar al carrito" (carrito real) y
- * WhatsApp. Integra sonido (playSelect) y respeta prefers-reduced-motion.
+ * circunferencia 3D, rotación por arrastre con inercia, rotación
+ * automática, dots, flechas de navegación, zoom por rueda y panel del
+ * producto activo. Respeta prefers-reduced-motion; sin WebGL no rompe.
  *
- * El precio y el stock se confirman en la base al crear la orden; acá se
- * muestra el catálogo. Sin WebGL no se rompe: muestra el primer producto.
+ * `mode`:
+ *  - "cart":     tienda con precio y "Agregar al carrito" + WhatsApp.
+ *  - "whatsapp": suplementos sin precio fijo; la acción es consultar por
+ *                WhatsApp con el producto ya escrito en el mensaje.
  */
-export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
+export function Vitrine3D({
+  products,
+  mode = "cart",
+  whatsappMsg,
+}: {
+  products: ShowcaseProduct[];
+  mode?: "cart" | "whatsapp";
+  whatsappMsg?: string;
+}) {
   const { dict } = useDictionary();
   const wrapRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef<HTMLDivElement>(null);
@@ -202,9 +217,15 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
         ctx.font = "600 38px Inter, system-ui, sans-serif";
         ctx.fillStyle = "#ffffff";
         drawLabel(ctx, product.name, 256, 410, 470);
-        ctx.font = "bold 52px Anton, Impact, sans-serif";
-        ctx.fillStyle = "#ff3b44";
-        ctx.fillText(formatMoney(product.price, "NIO"), 256, 500);
+        if (mode === "cart" && product.price > 0) {
+          ctx.font = "bold 52px Anton, Impact, sans-serif";
+          ctx.fillStyle = "#ff3b44";
+          ctx.fillText(formatMoney(product.price, "NIO"), 256, 500);
+        } else {
+          ctx.font = "600 28px Inter, system-ui, sans-serif";
+          ctx.fillStyle = "#ff6b72";
+          ctx.fillText(mode === "whatsapp" ? "WhatsApp" : "", 256, 500);
+        }
       }
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -354,7 +375,7 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
       gotoSceneRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, reduceMotion]);
+  }, [count, reduceMotion, mode]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -369,6 +390,11 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
     [count],
   );
 
+  const eyebrow =
+    mode === "cart" ? dict.tienda.eyebrow : dict.supplements.eyebrow;
+  const consultLabel =
+    mode === "cart" ? dict.tienda.consult : dict.supplements.consult;
+
   return (
     <div
       className={cn(
@@ -382,7 +408,9 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
         ref={wrapRef}
         className="relative size-full cursor-grab"
         style={{ touchAction: "none" }}
-        aria-label={dict.tienda.rotate}
+        aria-label={
+          mode === "cart" ? dict.tienda.rotate : dict.supplements.rotate
+        }
         role="group"
       >
         {/* Loading */}
@@ -418,43 +446,56 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
       {/* Panel de información del producto activo */}
       <div className="relative z-10 mx-auto max-w-xl px-1 text-center">
         <span className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-brand">
-          {dict.tienda.eyebrow}
+          {eyebrow}
         </span>
         <h3 className="display-xl mt-2 text-[1.8rem] leading-[0.95] text-ink sm:text-[2.4rem]">
-          {activeProduct?.name ?? dict.tienda.pendiente}
+          {activeProduct?.name ?? (mode === "cart" ? dict.tienda.pendiente : dict.supplements.note)}
         </h3>
-        <div className="mt-2 text-2xl text-brand-300">
-          {activeProduct ? formatMoney(activeProduct.price, "NIO") : "—"}
-        </div>
+
+        {/* Precio (sólo modo cart) */}
+        {mode === "cart" && activeProduct ? (
+          <div className="mt-2 text-2xl text-brand-300">
+            {formatMoney(activeProduct.price, "NIO")}
+          </div>
+        ) : null}
+
+        {/* Nota de precio (modo whatsapp) */}
+        {mode === "whatsapp" ? (
+          <p className="mt-2 text-[0.8125rem] text-mist">
+            {dict.supplements.note}
+          </p>
+        ) : null}
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {mode === "cart" && activeProduct ? (
+            <AddToCartButton
+              product={{
+                product_id: activeProduct.id,
+                name: activeProduct.name,
+                price: activeProduct.price,
+                category: activeProduct.category,
+                image: activeProduct.image,
+              }}
+              label={dict.tienda.agregar}
+            />
+          ) : null}
+
           {activeProduct ? (
-            <>
-              <AddToCartButton
-                product={{
-                  product_id: activeProduct.id,
-                  name: activeProduct.name,
-                  price: activeProduct.price,
-                  category: activeProduct.category,
-                  image: activeProduct.image,
-                }}
-                label={dict.tienda.agregar}
-              />
-              <a
-                href={whatsappLink(
-                  `Hola, me interesa el producto "${activeProduct.name}" (${formatMoney(
-                    activeProduct.price,
-                    "NIO",
-                  )}).`,
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/35 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:border-brand hover:text-brand-300"
-              >
-                <MessageCircle className="size-4" aria-hidden="true" />
-                {dict.tienda.consult}
-              </a>
-            </>
+            <a
+              href={whatsappLink(
+                mode === "whatsapp" && whatsappMsg
+                  ? renderWhatsappMsg(whatsappMsg, activeProduct.name, activeProduct.price)
+                  : mode === "cart"
+                    ? `Hola, me interesa el producto "${activeProduct.name}" (${formatMoney(activeProduct.price, "NIO")}).`
+                    : undefined,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-white/35 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:border-brand hover:text-brand-300"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+              {consultLabel}
+            </a>
           ) : null}
         </div>
 
@@ -462,7 +503,7 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
         <div
           className="mt-5 flex justify-center gap-2"
           role="tablist"
-          aria-label={dict.tienda.rotate}
+          aria-label={mode === "cart" ? dict.tienda.rotate : dict.supplements.rotate}
         >
           {products.map((p, i) => (
             <button
@@ -485,7 +526,7 @@ export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
         {/* Hint */}
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[0.8rem] text-mute">
           <Hand className="size-3.5" aria-hidden="true" />
-          {dict.tienda.drag}
+          {mode === "cart" ? dict.tienda.drag : dict.supplements.drag}
         </p>
       </div>
     </div>

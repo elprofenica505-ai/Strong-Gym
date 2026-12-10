@@ -3,7 +3,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { getTiendaCatalogo } from "@/lib/data/tienda";
 import { Reveal } from "@/components/ui/reveal";
-import { StoreVitrine3D } from "./store-vitrine-3d";
+import { Vitrine3D } from "./store-vitrine-3d";
 import type { ShowcaseProduct } from "./product-showcase";
 
 /**
@@ -83,7 +83,7 @@ export async function Store({ locale }: { locale: Locale }) {
           </Reveal>
         ) : (
           <Reveal delay={80} className="mt-12 sm:mt-16">
-            <StoreVitrine3D products={showcaseProducts} />
+            <Vitrine3D products={showcaseProducts} mode="cart" />
           </Reveal>
         )}
 
