@@ -20,12 +20,16 @@ export async function Store({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const productos = await getTiendaCatalogo();
 
-  const showcaseProducts: ShowcaseProduct[] = productos.map((p) => ({
+  // Imágenes de producto por índice/categoría para el catálogo de demo
+  // (los productos reales de la base vienen con su imagen; la demo no).
+  const demoImages = ["/images/productos/proteina.jpg", "/images/productos/creatina.jpg", "/images/productos/ropa.jpg", "/images/productos/botella.jpg"];
+
+  const showcaseProducts: ShowcaseProduct[] = productos.map((p, i) => ({
     id: p.id,
     name: p.name,
     category: p.category,
     price: p.price,
-    image: p.image,
+    image: p.image ?? demoImages[i % demoImages.length],
     disponible: p.disponible,
   }));
 

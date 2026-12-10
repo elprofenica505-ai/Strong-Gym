@@ -17,13 +17,22 @@ import type { ShowcaseProduct } from "./product-showcase";
 export function Supplements({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
 
+  const productImages: Record<string, string> = {
+    proteina: "/images/productos/proteina.jpg",
+    creatina: "/images/productos/creatina.jpg",
+    preentreno: "/images/productos/preentreno.jpg",
+    aminoacidos: "/images/productos/aminoacidos.jpg",
+    ganador: "/images/productos/ganador.jpg",
+    ropa: "/images/productos/ropa.jpg",
+  };
+
   const products: ShowcaseProduct[] = demoSupplements.map((key) => ({
     id: `sup-${key}`,
     name: dict.supplements.items[key],
     category: dict.supplements.eyebrow,
     price: 0,
     disponible: true,
-    image: undefined,
+    image: productImages[key],
   }));
 
   // Plantilla con {name} (string serializable: una función cruzando la
