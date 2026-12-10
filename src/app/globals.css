@@ -76,6 +76,10 @@
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* --- Animaciones del hero cinematográfico (referencia Claude) --- */
+  --animate-ken-burns: ken-burns 22s ease-in-out infinite alternate;
+  --animate-sheen-sweep: sheen-sweep 3.4s 1.8s ease-in-out infinite;
+  --animate-word-rise: word-rise 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* Animaciones de la vitrina 3D y del sistema de conversión */
   --animate-spin-slow: spin-slow 26s linear infinite;
   --animate-glow-pulse: glow-pulse 4s ease-in-out infinite;
@@ -588,6 +592,40 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* --- Hero cinematográfico ---
+   Ken Burns: zoom lento sobre la foto de la fachada. Solo transform,
+   GPU, sin reflow. Respeta prefers-reduced-motion (motion-safe). */
+@keyframes ken-burns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(-1.5%, 1%, 0);
+  }
+}
+
+/* Barrido de brillo sobre el CTA rojo. */
+@keyframes sheen-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translateX(420%) skewX(-20deg);
+  }
+}
+
+/* Reveal del título palabra por palabra: la palabra sube desde abajo
+   tras una línea con overflow hidden. */
+@keyframes word-rise {
+  from {
+    transform: translate3d(0, 115%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
   }
 }
 
