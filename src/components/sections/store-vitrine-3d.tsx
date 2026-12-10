@@ -84,6 +84,10 @@ export function Vitrine3D({
   const wrapRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef<HTMLDivElement>(null);
   const gotoSceneRef = useRef<((index: number) => void) | null>(null);
+  /* Visible en pantalla: sólo rota y emite sonido si se ve. */
+  const visibleRef = useRef(false);
+  /* Callback para reanudar rotación cuando vuelve a ser visible. */
+  const onVisibleRef = useRef<((visible: boolean) => void) | null>(null);
 
   const count = products.length;
   const [active, setActive] = useState(0);
@@ -104,6 +108,24 @@ export function Vitrine3D({
   );
 
   const activeProduct = products[active];
+
+  /* Vigila si el carrusel está en pantalla. Sólo rota y suena cuando se ve. */
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const visible = entry.isIntersecting;
+          visibleRef.current = visible;
+          onVisibleRef.current?.(visible);
+        }
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(wrap);
+    return () => io.disconnect();
+  }, []);
 
   /* ---- Scene setup (sólo en cliente) ---- */
   useEffect(() => {
@@ -313,14 +335,20 @@ export function Vitrine3D({
         targetRot = -next * step;
         velocity = 0;
         setActive(next);
-        playSelect();
+        if (visibleRef.current) playSelect();
         resetAuto();
       };
       gotoSceneRef.current = goTo;
 
       const resetAuto = () => {
         if (autoTimer) clearTimeout(autoTimer);
+        if (!visibleRef.current) return; // no rota si no se ve
         autoTimer = setTimeout(() => goTo(current + 1), 4800);
+      };
+
+      // Reanuda la rotación cuando el carrusel vuelve a estar en pantalla.
+      onVisibleRef.current = (visible: boolean) => {
+        if (visible) resetAuto();
       };
 
       // Drag
@@ -408,6 +436,7 @@ export function Vitrine3D({
         disposed = true;
         cancelAnimationFrame(raf);
         if (autoTimer) clearTimeout(autoTimer);
+        onVisibleRef.current = null;
         wrap.removeEventListener("pointerdown", onPointerDown);
         wrap.removeEventListener("pointermove", onPointerMove);
         wrap.removeEventListener("pointerup", onPointerUp);
@@ -440,7 +469,7 @@ export function Vitrine3D({
         gotoSceneRef.current(next);
       } else {
         setActive(next);
-        playSelect();
+        if (visibleRef.current) playSelect();
       }
     },
     [count],

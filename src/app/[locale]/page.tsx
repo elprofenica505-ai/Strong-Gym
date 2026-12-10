@@ -91,6 +91,8 @@ export default async function HomePage({
       <TrialForm />
       {/* Venta: planes y precios, con el plan principal destacado. */}
       <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
+      {/* Tienda: vitrina 3D interactiva (carrito + WhatsApp) — visible de inmediato. */}
+      <Store locale={safeLocale} />
       {/* Segundo ingreso: suplementos en vitrina 3D + consulta WhatsApp. */}
       <Supplements locale={safeLocale} />
       <Testimonials locale={safeLocale} />
@@ -101,8 +103,6 @@ export default async function HomePage({
       />
       <ClassesGrid locale={safeLocale} />
       {visibility.showBoxing ? <Boxing locale={safeLocale} /> : null}
-      {/* Tienda: vitrina 3D interactiva (carrito + WhatsApp). */}
-      <Store locale={safeLocale} />
       <Gallery locale={safeLocale} />
       <Community locale={safeLocale} />
       <Coaches locale={safeLocale} showBoxing={visibility.showBoxing} />

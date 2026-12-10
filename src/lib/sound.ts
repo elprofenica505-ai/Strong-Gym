@@ -46,23 +46,30 @@ export function setSoundMuted(muted: boolean): void {
   }
 }
 
-/** Tique breve: selección de producto / cambio en la vitrina. */
+/**
+ * Tique robótico: selección de producto / cambio en la vitrina.
+ * Doble blip mecánico (onda cuadrada) tipo servo/mecanismo, más robotico
+ * que el tique sinuoso anterior.
+ */
 export function playSelect(): void {
   if (soundMuted()) return;
   const c = getCtx();
   if (!c) return;
   const now = c.currentTime;
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = "sine";
-  o.frequency.setValueAtTime(880, now);
-  o.frequency.exponentialRampToValueAtTime(660, now + 0.08);
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-  o.connect(g).connect(c.destination);
-  o.start(now);
-  o.stop(now + 0.13);
+  const blip = (freq: number, start: number, dur: number, gain: number) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(freq, now + start);
+    g.gain.setValueAtTime(0.0001, now + start);
+    g.gain.exponentialRampToValueAtTime(gain, now + start + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+    o.connect(g).connect(c.destination);
+    o.start(now + start);
+    o.stop(now + start + dur + 0.02);
+  };
+  blip(720, 0, 0.055, 0.055);
+  blip(480, 0.05, 0.075, 0.045);
 }
 
 /** Ping suave: apertura del asistente. */
