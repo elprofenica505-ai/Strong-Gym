@@ -42,7 +42,8 @@ export const siteConfig = {
   whatsapp: "50584491486",
 
   address: {
-    street: "Los Cedros, km 28½ Carretera Vieja a León",
+    street:
+      "Los Cedros, km 28 Carretera a León, estación policial 1 c al norte, 1/2 c al este, calle principal",
     city: "Villa El Carmen",
     region: "Managua",
     country: "Nicaragua",
@@ -50,8 +51,14 @@ export const siteConfig = {
     postalCode: null as string | null,
   },
 
-  /** Ubicación exacta en Google Maps (link que compartió el gimnasio). */
-  mapsUrl: "https://maps.app.goo.gl/PHVLYBuEkq4k1vEx7?g_st=ac",
+  /**
+   * Ubicación en Google Maps. Se usa el link de búsqueda por la dirección
+   * corregida (km 28 Carretera a León, junto a la estación policial) para que
+   * el mapa y el link "Cómo llegar" apunten al sitio real y no al marker
+   * equivocado que tenía el link corto anterior.
+   */
+  mapsUrl:
+    "https://www.google.com/maps/search/?api=1&query=Los+Cedros+km+28+Carretera+a+Leon+estacion+policial",
   /** Coordenadas. Null = no las publicamos en los datos estructurados. */
   geo: null as { lat: number; lng: number } | null,
 

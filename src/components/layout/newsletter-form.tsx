@@ -4,9 +4,11 @@ import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { cn } from "@/lib/utils";
+import { useTurnstile } from "@/lib/security/use-turnstile";
 
 export function NewsletterForm({ className }: { className?: string }) {
   const { dict, locale } = useDictionary();
+  const turnstile = useTurnstile();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   /** Segundos que pide el servidor cuando frena por ir muy rápido. */
@@ -16,12 +18,20 @@ export function NewsletterForm({ className }: { className?: string }) {
     event.preventDefault();
     if (status === "loading") return;
 
+    // Captcha (SEG-08): verificar token server-side antes de suscribir.
+    const captcha = await turnstile.verify();
+    if (!captcha.ok) {
+      turnstile.reset();
+      setStatus("error");
+      return;
+    }
+
     setStatus("loading");
     try {
       const response = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, locale }),
+        body: JSON.stringify({ email, locale, turnstile_token: turnstile.token }),
       });
       if (response.ok) {
         setStatus("done");
@@ -70,6 +80,9 @@ export function NewsletterForm({ className }: { className?: string }) {
           <ArrowRight className="size-4" strokeWidth={2.5} aria-hidden="true" />
         </button>
       </div>
+
+      {/* Captcha Turnstile (SEG-08). */}
+      {turnstile.widget}
 
       {status === "error" ? (
         <p role="alert" className="text-[0.75rem] text-alert">
