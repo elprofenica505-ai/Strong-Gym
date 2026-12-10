@@ -523,6 +523,7 @@ const en = {
     rateLimited: "A request limit was reached. Wait before trying again; no automatic retries will be sent.",
     deliveryUnavailable: "The email service needs attention. Contact the administrator to complete the request.",
     genericError: "We could not complete the operation. Please try again.",
+    captchaInvalid: "The security check did not complete. Solve the captcha and try again.",
     requiredField: "Please fill in this field",
     birthDate: "Date of birth",
     birthDateHint: "We use it to confirm you are 18 or older. If you are under 18, you can create the account, but you will not have access to the calculator or the client panel.",

@@ -526,6 +526,7 @@ const es = {
     rateLimited: "Se alcanzó un límite de solicitudes. Esperá antes de intentar de nuevo; no se enviarán reintentos automáticos.",
     deliveryUnavailable: "El servicio de correo requiere revisión. Contactá al administrador para completar la solicitud.",
     genericError: "No pudimos completar la operación. Intentá de nuevo.",
+    captchaInvalid: "La verificación de seguridad no se completó. Resolvió el captcha e intentá de nuevo.",
     requiredField: "Complete este campo",
     birthDate: "Fecha de nacimiento",
     birthDateHint: "La usamos para confirmar que sos mayor de 18 años. Si sos menor, podés crear la cuenta, pero no tendrás acceso a la calculadora ni al panel de cliente.",
