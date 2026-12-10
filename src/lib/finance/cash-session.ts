@@ -349,7 +349,7 @@ export function cashError(code: string | null | undefined): { code: string; mess
  * faltante con un botón.
  */
 export function canPrefillExpected(role: unknown): boolean {
-  return role === "admin";
+  return role === "admin" || role === "superadmin";
 }
 
 /** Texto que queda anotado en el cierre cuando se usa el relleno. */

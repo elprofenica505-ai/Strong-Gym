@@ -4,7 +4,7 @@
  * visibilidad; la seguridad real vive en la base (RLS y funciones) y en cada página.
  */
 
-export type PanelRole = "admin" | "cashier" | "trainer" | "member" | "staff" | null | undefined;
+export type PanelRole = "admin" | "superadmin" | "cashier" | "trainer" | "member" | "staff" | null | undefined;
 
 /** "trainer": sólo el módulo del entrenador. "none": sin módulos. */
 export type PanelAccessLevel = "all" | "finance" | "trainer" | "none";
@@ -15,6 +15,8 @@ export interface PanelChild {
   href: string;
   /** Sólo administrador. */
   adminOnly?: boolean;
+  /** Agrupación visual dentro de Administración (landing y cajón «Más»). */
+  group?: "equipo" | "catalogo" | "sistema";
 }
 
 export interface PanelModule {
@@ -59,6 +61,7 @@ export const PANEL_MODULES: PanelModule[] = [
     href: "/panel/finanzas",
     children: [
       { id: "caja", label: "Caja", href: "/panel/caja" },
+      { id: "ventas", label: "Ventas online", href: "/panel/ventas" },
       { id: "cuentas", label: "Cuentas por cobrar", href: "/panel/cuentas" },
       { id: "gastos", label: "Gastos", href: "/panel/gastos" },
       { id: "productos", label: "Productos y stock", href: "/panel/productos" },
@@ -67,8 +70,8 @@ export const PANEL_MODULES: PanelModule[] = [
   },
   {
     id: "operacion",
-    label: "Operación",
-    description: "Reservas, mensajes de contacto y estado de las clases.",
+    label: "Clases",
+    description: "Reservas, asistencia, mensajes y estado de las clases.",
     href: "/panel/operacion",
     children: [],
   },
@@ -79,36 +82,48 @@ export const PANEL_MODULES: PanelModule[] = [
     href: "/panel/administracion",
     adminOnly: true,
     children: [
-      { id: "roles", label: "Personal y roles", href: "/panel/administracion/roles", adminOnly: true },
-      { id: "entrenadores", label: "Entrenadores y accesos", href: "/panel/administracion/entrenadores", adminOnly: true },
+      { id: "roles", label: "Personal y roles", href: "/panel/administracion/roles", adminOnly: true, group: "equipo" },
+      { id: "entrenadores", label: "Entrenadores y accesos", href: "/panel/administracion/entrenadores", adminOnly: true, group: "equipo" },
       {
         id: "equipo",
         label: "Equipo de entrenadores",
         href: "/panel/administracion/equipo",
         adminOnly: true,
+        group: "equipo",
       },
-      { id: "disciplinas", label: "Disciplinas", href: "/panel/administracion/disciplinas", adminOnly: true },
-      { id: "planes", label: "Planes y modalidades", href: "/panel/administracion/planes", adminOnly: true },
-      { id: "horarios", label: "Horarios y clases", href: "/panel/administracion/horarios", adminOnly: true },
-      { id: "categorias", label: "Categorías", href: "/panel/administracion/categorias", adminOnly: true },
-      { id: "tarifas", label: "Tarifas", href: "/panel/administracion/tarifas", adminOnly: true },
+      { id: "disciplinas", label: "Disciplinas", href: "/panel/administracion/disciplinas", adminOnly: true, group: "catalogo" },
+      { id: "planes", label: "Planes y modalidades", href: "/panel/administracion/planes", adminOnly: true, group: "catalogo" },
+      { id: "horarios", label: "Horarios y clases", href: "/panel/administracion/horarios", adminOnly: true, group: "catalogo" },
+      { id: "categorias", label: "Categorías", href: "/panel/administracion/categorias", adminOnly: true, group: "catalogo" },
+      { id: "tarifas", label: "Tarifas", href: "/panel/administracion/tarifas", adminOnly: true, group: "catalogo" },
       {
         id: "dinero",
         label: "Cuentas y transferencias",
         href: "/panel/administracion/dinero",
         adminOnly: true,
+        group: "sistema",
       },
-      { id: "importar", label: "Importar clientes", href: "/panel/importar", adminOnly: true },
-      { id: "herramientas", label: "Herramientas", href: "/panel/herramientas", adminOnly: true },
-      { id: "ayuda", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true },
+      { id: "importar", label: "Importar clientes", href: "/panel/importar", adminOnly: true, group: "sistema" },
+      { id: "herramientas", label: "Herramientas", href: "/panel/herramientas", adminOnly: true, group: "sistema" },
+      { id: "ayuda", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true, group: "sistema" },
     ],
   },
 ];
 
+/**
+ * Secciones de la landing de Administración y del cajón «Más» de la barra
+ * inferior. El orden define cómo se agrupan los hijos con `group`.
+ */
+export const ADMIN_CHILD_GROUPS = [
+  { id: "equipo", label: "Equipo", hint: "Quién entra, con qué rol y a quién ve." },
+  { id: "catalogo", label: "Catálogo", hint: "Lo que se ofrece: clases, planes y precios." },
+  { id: "sistema", label: "Sistema y cuentas", hint: "Cuentas, importación, permisos y guía." },
+] as const;
+
 /** Caja y administración ven el panel; el entrenador sólo ve su módulo "Mis clientes". */
 export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   if (demo) return "all";
-  if (role === "admin") return "all";
+  if (role === "admin" || role === "superadmin") return "all";
   if (role === "cashier") return "finance";
   if (role === "trainer") return "trainer";
   return "none";
@@ -124,6 +139,19 @@ export function visibleModules(role: PanelRole, demo = false): PanelModule[] {
     ...m,
     children: m.children.filter((c) => isAdmin || !c.adminOnly),
   }));
+}
+
+/** Módulos con pestaña propia en la barra inferior del celular. */
+export const BOTTOM_NAV_IDS = ["inicio", "clientes", "finanzas", "operacion"] as const;
+
+/** Pestañas de la barra inferior. El entrenador no la tiene: ve sólo su módulo. */
+export function bottomNavTabs(modules: PanelModule[]): PanelModule[] {
+  return modules.filter((m) => (BOTTOM_NAV_IDS as readonly string[]).includes(m.id));
+}
+
+/** Lo que queda fuera de la barra inferior: se muestra en el cajón «Más». */
+export function bottomNavRest(modules: PanelModule[]): PanelModule[] {
+  return modules.filter((m) => !(BOTTOM_NAV_IDS as readonly string[]).includes(m.id));
 }
 
 /** Módulo activo según la ruta (la ruta más específica gana). */

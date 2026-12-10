@@ -1,23 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useApp } from "@/components/providers/app-provider";
 import {
   BadgeCheck,
+  Bot,
+  CalendarClock,
   CalendarDays,
-  CalendarX,
   Check,
   LayoutDashboard,
   Loader2,
   Mail,
   MessageSquare,
   ShieldAlert,
+  Target,
   TrendingUp,
   Users,
   X,
 } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { LeadsInbox } from "@/components/admin/leads-inbox";
+import { ArmInbox } from "@/components/admin/arm-inbox";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { accentOnDark, cn } from "@/lib/utils";
 import {
@@ -73,7 +78,13 @@ interface Props {
   canManageClasses: boolean;
 }
 
-type Tab = "overview" | "bookings" | "messages" | "classes";
+type Tab =
+  | "overview"
+  | "bookings"
+  | "messages"
+  | "classes"
+  | "leads"
+  | "arm";
 type Notice = { tone: "ok" | "error"; text: string } | null;
 type BookingSaving = { id: string; status: StaffBookingTargetStatus } | null;
 type MessageSaving = { id: string; isRead: boolean } | null;
@@ -88,8 +99,51 @@ export function AdminPanel({
   canManageClasses,
 }: Props) {
   const { dict, locale } = useDictionary();
+  const { toast } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
+  // Embudo de ventas: badge de «seguimiento pendiente» y avance de prospectos.
+  const [leadsPending, setLeadsPending] = useState(0);
+  // Asistente ARM: hilos con mensajes sin leer del equipo.
+  const [armUnread, setArmUnread] = useState(0);
+  const [prospectIds, setProspectIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [prospectSaving, setProspectSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let alive = true;
+    fetch("/api/admin/leads", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { pendingFollowUp?: number } | null) => {
+        if (alive && typeof data?.pendingFollowUp === "number") {
+          setLeadsPending(data.pendingFollowUp);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let alive = true;
+    fetch("/api/admin/arm", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { threads?: { staff_unread?: number }[] } | null) => {
+        if (!alive || !Array.isArray(data?.threads)) return;
+        const pendientes = data.threads.filter(
+          (h) => (h.staff_unread ?? 0) > 0,
+        ).length;
+        setArmUnread(pendientes);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isDemo]);
 
   // Solo se guardan los cambios ya confirmados por el servidor. El resto
   // sigue mostrando el estado que vino de la base en `bookings`.
@@ -103,13 +157,11 @@ export function AdminPanel({
     Partial<Record<string, boolean>>
   >({});
   const [messageSaving, setMessageSaving] = useState<MessageSaving>(null);
-  const [messageNotice, setMessageNotice] = useState<Notice>(null);
   // Igual que en reservas y consultas: solo se conserva lo confirmado.
   const [classActiveOverrides, setClassActiveOverrides] = useState<
     Partial<Record<string, boolean>>
   >({});
   const [classSaving, setClassSaving] = useState<ClassSaving>(null);
-  const [classNotice, setClassNotice] = useState<Notice>(null);
   const [futureSessionsSaving, setFutureSessionsSaving] = useState(false);
   const [futureSessionsNotice, setFutureSessionsNotice] =
     useState<Notice>(null);
@@ -191,7 +243,15 @@ export function AdminPanel({
     if (isDemo || messageSaving || expectedIsRead === target) return;
 
     setMessageSaving({ id: message.id, isRead: target });
-    setMessageNotice(null);
+    // Optimistic: el estado cambia de inmediato; si el servidor no
+    // confirma, `revert` lo devuelve al último valor confirmado.
+    setMessageReadOverrides((prev) => ({ ...prev, [message.id]: target }));
+    const revert = () =>
+      setMessageReadOverrides((prev) => {
+        const next = { ...prev };
+        delete next[message.id];
+        return next;
+      });
 
     try {
       const response = await fetch("/api/admin/messages", {
@@ -217,32 +277,22 @@ export function AdminPanel({
         body.messageId !== message.id ||
         body.isRead !== target
       ) {
-        setMessageNotice({
-          tone: "error",
-          text:
-            typeof body?.message === "string"
-              ? body.message
-              : dict.admin.messageRead.failed,
-        });
+        revert();
+        toast(
+          typeof body?.message === "string"
+            ? body.message
+            : dict.admin.messageRead.failed,
+          "error",
+        );
         if (body?.error === "STALE_READ_STATE") router.refresh();
         return;
       }
 
-      setMessageReadOverrides((prev) => ({ ...prev, [message.id]: target }));
-      setMessageNotice({
-        tone: "ok",
-        text: `${message.name}: ${
-          target
-            ? dict.admin.messageRead.savedRead
-            : dict.admin.messageRead.savedUnread
-        }`,
-      });
+      // Éxito: el cambio optimista ya está pintado; sólo sincronizamos.
       router.refresh();
     } catch {
-      setMessageNotice({
-        tone: "error",
-        text: dict.admin.messageRead.offline,
-      });
+      revert();
+      toast(dict.admin.messageRead.offline, "error");
       router.refresh();
     } finally {
       setMessageSaving(null);
@@ -262,7 +312,14 @@ export function AdminPanel({
     }
 
     setClassSaving({ id: gymClass.id, isActive: target });
-    setClassNotice(null);
+    // Optimistic: el interruptor cambia ya; si falla, `revert` lo devuelve.
+    setClassActiveOverrides((prev) => ({ ...prev, [gymClass.id]: target }));
+    const revert = () =>
+      setClassActiveOverrides((prev) => {
+        const next = { ...prev };
+        delete next[gymClass.id];
+        return next;
+      });
 
     try {
       const response = await fetch("/api/admin/classes", {
@@ -292,32 +349,22 @@ export function AdminPanel({
         typeof body.previousIsActive !== "boolean" ||
         typeof body.changed !== "boolean"
       ) {
-        setClassNotice({
-          tone: "error",
-          text:
-            typeof body?.message === "string"
-              ? body.message
-              : dict.admin.classActive.failed,
-        });
+        revert();
+        toast(
+          typeof body?.message === "string"
+            ? body.message
+            : dict.admin.classActive.failed,
+          "error",
+        );
         if (body?.error === "STALE_ACTIVE_STATE") router.refresh();
         return;
       }
 
-      setClassActiveOverrides((prev) => ({ ...prev, [gymClass.id]: target }));
-      setClassNotice({
-        tone: "ok",
-        text: `${gymClass.name}: ${
-          target
-            ? dict.admin.classActive.savedActive
-            : dict.admin.classActive.savedInactive
-        }`,
-      });
+      // Éxito: el interruptor optimista ya quedó pintado; sólo sincronizamos.
       router.refresh();
     } catch {
-      setClassNotice({
-        tone: "error",
-        text: dict.admin.classActive.offline,
-      });
+      revert();
+      toast(dict.admin.classActive.offline, "error");
       router.refresh();
     } finally {
       setClassSaving(null);
@@ -418,6 +465,41 @@ export function AdminPanel({
     (b) => formatDateNumeric(new Date(b.startsAt), "es") === todayISO,
   ).length;
 
+  /** «Pasar a prospecto»: copia la consulta al embudo (idempotente por teléfono). */
+  async function passToProspect(message: ContactMessage) {
+    const digits = (message.phone ?? "").replace(/\D/g, "");
+    if (digits.length < 6) {
+      toast(dict.admin.leads.needPhone, "error");
+      return;
+    }
+    setProspectSaving(message.id);
+    try {
+      const res = await fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "from-message", messageId: message.id }),
+      });
+      if (res.ok) {
+        setProspectIds((prev) => new Set(prev).add(message.id));
+        toast(dict.admin.leads.prospectOk, "success");
+        const summary = await fetch("/api/admin/leads", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        if (typeof summary?.pendingFollowUp === "number") {
+          setLeadsPending(summary.pendingFollowUp);
+        }
+      } else if (res.status === 422) {
+        toast(dict.admin.leads.needPhone, "error");
+      } else {
+        toast(dict.admin.leads.prospectFailed, "error");
+      }
+    } catch {
+      toast(dict.admin.leads.prospectFailed, "error");
+    } finally {
+      setProspectSaving(null);
+    }
+  }
+
   const startOfWeek = useMemo(() => {
     const day = now.getDay();
     const diff = day === 0 ? 6 : day - 1;
@@ -452,6 +534,11 @@ export function AdminPanel({
       value: unreadCount,
       Icon: Mail,
     },
+    {
+      label: dict.admin.stats.followUp,
+      value: leadsPending,
+      Icon: CalendarClock,
+    },
   ];
 
   const tabs: {
@@ -469,6 +556,18 @@ export function AdminPanel({
       badge: unreadCount,
     },
     { id: "classes", label: dict.admin.tabs.classes, Icon: BadgeCheck },
+    {
+      id: "leads",
+      label: dict.admin.tabs.leads,
+      Icon: Target,
+      badge: leadsPending,
+    },
+    {
+      id: "arm",
+      label: dict.admin.tabs.arm,
+      Icon: Bot,
+      badge: armUnread,
+    },
   ];
 
   return (
@@ -857,17 +956,6 @@ export function AdminPanel({
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               {dict.admin.messageRead.saving}
             </p>
-          ) : messageNotice ? (
-            <p
-              role={messageNotice.tone === "error" ? "alert" : "status"}
-              className={
-                messageNotice.tone === "error"
-                  ? "rounded-xl border border-alert/40 bg-alert/10 px-4 py-3 text-[0.8125rem] text-alert"
-                  : "rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.8125rem] text-mist"
-              }
-            >
-              {messageNotice.text}
-            </p>
           ) : null}
 
           {messages.length === 0 ? (
@@ -920,6 +1008,33 @@ export function AdminPanel({
 
                       <button
                         type="button"
+                        disabled={
+                          isDemo ||
+                          prospectSaving !== null ||
+                          prospectIds.has(message.id)
+                        }
+                        onClick={() => void passToProspect(message)}
+                        aria-busy={prospectSaving === message.id}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.6875rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                          prospectIds.has(message.id)
+                            ? "border-ok/50 text-ok"
+                            : "border-brand/50 text-brand-300 hover:bg-brand/10",
+                        )}
+                      >
+                        {prospectSaving === message.id ? (
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {prospectIds.has(message.id)
+                          ? `✓ ${dict.admin.leads.toProspect}`
+                          : dict.admin.leads.toProspect}
+                      </button>
+
+                      <button
+                        type="button"
                         disabled={isDemo || messageSaving !== null}
                         onClick={() =>
                           void updateMessageRead(message, !isRead)
@@ -954,6 +1069,16 @@ export function AdminPanel({
         </div>
       ) : null}
 
+      {/* --- Ventas: interesados del embudo --- */}
+      {tab === "leads" ? (
+        <LeadsInbox isDemo={isDemo} onPendingChange={setLeadsPending} />
+      ) : null}
+
+      {/* --- Asistente ARM: bandeja y configuración --- */}
+      {tab === "arm" ? (
+        <ArmInbox isDemo={isDemo} onUnreadChange={setArmUnread} />
+      ) : null}
+
       {/* --- Clases --- */}
       {tab === "classes" ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -968,20 +1093,6 @@ export function AdminPanel({
                 aria-hidden="true"
               />
               {dict.admin.classActive.adminOnly}
-            </p>
-          ) : null}
-
-          {classNotice ? (
-            <p
-              role="status"
-              className={cn(
-                "rounded-xl border px-4 py-3 text-[0.8125rem] sm:col-span-2 lg:col-span-3",
-                classNotice.tone === "ok"
-                  ? "border-brand/30 bg-brand/[0.06] text-mist"
-                  : "border-alert/40 bg-alert/[0.08] text-alert",
-              )}
-            >
-              {classNotice.text}
             </p>
           ) : null}
 
@@ -1205,23 +1316,5 @@ function StatusPill({
   );
 }
 
-/** Estado vacío reutilizable del panel. */
-export function AdminEmpty({
-  text,
-  cta,
-}: {
-  text: string;
-  cta?: { href: string; label: string };
-}) {
-  return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-card px-6 py-14 text-center">
-      <CalendarX className="size-8 text-fog" aria-hidden="true" />
-      <p className="max-w-sm text-[0.9375rem] text-mist">{text}</p>
-      {cta ? (
-        <ButtonLink href={cta.href} size="md">
-          {cta.label}
-        </ButtonLink>
-      ) : null}
-    </div>
-  );
-}
+/** Estado vacío reutilizable del panel (vive en admin-empty.tsx). */
+export { AdminEmpty } from "./admin-empty";

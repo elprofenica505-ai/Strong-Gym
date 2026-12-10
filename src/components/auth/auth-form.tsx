@@ -11,6 +11,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { useTurnstile } from "@/lib/security/use-turnstile";
 
 type Mode = "login" | "register";
 
@@ -18,6 +19,7 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
   const { dict, locale } = useDictionary();
   const { signIn, signUp, authLoading, isDemo } = useApp();
   const router = useRouter();
+  const turnstile = useTurnstile();
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +56,16 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
     setFieldErrors(errors);
     setError(null);
     if (Object.keys(errors).length > 0) return;
+
+    // Captcha (SEG-08): verificar el token server-side antes de registrar/loguear.
+    // Si el captcha no está configurado server-side (skipped), se permite: no
+    // bloqueamos por ausencia de config. Si el token no pasó, bloqueamos.
+    const captcha = await turnstile.verify();
+    if (!captcha.ok) {
+      setError(dict.auth.captchaInvalid);
+      turnstile.reset();
+      return;
+    }
 
     const result = isLogin
       ? await signIn(email, password)
@@ -233,6 +245,9 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
           error={fieldErrors.confirmPassword}
         />
       ) : null}
+
+      {/* Captcha Turnstile (SEG-08): bloquea bots en registro y login. */}
+      {turnstile.widget}
 
       <Button type="submit" size="lg" disabled={authLoading} className="mt-2 w-full">
         {authLoading ? (
