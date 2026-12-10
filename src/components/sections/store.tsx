@@ -3,31 +3,22 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { getTiendaCatalogo } from "@/lib/data/tienda";
 import { Reveal } from "@/components/ui/reveal";
-import { ProductShowcase, type ShowcaseProduct } from "./product-showcase";
+import { StoreVitrine3D } from "./store-vitrine-3d";
+import type { ShowcaseProduct } from "./product-showcase";
 
 /**
- * Tienda del gimnasio — vitrina 3D interactiva.
+ * Tienda del gimnasio — vitrina 3D REAL (WebGL / Three.js).
  *
- * Los productos se muestran en un carrusel 3D con perspectiva: se rotan
- * con el cursor o el tacto, el del centro se enfoca con su precio y
- * disponibilidad, y cada uno lleva a compra (carrito) o a consulta por
- * WhatsApp. El precio y el stock se confirman en la base al crear la
- * orden; acá sólo se muestra el catálogo.
+ * Los productos se muestran en un carrusel 3D inmersivo: tarjetas de
+ * producto sobre una circunferencia 3D con perspectiva real, rotación por
+ * arrastre con inercia, rotación automática, dots, flechas, zoom por
+ * rueda y panel del producto activo con precio, "Agregar al carrito"
+ * (carrito real) y WhatsApp. El precio y el stock se confirman en la
+ * base al crear la orden; acá sólo se muestra el catálogo.
  */
 export async function Store({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const productos = await getTiendaCatalogo();
-
-  const showcaseText = {
-    rotate: dict.tienda.rotate,
-    price: dict.tienda.priceUnit,
-    available: dict.tienda.disponible,
-    soldOut: dict.tienda.agotado,
-    buy: dict.tienda.agregar,
-    consult: dict.tienda.consult,
-    drag: dict.tienda.drag,
-    hint: dict.tienda.hint,
-  };
 
   const showcaseProducts: ShowcaseProduct[] = productos.map((p) => ({
     id: p.id,
@@ -92,11 +83,7 @@ export async function Store({ locale }: { locale: Locale }) {
           </Reveal>
         ) : (
           <Reveal delay={80} className="mt-12 sm:mt-16">
-            <ProductShowcase
-              products={showcaseProducts}
-              locale={locale}
-              text={showcaseText}
-            />
+            <StoreVitrine3D products={showcaseProducts} />
           </Reveal>
         )}
 

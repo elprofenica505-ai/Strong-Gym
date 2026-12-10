@@ -1,0 +1,493 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { ChevronLeft, ChevronRight, Hand, MessageCircle } from "lucide-react";
+import { useDictionary } from "@/components/providers/dictionary-provider";
+import { AddToCartButton } from "@/components/cart/add-to-cart-button";
+import { playSelect } from "@/lib/sound";
+import { whatsappLink } from "@/config/site";
+import { formatMoney } from "@/lib/finance/format-money";
+import type { ShowcaseProduct } from "./product-showcase";
+import { cn } from "@/lib/utils";
+
+/** Color de tarjeta por categoría, para dar variedad en la vitrina 3D. */
+function categoryColor(category: string, index: number): number {
+  const c = category.toLowerCase();
+  if (c.includes("suplemento") || c.includes("nutr")) return 0xd81a22; // rojo
+  if (c.includes("ropa") || c.includes("vestid")) return 0x1a1a1f; // negro
+  if (c.includes("acceso") || c.includes("acces")) return 0x2a2a33; // gris
+  // Fallback: rojo, con variación para no repetir exacto.
+  return index % 2 === 0 ? 0xd81a22 : 0x8f0f15;
+}
+
+/** Letra grande que se muestra en la cara de la tarjeta 3D. */
+function initial(name: string): string {
+  const cleaned = name
+    .replace(/[^a-zA-Z0-9ÁÉÍÓÚÜÑáéíóúüñ ]/g, "")
+    .trim();
+  return (cleaned.charAt(0) || "S").toUpperCase();
+}
+
+/** Dibuja un texto centrado, truncando si excede el ancho disponible. */
+function drawLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+) {
+  let line = text;
+  while (ctx.measureText(line).width > maxWidth && line.length > 1) {
+    line = line.slice(0, -1);
+  }
+  if (line !== text) line += "…";
+  ctx.fillText(line, x, y);
+}
+
+/**
+ * Vitrina 3D REAL (WebGL / Three.js) de la tienda.
+ *
+ * Replica el carrusel 3D de la referencia: tarjetas de producto sobre una
+ * circunferencia 3D, rotación por arrastre con inercia, rotación automática,
+ * dots, flechas de navegación, zoom por rueda, y panel de información del
+ * producto activo con precio, "Agregar al carrito" (carrito real) y
+ * WhatsApp. Integra sonido (playSelect) y respeta prefers-reduced-motion.
+ *
+ * El precio y el stock se confirman en la base al crear la orden; acá se
+ * muestra el catálogo. Sin WebGL no se rompe: muestra el primer producto.
+ */
+export function StoreVitrine3D({ products }: { products: ShowcaseProduct[] }) {
+  const { dict } = useDictionary();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const loadingRef = useRef<HTMLDivElement>(null);
+  const gotoSceneRef = useRef<((index: number) => void) | null>(null);
+
+  const count = products.length;
+  const [active, setActive] = useState(0);
+  const [ready, setReady] = useState(false);
+
+  /* "Reducir movimiento": consultado como dato externo (no setState en effect). */
+  function subscribeReduceMotion(callback: () => void) {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mq.addEventListener("change", callback);
+    return () => mq.removeEventListener("change", callback);
+  }
+  const reduceMotion = useSyncExternalStore(
+    subscribeReduceMotion,
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+
+  const activeProduct = products[active];
+
+  /* ---- Scene setup (sólo en cliente) ---- */
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || count === 0 || reduceMotion) return;
+
+    let disposed = false;
+    let raf = 0;
+    let current = 0;
+    let targetRot = 0;
+    let currentRot = 0;
+    let velocity = 0;
+    let isDragging = false;
+    let prevX = 0;
+    let autoTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const step = count > 0 ? (Math.PI * 2) / count : 1;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070708);
+    scene.fog = new THREE.Fog(0x070708, 8, 18);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
+    camera.position.set(0, 1.1, 7.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    wrap.appendChild(renderer.domElement);
+
+    // Luces
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const key = new THREE.DirectionalLight(0xffffff, 1.1);
+    key.position.set(4, 8, 5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 20;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0xd81a22, 0.55);
+    rim.position.set(-5, 3, -4);
+    scene.add(rim);
+    const fill = new THREE.PointLight(0xff4a52, 0.4, 12);
+    fill.position.set(0, 2, 3);
+    scene.add(fill);
+
+    // Piso reflectivo
+    const floorGeo = new THREE.CircleGeometry(6, 64);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0a0a0c,
+      metalness: 0.7,
+      roughness: 0.35,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.35;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Anillo rojo en el piso
+    const ringGeo = new THREE.RingGeometry(2.2, 2.45, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xd81a22,
+      transparent: true,
+      opacity: 0.18,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = -1.34;
+    scene.add(ring);
+
+    // Grupo de tarjetas
+    const group = new THREE.Group();
+    scene.add(group);
+    const cards: THREE.Group[] = [];
+    const radius = 3.4;
+
+    const createCard = (product: ShowcaseProduct, index: number) => {
+      const cardGroup = new THREE.Group();
+
+      const geo = new RoundedBoxGeometry(1.6, 2.1, 0.22, 4, 0.08);
+      const mat = new THREE.MeshStandardMaterial({
+        color: categoryColor(product.category, index),
+        metalness: 0.25,
+        roughness: 0.4,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      cardGroup.add(mesh);
+
+      // Etiqueta frontal (canvas texture): inicial + nombre + precio
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 640;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#111114";
+        ctx.fillRect(0, 0, 512, 640);
+        ctx.fillStyle = "#d81a22";
+        ctx.fillRect(0, 0, 512, 12);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 180px Anton, Impact, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(initial(product.name), 256, 230);
+        ctx.font = "600 38px Inter, system-ui, sans-serif";
+        ctx.fillStyle = "#ffffff";
+        drawLabel(ctx, product.name, 256, 410, 470);
+        ctx.font = "bold 52px Anton, Impact, sans-serif";
+        ctx.fillStyle = "#ff3b44";
+        ctx.fillText(formatMoney(product.price, "NIO"), 256, 500);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const labelMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        metalness: 0.1,
+        roughness: 0.6,
+      });
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), labelMat);
+      label.position.z = 0.12;
+      cardGroup.add(label);
+
+      const backMat = new THREE.MeshStandardMaterial({
+        color: 0x1a1a1e,
+        metalness: 0.3,
+        roughness: 0.5,
+      });
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), backMat);
+      back.position.z = -0.12;
+      back.rotation.y = Math.PI;
+      cardGroup.add(back);
+
+      const angle = (index / count) * Math.PI * 2;
+      cardGroup.position.x = Math.sin(angle) * radius;
+      cardGroup.position.z = Math.cos(angle) * radius;
+      cardGroup.position.y = 0;
+      cardGroup.rotation.y = angle;
+      cardGroup.userData = { index, product };
+      group.add(cardGroup);
+      cards.push(cardGroup);
+    };
+
+    products.forEach(createCard);
+
+    const goTo = (index: number) => {
+      const next = ((index % count) + count) % count;
+      current = next;
+      targetRot = -next * step;
+      velocity = 0;
+      setActive(next);
+      playSelect();
+      resetAuto();
+    };
+    gotoSceneRef.current = goTo;
+
+    const resetAuto = () => {
+      if (autoTimer) clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => goTo(current + 1), 4800);
+    };
+
+    // Drag
+    const onPointerDown = (e: PointerEvent) => {
+      isDragging = true;
+      prevX = e.clientX;
+      velocity = 0;
+      wrap.setPointerCapture(e.pointerId);
+      if (autoTimer) clearTimeout(autoTimer);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      prevX = e.clientX;
+      velocity = dx * 0.005;
+      targetRot += velocity;
+    };
+    const onPointerUp = () => {
+      isDragging = false;
+      const nearest = Math.round(-targetRot / step);
+      goTo(nearest);
+    };
+
+    // Zoom por rueda
+    let zoom = 7.2;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoom = THREE.MathUtils.clamp(zoom + e.deltaY * 0.004, 5.2, 9.5);
+    };
+
+    wrap.addEventListener("pointerdown", onPointerDown);
+    wrap.addEventListener("pointermove", onPointerMove);
+    wrap.addEventListener("pointerup", onPointerUp);
+    wrap.addEventListener("pointercancel", onPointerUp);
+    wrap.addEventListener("wheel", onWheel, { passive: false });
+
+    // Resize
+    const resize = () => {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    // Animación
+    const clock = new THREE.Clock();
+    const animate = () => {
+      raf = requestAnimationFrame(animate);
+      if (disposed) return;
+      const t = clock.getElapsedTime();
+
+      if (!isDragging) {
+        currentRot += (targetRot - currentRot) * 0.08;
+      } else {
+        currentRot += (targetRot - currentRot) * 0.2;
+      }
+      group.rotation.y = currentRot;
+
+      // Flotación y escala del producto activo
+      cards.forEach((card, i) => {
+        const dist = Math.abs(((i - current) % count + count) % count);
+        const dist2 = Math.min(dist, count - dist);
+        const scale = dist2 === 0 ? 1.12 : 0.92 - dist2 * 0.04;
+        card.scale.setScalar(THREE.MathUtils.lerp(card.scale.x, scale, 0.1));
+        card.position.y = dist2 === 0 ? Math.sin(t * 1.8) * 0.06 : 0;
+      });
+
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, zoom, 0.06);
+      camera.position.y = 1.1 + Math.sin(t * 0.6) * 0.04;
+      camera.lookAt(0, 0.2, 0);
+      ring.material.opacity = 0.12 + Math.sin(t * 1.5) * 0.06;
+
+      renderer.render(scene, camera);
+    };
+
+    // Hide loading y arrancar
+    if (loadingRef.current) loadingRef.current.classList.add("hide");
+    setReady(true);
+    resetAuto();
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      if (autoTimer) clearTimeout(autoTimer);
+      wrap.removeEventListener("pointerdown", onPointerDown);
+      wrap.removeEventListener("pointermove", onPointerMove);
+      wrap.removeEventListener("pointerup", onPointerUp);
+      wrap.removeEventListener("pointercancel", onPointerUp);
+      wrap.removeEventListener("wheel", onWheel);
+      window.removeEventListener("resize", resize);
+      renderer.dispose();
+      if (renderer.domElement.parentNode === wrap) {
+        wrap.removeChild(renderer.domElement);
+      }
+      gotoSceneRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, reduceMotion]);
+
+  const goTo = useCallback(
+    (index: number) => {
+      const next = ((index % count) + count) % count;
+      if (gotoSceneRef.current) {
+        gotoSceneRef.current(next);
+      } else {
+        setActive(next);
+        playSelect();
+      }
+    },
+    [count],
+  );
+
+  return (
+    <div
+      className={cn(
+        "relative mx-auto w-full",
+        "h-[min(62vh,520px)]",
+        "sm:h-[min(68vh,560px)]",
+      )}
+    >
+      {/* Canvas 3D */}
+      <div
+        ref={wrapRef}
+        className="relative size-full cursor-grab"
+        style={{ touchAction: "none" }}
+        aria-label={dict.tienda.rotate}
+        role="group"
+      >
+        {/* Loading */}
+        <div
+          ref={loadingRef}
+          className="absolute inset-0 z-5 grid place-items-center bg-night transition-opacity duration-500"
+          style={{ opacity: ready ? 0 : 1, pointerEvents: ready ? "none" : "auto" }}
+        >
+          <span className="display-xl text-2xl tracking-[0.1em] text-mute">
+            CARGANDO 3D…
+          </span>
+        </div>
+
+        {/* Flechas de navegación */}
+        <button
+          type="button"
+          onClick={() => goTo(active - 1)}
+          aria-label="Producto anterior"
+          className="absolute left-2 top-1/2 z-20 grid size-12 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-night-3/80 text-white backdrop-blur-md transition-colors hover:border-brand hover:bg-brand/20 sm:left-3"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => goTo(active + 1)}
+          aria-label="Producto siguiente"
+          className="absolute right-2 top-1/2 z-20 grid size-12 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-night-3/80 text-white backdrop-blur-md transition-colors hover:border-brand hover:bg-brand/20 sm:right-3"
+        >
+          <ChevronRight className="size-5" />
+        </button>
+      </div>
+
+      {/* Panel de información del producto activo */}
+      <div className="relative z-10 mx-auto max-w-xl px-1 text-center">
+        <span className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-brand">
+          {dict.tienda.eyebrow}
+        </span>
+        <h3 className="display-xl mt-2 text-[1.8rem] leading-[0.95] text-ink sm:text-[2.4rem]">
+          {activeProduct?.name ?? dict.tienda.pendiente}
+        </h3>
+        <div className="mt-2 text-2xl text-brand-300">
+          {activeProduct ? formatMoney(activeProduct.price, "NIO") : "—"}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {activeProduct ? (
+            <>
+              <AddToCartButton
+                product={{
+                  product_id: activeProduct.id,
+                  name: activeProduct.name,
+                  price: activeProduct.price,
+                  category: activeProduct.category,
+                  image: activeProduct.image,
+                }}
+                label={dict.tienda.agregar}
+              />
+              <a
+                href={whatsappLink(
+                  `Hola, me interesa el producto "${activeProduct.name}" (${formatMoney(
+                    activeProduct.price,
+                    "NIO",
+                  )}).`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/35 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:border-brand hover:text-brand-300"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                {dict.tienda.consult}
+              </a>
+            </>
+          ) : null}
+        </div>
+
+        {/* Dots */}
+        <div
+          className="mt-5 flex justify-center gap-2"
+          role="tablist"
+          aria-label={dict.tienda.rotate}
+        >
+          {products.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={i === active}
+              aria-label={p.name}
+              onClick={() => goTo(i)}
+              className={cn(
+                "size-2.5 rounded-full transition-all",
+                i === active
+                  ? "bg-brand scale-[1.35] shadow-[0_0_12px_rgba(216,26,34,0.6)]"
+                  : "bg-white/20",
+              )}
+            />
+          ))}
+        </div>
+
+        {/* Hint */}
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[0.8rem] text-mute">
+          <Hand className="size-3.5" aria-hidden="true" />
+          {dict.tienda.drag}
+        </p>
+      </div>
+    </div>
+  );
+}
