@@ -208,14 +208,14 @@ export function Hero({
                   </TitleWord>
                 ))}
               </span>
-              <span className="block overflow-hidden pb-[0.14em] text-shimmer-brand">
+              <span className="block overflow-hidden pb-[0.14em] text-brand-300">
                 {titleAccentWords.map((w, i) => (
                   <TitleWord key={`a-${i}`} i={titleTopWords.length + i}>
                     {w}
                   </TitleWord>
                 ))}
               </span>
-              <span className="block overflow-hidden pb-[0.14em] text-white/35">
+              <span className="block overflow-hidden pb-[0.14em] text-white/75">
                 {titleBottomWords.map((w, i) => (
                   <TitleWord key={`b-${i}`} i={titleTopWords.length + titleAccentWords.length + i}>
                     {w}
