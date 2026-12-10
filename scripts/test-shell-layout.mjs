@@ -193,6 +193,7 @@ for (const variant of ["ejemplo", "vacio", "importes-largos"]) {
   };
   const { SiteShell } = await load("components/layout/site-shell.tsx");
   const { SiteFooter } = await load("components/layout/site-footer.tsx");
+  const { CartProvider } = await load("components/cart/cart-provider.tsx");
   for (const key of [
     "caja",
     "reportes",
@@ -247,11 +248,15 @@ for (const variant of ["ejemplo", "vacio", "importes-largos"]) {
       "</head><body>" +
       renderToStaticMarkup(
         React.createElement(
-          SiteShell,
-          { footer: React.createElement(SiteFooter, { locale: "es" }) },
-          await Page({
-            params: Promise.resolve({ locale: "es", id: exampleReceipt.id }),
-          }),
+          CartProvider,
+          null,
+          React.createElement(
+            SiteShell,
+            { footer: React.createElement(SiteFooter, { locale: "es" }) },
+            await Page({
+              params: Promise.resolve({ locale: "es", id: exampleReceipt.id }),
+            }),
+          ),
         ),
       ) +
       "</body></html>";
@@ -281,6 +286,9 @@ for (const [name, role] of [
   const { SiteShell: PublicShell } = await publicLoad(
     "components/layout/site-shell.tsx",
   );
+  const { CartProvider: PublicCartProvider } = await publicLoad(
+    "components/cart/cart-provider.tsx",
+  );
   const { SiteFooter: PublicFooter } = await publicLoad(
     "components/layout/site-footer.tsx",
   );
@@ -290,12 +298,16 @@ for (const [name, role] of [
     "</head><body>" +
     renderToStaticMarkup(
       React.createElement(
-        PublicShell,
-        { footer: React.createElement(PublicFooter, { locale: "es" }) },
+        PublicCartProvider,
+        null,
         React.createElement(
-          "section",
-          { className: "container-x py-8" },
-          "EJEMPLO: página pública",
+          PublicShell,
+          { footer: React.createElement(PublicFooter, { locale: "es" }) },
+          React.createElement(
+            "section",
+            { className: "container-x py-8" },
+            "EJEMPLO: página pública",
+          ),
         ),
       ),
     ) +

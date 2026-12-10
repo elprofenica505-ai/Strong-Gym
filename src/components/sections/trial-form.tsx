@@ -4,7 +4,10 @@ import { useState } from "react";
 import {
   CalendarCheck,
   CheckCircle2,
+  CreditCard,
+  MessageCircle,
   Send,
+  ShieldCheck,
   Target,
   UserCheck,
 } from "lucide-react";
@@ -24,6 +27,13 @@ const perkIcons = [CalendarCheck, UserCheck, Target];
  * «Clase de prueba»: el primer paso del embudo de ventas. Guarda el lead vía
  * POST /api/trial (idempotente por teléfono) y muestra confirmación en el
  * lugar — sin redirigir, sin sacar a la persona de la portada.
+ *
+ * Diseño cinematográfico (referencia Claude): RESPIROS BLANCO ÚNICO con un
+ * corte diagonal en la punta y una palabra fantasma ("GRATIS") para romper
+ * el negro continuo y enfocar la captación. Las tarjetas (perks, formulario,
+ * confirmación) se mantienen oscuras para mantener la cohesión de la
+ * identidad rojo/negro/blanco. El formulario mantiene toda su funcionalidad
+ * (validación, perks, trust strip, estados).
  */
 export function TrialForm() {
   const { dict, locale } = useDictionary();
@@ -78,28 +88,50 @@ export function TrialForm() {
   return (
     <Section
       id="clase-de-prueba"
-      className="border-b border-line bg-cloud bg-[radial-gradient(900px_380px_at_88%_-10%,rgba(216,26,34,0.15),transparent_65%)]"
+      className="relative overflow-hidden"
     >
+      {/* Respiro blanco único con corte diagonal en la punta */}
+      <div
+        className="absolute inset-0 -z-10 bg-[#f4f4f6]"
+        style={{ clipPath: "polygon(0 28px, 100% 0, 100% 100%, 0 100%)" }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 -z-10 bg-[radial-gradient(900px_380px_at_88%_-10%,rgba(216,26,34,0.10),transparent_65%)]"
+        aria-hidden="true"
+      />
+
+      {/* Palabra fantasma: rompe el negro continuo y enfoca la captación */}
+      <span
+        className="pointer-events-none absolute -right-[4%] top-10 select-none text-transparent [-webkit-text-stroke:1.5px_rgba(12,12,14,0.12)]"
+        style={{
+          fontFamily: "var(--font-display)",
+          fontSize: "clamp(8rem, 34vw, 24rem)",
+          lineHeight: 0.85,
+        }}
+        aria-hidden="true"
+      >
+        {locale === "en" ? "FREE" : "GRATIS"}
+      </span>
+
       <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
         {/* Copy + beneficios */}
         <Reveal>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+          <span className="relative inline-flex w-fit items-center gap-2 rounded-full border border-brand/45 bg-brand/[0.07] px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand uppercase">
             <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
             {dict.trial.eyebrow}
           </span>
 
-          <h2 className="display-xl mt-4 text-[2rem] leading-[0.92] text-ink sm:text-[2.75rem] lg:text-[3.25rem]">
+          <h2 className="display-xl relative mt-4 text-[2rem] leading-[0.92] text-night sm:text-[2.75rem] lg:text-[3.25rem]">
             <span className="block">{dict.trial.titleTop}</span>
-            <span className="block text-shimmer-brand">
-              {dict.trial.titleAccent}
-            </span>
+            <span className="block text-brand">{dict.trial.titleAccent}</span>
           </h2>
 
-          <p className="mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-fog sm:text-base">
+          <p className="relative mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-night/60 sm:text-base">
             {dict.trial.subtitle}
           </p>
 
-          <ul className="mt-8 grid gap-3">
+          <ul className="relative mt-8 grid gap-3">
             {dict.trial.perks.map((perk, index) => {
               const Icon = perkIcons[index] ?? Target;
               return (
@@ -123,14 +155,37 @@ export function TrialForm() {
             })}
           </ul>
 
+          {/* Banda de señales de confianza: claridad en el flujo de conversión */}
+          <Reveal delay={150} className="relative mt-5">
+            <ul className="flex flex-wrap gap-2.5">
+              {dict.trial.trustStrip.map((item) => {
+                const Icon =
+                  item.icon === "ShieldCheck"
+                    ? ShieldCheck
+                    : item.icon === "MessageCircle"
+                      ? MessageCircle
+                      : CreditCard;
+                return (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-2 text-[0.75rem] font-medium text-mist"
+                  >
+                    <Icon className="size-3.5 text-brand" aria-hidden="true" />
+                    {item.label}
+                  </li>
+                );
+              })}
+            </ul>
+          </Reveal>
+
           {/* Vida real del gimnasio: tres fotos con color que despierta
               al pasar el mouse */}
-          <div className="mt-6 grid grid-cols-3 gap-3">
+          <div className="relative mt-6 grid grid-cols-3 gap-3">
             {["/images/sala2.jpg", "/images/cambio.jpg", "/images/abs.jpg"].map(
               (src) => (
                 <figure
                   key={src}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-line"
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-night-line"
                 >
                   <Image
                     src={src}
@@ -150,7 +205,7 @@ export function TrialForm() {
           {state === "sent" ? (
             <div
               role="status"
-              className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-3xl border border-brand/35 bg-brand/[0.06] p-10 text-center"
+              className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-3xl border border-brand/35 bg-card p-10 text-center"
             >
               <span className="grid size-14 place-items-center rounded-full bg-brand text-onbrand">
                 <CheckCircle2 className="size-7" aria-hidden="true" />
@@ -158,7 +213,7 @@ export function TrialForm() {
               <h3 className="display-xl text-[1.5rem] leading-none text-ink">
                 {dict.trial.sentTitle}
               </h3>
-              <p className="max-w-sm text-[0.9375rem] leading-relaxed text-mist">
+              <p className="max-w-sm text-[0.9375rem] leading-relaxed text-fog">
                 {dict.trial.sentBody}
               </p>
               <Button variant="outline" size="sm" onClick={() => setState("idle")}>

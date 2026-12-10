@@ -23,6 +23,7 @@ import { X } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ArmChat, type ArmMensaje } from "./arm-chat";
 import { ARM_ROBOT_ICON } from "./arm-icon";
+import { playOpen } from "@/lib/sound";
 
 const TOKEN_KEY = "arm-token";
 const MIN_KEY = "arm-min";
@@ -170,17 +171,17 @@ export function ArmWidget() {
   }
 
   function alternar() {
-    setAbierto((prev) => {
-      const next = !prev;
-      if (next) {
-        try {
-          sessionStorage.removeItem(MIN_KEY);
-        } catch {
-          /* opcional */
-        }
+    const next = !abierto;
+    if (next) {
+      // Sonido de apertura (gesto de usuario: el AudioContext se permite).
+      playOpen();
+      try {
+        sessionStorage.removeItem(MIN_KEY);
+      } catch {
+        /* opcional */
       }
-      return next;
-    });
+    }
+    setAbierto(next);
   }
 
   // ---- Arrastrar el robot (posición manual, recordada por sesión) ----
@@ -313,12 +314,17 @@ export function ArmWidget() {
     );
   }
 
-  // Movimiento automático: sólo si no se arrastró, no hay scroll y el chat
-  // está cerrado. motion-safe lo apaga con prefers-reduced-motion.
-  const animan = !arrastrando && !scrollando && !pos;
+  // Movimiento automático: el robot recorre la pantalla cuando no tiene una
+  // posición manual guardada. Si el usuario hace scroll o está arrastrando,
+  // se PAUSA la animación con `animation-play-state: paused` para que se
+  // quede donde está. Antes se quitaba la clase de animación, lo que hacía
+  // que saltara de vuelta a la esquina superior izquierda (su posición base)
+  // al tocar la pantalla. motion-safe lo apaga con prefers-reduced-motion.
+  const animan = !pos;
+  const animatePaused = animan && (scrollando || arrastrando);
   const estilo = pos
     ? { transform: `translate(${pos.x}px, ${pos.y}px)` }
-    : undefined;
+    : { animationPlayState: animatePaused ? "paused" : "running" };
 
   return (
     <div className="pointer-events-none fixed top-0 left-0 z-40 motion-safe:animate-rise">
