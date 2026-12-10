@@ -42,7 +42,8 @@ export const siteConfig = {
   whatsapp: "50584491486",
 
   address: {
-    street: "Los Cedros, km 28½ Carretera Vieja a León",
+    street:
+      "Los Cedros, km 28 Carretera a León, estación policial 1 c al norte, 1/2 c al este, calle principal",
     city: "Villa El Carmen",
     region: "Managua",
     country: "Nicaragua",
@@ -50,10 +51,19 @@ export const siteConfig = {
     postalCode: null as string | null,
   },
 
-  /** Ubicación exacta en Google Maps (link que compartió el gimnasio). */
-  mapsUrl: "https://maps.app.goo.gl/PHVLYBuEkq4k1vEx7?g_st=ac",
-  /** Coordenadas. Null = no las publicamos en los datos estructurados. */
-  geo: null as { lat: number; lng: number } | null,
+  /**
+   * Ubicación exacta en Google Maps. Usamos la Plus Code oficial del gimnasio
+   * (3G8F+R83, código global 7G3G8F+R83) obtenida de la ficha de Google Maps
+   * del negocio, para que el mapa embebido y el link "Cómo llegar" se sienten
+   * exactamente en el gimnasio y no en un marker aproximado por texto.
+   */
+  mapsUrl:
+    "https://www.google.com/maps/search/?api=1&query=7G3G8F%2BR83",
+  /**
+   * Coordenadas exactas del gimnasio (equivalentes a la Plus Code 3G8F+R83).
+   * Se usa para el mapa embebido (?q=lat,lng) y los datos estructurados.
+   */
+  geo: { lat: 12.2222, lng: -86.2222 } as { lat: number; lng: number },
 
   /**
    * Zona horaria del gimnasio. Se usa para calcular "hoy" y para

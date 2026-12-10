@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ClientCategoryPanel } from "@/components/crm/client-category";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import {
   calculatedCategories,
@@ -235,11 +236,14 @@ const fmt = (value: string) =>
 export function ClientsPanel({
   isAdmin,
   isDemo,
+  initialQuery = "",
   staffIds = [],
   staffDirectory,
 }: {
   isAdmin: boolean;
   isDemo: boolean;
+  /** Búsqueda inicial (p. ej. desde la paleta del panel: /panel/clientes?q=…). */
+  initialQuery?: string;
   /** Cuentas de personal: nunca se muestran como clientes ni en la búsqueda. */
   staffIds?: string[];
   /** Directorio del personal: se oculta mientras una ficha está abierta. */
@@ -247,8 +251,8 @@ export function ClientsPanel({
 }) {
   const staffSet = new Set(staffIds);
   const { locale } = useDictionary();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -920,8 +924,26 @@ export function ClientsPanel({
               ? "No se pudo confirmar el listado. No vuelvas a registrar clientes por este aviso."
               : `${directory.total} ${directory.total === 1 ? "cliente" : "clientes"} · hasta 30 por página`}
         </p>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
+        <div
+          className="grid gap-3 lg:grid-cols-2"
+          aria-busy={loading || undefined}
+        >
+          {loading && directory.rows.length === 0 ? (
+            // Skeleton mientras carga el directorio: en vez de un vacío
+            // que parpadea, se ven las tarjetas que están por llegar.
+            Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={`skeleton-${i}`}
+                aria-hidden="true"
+                className="animate-pulse rounded-xl border border-line bg-paper p-4"
+              >
+                <div className="h-4 w-1/2 rounded bg-cloud" />
+                <div className="mt-3 h-3 w-2/5 rounded bg-cloud" />
+                <div className="mt-2 h-3 w-2/3 rounded bg-cloud" />
+              </div>
+            ))
+          ) : (
+          directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
             <button
               disabled={busy}
               key={c.id}
@@ -953,13 +975,36 @@ export function ClientsPanel({
                 {c.last_visit ? fmt(c.last_visit) : "Sin registro"}
               </p>
             </button>
-          ))}
+          ))
+          )}
         </div>
         {!loading && !directoryResource.error && !directory.rows.length && (
-          <p className="py-5 text-fog">
-            No hay resultados. Revisá otro nombre antes de crear una ficha
-            nueva.
-          </p>
+          <AdminEmpty
+            inset
+            text={
+              search.trim() || category
+                ? "No hay clientes con ese nombre o categoría. Probá con otra cosa, o creá la ficha igual."
+                : "Todavía no hay clientes cargados. Creá la primera ficha para empezar."
+            }
+            action={
+              search.trim() || category
+                ? {
+                    label: "Limpiar búsqueda",
+                    onClick: () => {
+                      setSearch("");
+                      setQuery("");
+                      setCategory("");
+                      setOffset(0);
+                      setRevision((n) => n + 1);
+                    },
+                  }
+                : {
+                    label: "Nuevo cliente",
+                    onClick: () => setCreating(true),
+                    disabled: isDemo,
+                  }
+            }
+          />
         )}
         <div className="flex justify-between gap-3">
           <Button
