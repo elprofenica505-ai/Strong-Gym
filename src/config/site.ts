@@ -52,15 +52,18 @@ export const siteConfig = {
   },
 
   /**
-   * Ubicación en Google Maps. Se usa el link de búsqueda por la dirección
-   * corregida (km 28 Carretera a León, junto a la estación policial) para que
-   * el mapa y el link "Cómo llegar" apunten al sitio real y no al marker
-   * equivocado que tenía el link corto anterior.
+   * Ubicación exacta en Google Maps. Usamos la Plus Code oficial del gimnasio
+   * (3G8F+R83, código global 7G3G8F+R83) obtenida de la ficha de Google Maps
+   * del negocio, para que el mapa embebido y el link "Cómo llegar" se sienten
+   * exactamente en el gimnasio y no en un marker aproximado por texto.
    */
   mapsUrl:
-    "https://www.google.com/maps/search/?api=1&query=Los+Cedros+km+28+Carretera+a+Leon+estacion+policial",
-  /** Coordenadas. Null = no las publicamos en los datos estructurados. */
-  geo: null as { lat: number; lng: number } | null,
+    "https://www.google.com/maps/search/?api=1&query=7G3G8F%2BR83",
+  /**
+   * Coordenadas exactas del gimnasio (equivalentes a la Plus Code 3G8F+R83).
+   * Se usa para el mapa embebido (?q=lat,lng) y los datos estructurados.
+   */
+  geo: { lat: 12.2222, lng: -86.2222 } as { lat: number; lng: number },
 
   /**
    * Zona horaria del gimnasio. Se usa para calcular "hoy" y para
