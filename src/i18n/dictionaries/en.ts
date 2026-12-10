@@ -61,8 +61,8 @@ const en = {
       "Modern machines, free weights and dance cardio. We also sell supplements and sportswear. Find us at km 28½ of the Old Road to León.",
     subtitleWeightsOnly:
       "Modern machines and free weights. We also sell supplements and sportswear. Find us at km 28½ of the Old Road to León.",
-    primary: "Message us on WhatsApp",
-    secondary: "See the gym",
+    primary: "Book your free trial class",
+    secondary: "See the shop",
     scroll: "Scroll for more",
     stats: [
       { value: "6", label: "Days open per week" },
@@ -70,6 +70,55 @@ const en = {
       { value: "06:00", label: "We open Monday to Friday" },
       { value: "$20", label: "Boxing per month" },
     ],
+  },
+
+  trial: {
+    eyebrow: "Free trial class",
+    titleTop: "Your first class",
+    titleAccent: "is free",
+    subtitle:
+      "Leave your details and we'll confirm your spot on WhatsApp. No commitment, no card, no fine print.",
+    perks: [
+      {
+        title: "A schedule that fits you",
+        desc: "We'll call to coordinate the day and time that suits you best.",
+      },
+      {
+        title: "Staff will meet you",
+        desc: "Someone shows you the gym and the equipment on your first visit.",
+      },
+      {
+        title: "No commitment",
+        desc: "If you like it, stay. If not, you still came by.",
+      },
+    ],
+    trustStrip: [
+      { icon: "ShieldCheck", label: "Your data is safe, never shared" },
+      { icon: "MessageCircle", label: "We reply on WhatsApp the same day" },
+      { icon: "CreditCard", label: "No card, no commitment" },
+    ],
+    formTitle: "Book your spot",
+    formHint: "We'll confirm on WhatsApp the same day.",
+    name: "Name",
+    namePh: "Your name",
+    phone: "WhatsApp",
+    phonePh: "e.g. 8888 8888",
+    interest: "I'm interested in",
+    interests: {
+      gym: "Gym / weights",
+      boxing: "Boxing",
+      dance: "Dance cardio / Zumba",
+      all: "Everything",
+    },
+    submit: "I want my free class",
+    sending: "Sending…",
+    privacy: "Your details are only used to contact you. We never share them.",
+    required: "Please fill this in",
+    invalidPhone: "Enter a valid phone (at least 6 digits)",
+    sentTitle: "Done!",
+    sentBody: "We got your request — we'll message you on WhatsApp soon.",
+    errorBody: "Couldn't send. Try again in a few minutes.",
+    tooFast: "Wait a few seconds before sending again.",
   },
 
   marquee: [
@@ -86,6 +135,7 @@ const en = {
   ],
 
   features: {
+    eyebrow: "Areas and services",
     title: "Everything in one place",
     subtitle: "Train, dance, box and get your supplements without leaving Los Cedros.",
     subtitleBoxingOnly:
@@ -144,7 +194,7 @@ const en = {
   supplements: {
     eyebrow: "Supplements",
     title: "Supplements and sportswear",
-    subtitle: "Buy what you need for your training right here, no need to order elsewhere.",
+    subtitle: "Rotate the showcase, focus what you need for your training and ask for price and availability on WhatsApp, no need to order elsewhere.",
     items: {
       proteina: "Whey protein",
       creatina: "Creatine",
@@ -155,6 +205,15 @@ const en = {
     },
     note: "Prices and availability on WhatsApp: stock changes often.",
     cta: "Check availability",
+    rotate: "Rotate the supplement showcase",
+    priceLabel: "Price",
+    available: "Available",
+    soldOut: "Out of stock",
+    buy: "Request",
+    consult: "Ask on WhatsApp",
+    drag: "Drag to rotate",
+    soonLabel: "Coming soon to the shop:",
+    soon: ["Sportswear", "Bottles", "Resistance bands", "Gloves"],
   },
 
   community: {
@@ -189,6 +248,7 @@ const en = {
   },
 
   classes: {
+    eyebrow: "Disciplines",
     title: "What we offer",
     subtitle:
       "Walk-in access to the weights and machine floor, plus coached boxing and dance cardio classes.",
@@ -267,6 +327,7 @@ const en = {
   },
 
   plans: {
+    eyebrow: "Prices and plans",
     title: "Prices",
     subtitle:
       "Check each card for its current price or whether you should ask us on WhatsApp.",
@@ -288,9 +349,19 @@ const en = {
     ],
     note: "Each price is shown in the currency indicated on its card. Ask about current promotions.",
     askForPlan: "Ask about this plan",
+    trustTitle: "A serious commitment",
+    trustBody:
+      "The gym works with clear prices and a team that welcomes and guides you from your first visit.",
+    trustNoCommitment: "No commitment",
+    trustNoCommitmentBody:
+      "If you like it, you stay. If not, you're welcome anyway. The first visit is to get to know us.",
+    trustWhatsApp: "WhatsApp right away",
+    trustWhatsAppBody:
+      "Message us on WhatsApp and we reply the same day with up-to-date prices, spots and schedules.",
   },
 
   coaches: {
+    eyebrow: "Team",
     title: "Our team",
     subtitle: "Boxing classes always have a coach in charge.",
     subtitleGeneral: "Our staff helps you train safely.",
@@ -329,6 +400,7 @@ const en = {
   },
 
   gallery: {
+    eyebrow: "Facilities",
     title: "See the gym",
     subtitle: "These are real photos of our floor and machines.",
     items: {
@@ -529,6 +601,7 @@ const en = {
       bookingsWeek: "Bookings this week",
       members: "Registered members",
       messages: "Unread enquiries",
+      followUp: "Follow-ups due",
       occupancy: "Average occupancy",
     },
     tabs: {
@@ -536,6 +609,8 @@ const en = {
       bookings: "Bookings",
       messages: "Enquiries",
       classes: "Classes",
+      leads: "Sales",
+      arm: "Assistant",
     },
     table: {
       member: "Member",
@@ -609,6 +684,47 @@ const en = {
         "No connection. Generation was not confirmed; check the schedule before retrying.",
       adminOnly: "Only an administrator can generate future sessions.",
     },
+    leads: {
+      title: "Sales pipeline",
+      loading: "Loading leads…",
+      empty:
+        "No leads yet. Anyone who fills in the homepage form shows up here instantly.",
+      error: "Leads could not be loaded. Try again.",
+      all: "All",
+      status: {
+        nuevo: "New",
+        contactado: "Contacted",
+        interesado: "Interested",
+        visitado: "Visited",
+        cliente: "Client",
+        descartado: "Discarded",
+      },
+      source: {
+        landing: "Homepage",
+        whatsapp: "WhatsApp",
+        manual: "Manual",
+        asistente: "Assistant",
+      },
+      followUpLabel: "Follow-up",
+      followUpPlaceholder: "No date",
+      clearFollowUp: "Clear date",
+      notesLabel: "Notes",
+      save: "Save",
+      saved: "Saved",
+      saveFailed: "Not saved. Try again.",
+      convert: "Convert to client",
+      converting: "Converting…",
+      converted: "Lead marked as client.",
+      alreadyClient: "That phone already had a file: the lead is now a client.",
+      convertFailed: "The client file could not be created. Try again.",
+      prospectOk: "Moved to prospects.",
+      prospectFailed: "Could not move to prospects.",
+      toProspect: "To prospect",
+      needPhone:
+        "That enquiry has no phone: add one before moving it to prospects.",
+      pendingToday: "follow-up due today",
+      call: "Call",
+    },
     empty: {
       bookings: "No bookings recorded yet.",
       messages: "No new enquiries.",
@@ -616,6 +732,92 @@ const en = {
     },
     demoNotice:
       "Read-only local demonstration dashboard. Changes are disabled.",
+    arm: {
+      title: "Assistant",
+      inbox: "Inbox",
+      config: "Settings",
+      loading: "Loading conversations…",
+      empty: "No conversations yet.",
+      error: "Conversations could not be loaded. Try again.",
+      unread: "unread",
+      replyPlaceholder: "Write your reply…",
+      send: "Reply",
+      sent: "Replied",
+      replyFailed: "Could not send. Try again.",
+      closeThread: "Close",
+      reopenThread: "Reopen",
+      closed: "Closed",
+      open: "Open",
+      threadError: "The conversation could not be loaded.",
+      noThread: "Pick a conversation from the list.",
+      contact: "Contact",
+      noContact: "No contact details",
+      lead: "Lead",
+      client: "Client",
+      visitor: "Visitor",
+      switchLabel: "Website chat channel",
+      switchOn: "On",
+      switchOff: "Off",
+      switchHint:
+        "Off by default. Nobody can write to the assistant until you turn it on.",
+      channelSaved: "Channel updated.",
+      channelFailed: "Could not update the channel.",
+      knowledge: "Questions and answers",
+      knowledgeAdd: "Add",
+      knowledgeEdit: "Edit",
+      knowledgeDelete: "Delete",
+      knowledgeEmpty: "No questions loaded for this language.",
+      knowledgeQuestion: "Question",
+      knowledgeKeywords: "Keywords (space separated)",
+      knowledgeAnswer: "Answer",
+      knowledgeLocale: "Language",
+      knowledgeEnabled: "Visible",
+      knowledgeSave: "Save",
+      knowledgeSaved: "Saved.",
+      knowledgeFailed: "Not saved. Try again.",
+      knowledgeDeleteConfirm: "Delete this question?",
+      settings: "Assistant texts",
+      settingsName: "Name",
+      settingsWelcomeEs: "Greeting (es)",
+      settingsWelcomeEn: "Greeting (en)",
+      settingsFallbackEs: "No answer (es)",
+      settingsFallbackEn: "No answer (en)",
+      settingsHoursEs: "Opening hours (es)",
+      settingsHoursEn: "Opening hours (en)",
+      settingsSave: "Save texts",
+      settingsSaved: "Texts saved.",
+      settingsFailed: "Texts could not be saved.",
+      adminOnly: "Settings are for administrators only.",
+      demoNotice: "Demo dashboard: settings are disabled.",
+    },
+  },
+
+  /** Floating assistant widget (public site only). */
+  arm: {
+    open: "Open assistant",
+    close: "Close assistant",
+    minimize: "Minimize",
+    title: "Assistant",
+    online: "Online",
+    inputPlaceholder: "Type your message…",
+    send: "Send",
+    thinking: "Typing…",
+    welcome:
+      "Hi! I'm the Strong Fitness Gym assistant. How can I help?",
+    suggestions: [
+      "How much is a membership?",
+      "What are your opening hours?",
+      "What classes do you have?",
+      "Is the first class free?",
+      "How do I contact you on WhatsApp?",
+    ],
+    empty: "Ask us about classes, opening hours or the free trial.",
+    closed:
+      "The assistant is off for now. Leave us your question on WhatsApp.",
+    error: "Could not send. Try again in a few seconds.",
+    rateLimited: "Too many queries. Try again later.",
+    closedThread: "This conversation is closed. Message us on WhatsApp.",
+    poweredBy: "ARM Assistant",
   },
 
   footer: {
@@ -643,6 +845,85 @@ const en = {
     terms: "Terms and conditions",
     privacy: "Privacy policy",
     madeWith: "Developed by",
+  },
+
+  cart: {
+    title: "Your cart",
+    empty: "Your cart is empty. Browse the store and add what you'd like.",
+    goToStore: "Browse store",
+    item: "Item",
+    unitPrice: "Unit price",
+    qty: "Quantity",
+    subtotal: "Subtotal",
+    remove: "Remove from cart",
+    checkout: "Checkout",
+    maxQty: "Maximum quantity",
+    currency: "Prices are confirmed when the order is created. Stock is reserved when the purchase is confirmed.",
+  },
+
+  tienda: {
+    title: "Gym store",
+    subtitle: "Supplements, apparel and accessories ready for pickup. Rotate the showcase, focus a product and add what you want in one order.",
+    eyebrow: "Store",
+    categoria: "Category",
+    disponible: "Available",
+    agotado: "Out of stock",
+    precio: "Price",
+    priceUnit: "per unit",
+    agregar: "Add to cart",
+    verMas: "Go to cart",
+    consult: "Ask on WhatsApp",
+    drag: "Drag to rotate",
+    hint: "Price and availability are confirmed when the order is created. The server validates the real stock.",
+    rotate: "Rotate the product showcase",
+    pendiente: "Price and stock are confirmed when the order is created.",
+  },
+
+  checkout: {
+    title: "Checkout",
+    subtitle: "Fill in your details and we'll give you the payment reference. We confirm your order from the gym.",
+    nombre: "Full name",
+    telefono: "Phone",
+    correo: "Email (optional)",
+    plan: "Plan / membership",
+    sinPlan: "No plan (products only)",
+    planSolo: "Buy a plan only",
+    productoSolo: "Products only",
+    precio: "Price",
+    metodo: "Payment method",
+    referencia: "Payment reference",
+    instrucciones: "Payment instructions",
+    enviar: "Submit order",
+    back: "Back to cart",
+    empty: "Your cart is empty.",
+    referenciaRequerida: "Type the payment reference your bank gave you.",
+    enviado: "Order submitted. We're waiting for your reference to confirm.",
+    estado: "Order status",
+    verEstado: "Check status",
+    pendiente: "Pending",
+    porVerificar: "To be verified",
+    pagada: "Paid and confirmed",
+    cancelada: "Cancelled",
+    noEncontrado: "We couldn't find that order. Check the reference.",
+    error: "We couldn't submit the order. Please try again.",
+  },
+
+  ventas: {
+    title: "Online sales",
+    subtitle: "Orders from the web cart. Confirm or reject each order.",
+    loading: "Loading orders…",
+    empty: "No pending orders.",
+    ref: "Reference",
+    method: "Method",
+    total: "Total",
+    date: "Date",
+    confirm: "Confirm payment",
+    reject: "Reject",
+    confirming: "Confirming…",
+    rejected: "Rejecting…",
+    status: "Status",
+    back: "Refresh",
+    error: "The action could not be completed. Try again.",
   },
 
   demo: {

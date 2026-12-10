@@ -26,7 +26,6 @@ export function Faq({
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-5">
           <SectionHeading
-            eyebrow={dict.nav.contact}
             title={dict.faq.title}
             subtitle={dict.faq.subtitle}
           />
