@@ -23,6 +23,18 @@ export interface TurnstileState {
   skipped: boolean;
   /** ¿Hubo error de verificación? */
   error: boolean;
+  /**
+   * ¿Está ACTIVO el captcha (hay site key de cliente)? Si es false, el
+   * widget no se renderiza y verify() permite pasar sin token para que el
+   * registro/login no se bloquee cuando el captcha no está configurado.
+   */
+  active: boolean;
+  /**
+   * ¿El widget llegó a cargar y producir un token? Si el captcha está activo
+   * pero el widget NO cargó (script bloqueado, dominio no permitido, cache),
+   * verify() también permite pasar para que nadie quede atrapado.
+   */
+  widgetLoaded: boolean;
   /** Reiniciar el widget (p. ej. tras error o submit). */
   reset: () => void;
   /** Verificar el token actual server-side. */
@@ -37,6 +49,10 @@ export function useTurnstile(): TurnstileState {
   const [skipped, setSkipped] = useState(false);
   const [error, setError] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  // El captcha está activo solo si hay site key de cliente configurado.
+  const active = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
+  // El widget "cargó" si alguna vez produjo un token.
+  const [widgetLoaded, setWidgetLoaded] = useState(false);
 
   const reset = useCallback(() => {
     setToken("");
@@ -47,6 +63,12 @@ export function useTurnstile(): TurnstileState {
   }, []);
 
   const verify = useCallback(async (): Promise<{ ok: boolean; skipped: boolean }> => {
+    // Captcha no activo (sin site key) o widget que no llegó a cargar: permite
+    // pasar sin token para que el registro/login no se bloquee. Solo se exige
+    // y bloquea cuando el captcha está activo, cargó y el token no verifica.
+    if (!active || !widgetLoaded) {
+      return { ok: true, skipped: true };
+    }
     if (!token) {
       setError(true);
       return { ok: false, skipped: false };
@@ -76,18 +98,20 @@ export function useTurnstile(): TurnstileState {
       setVerified(false);
       return { ok: false, skipped: false };
     }
-  }, [token]);
+  }, [token, active, widgetLoaded]);
 
   const widget = (
     <TurnstileWidget
       label="Verificación de seguridad"
       resetKey={String(resetKey)}
       onToken={(t) => {
-        if (t) setToken(t);
-        else reset();
+        if (t) {
+          setWidgetLoaded(true);
+          setToken(t);
+        } else reset();
       }}
     />
   );
 
-  return { token, verified, skipped, error, reset, verify, widget };
+  return { token, verified, skipped, error, active, widgetLoaded, reset, verify, widget };
 }
