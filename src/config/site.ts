@@ -52,18 +52,18 @@ export const siteConfig = {
   },
 
   /**
-   * Ubicación exacta en Google Maps. Usamos la Plus Code oficial del gimnasio
-   * (3G8F+R83, código global 7G3G8F+R83) obtenida de la ficha de Google Maps
-   * del negocio, para que el mapa embebido y el link "Cómo llegar" se sienten
-   * exactamente en el gimnasio y no en un marker aproximado por texto.
+   * Ubicación exacta en Google Maps del gimnasio (coordenadas proporcionadas
+   * por el cliente: 12.0673134, -86.4771414). Se usa el link de búsqueda por
+   * coordenadas para que el mapa embebido y el link "Cómo llegar" se sienten
+   * exactamente en el gimnasio y no en un lugar aproximado.
    */
   mapsUrl:
-    "https://www.google.com/maps/search/?api=1&query=7G3G8F%2BR83",
+    "https://www.google.com/maps/search/?api=1&query=12.0673134%2C-86.4771414",
   /**
-   * Coordenadas exactas del gimnasio (equivalentes a la Plus Code 3G8F+R83).
+   * Coordenadas exactas del gimnasio (proporcionadas por el cliente).
    * Se usa para el mapa embebido (?q=lat,lng) y los datos estructurados.
    */
-  geo: { lat: 12.2222, lng: -86.2222 } as { lat: number; lng: number },
+  geo: { lat: 12.0673134, lng: -86.4771414 } as { lat: number; lng: number },
 
   /**
    * Zona horaria del gimnasio. Se usa para calcular "hoy" y para
