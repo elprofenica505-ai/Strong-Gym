@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { SideNav } from "./side-nav";
 import { SiteHeader } from "./site-header";
+import { ArmWidget } from "@/components/arm/arm-widget";
 
 /**
  * Estructura general del sitio: panel lateral izquierdo fijo en la
@@ -37,12 +38,17 @@ export function SiteShell({
         <SiteHeader
           onOpenMenu={openMenu}
           showBookCta={!inPanel && bookCtaEnabled}
+          showSearch={inPanel}
         />
         <main id="contenido" className="relative min-w-0 flex-1">
           {children}
         </main>
         {inPanel ? null : footer}
       </div>
+
+      {/* Asistente ARM: sólo en la web pública (el widget se oculta solo
+          si el canal está apagado). */}
+      {inPanel ? null : <ArmWidget />}
     </>
   );
 }

@@ -7,7 +7,7 @@ import { InteractiveBarChart } from "@/components/admin/interactive-chart";
 import { FinanceKpis } from "@/components/admin/finance-kpis";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canAccessPanel } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { LinkPending } from "@/components/ui/link-pending";
 import { panelAccess, visibleModules, type PanelModule } from "@/lib/admin/modules";
 import { Bell, CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, UserPlus, Users, Wallet, Receipt, Zap } from "lucide-react";
@@ -165,7 +165,7 @@ export default async function PanelHomePage({
 
   /* ---------- Administración: pendientes de entrenadores ---------- */
   let pendingTrainerRequests: number | null = null;
-  if (!demo && role === "admin") {
+  if (!demo && isAdminRole(role)) {
     const access = await readData(() => getTrainerAccessAdmin());
     if (access.ok) pendingTrainerRequests = access.data.requests.filter((r) => r.status === "pending").length;
   }
@@ -256,10 +256,12 @@ export default async function PanelHomePage({
             <FinanceKpis summary={finance.data[0]} showMonthly={cashierPermissions.monthlyResult} />
           ) : null}
 
-          {/* Hoy y pendientes: sólo administración */}
-          {role === "admin" && !demo ? (
+          {/* Hoy y pendientes: administración; en demo también, para que el
+              showcase muestre la tarjeta completa (con caja sin datos). */}
+          {isAdminRole(role) || demo ? (
             <AdminToday
               locale={locale}
+              demo={demo}
               cash={finance && finance.ok ? finance.data[0] : null}
               pendingTrainerRequests={pendingTrainerRequests}
               recentMessages={messages.slice(0, 5).map((m) => ({ id: m.id, name: m.name, createdAt: m.created_at }))}
@@ -382,17 +384,19 @@ const todayFormat = new Intl.DateTimeFormat("es-NI", {
 
 function AdminToday({
   locale,
+  demo,
   cash,
   pendingTrainerRequests,
   recentMessages,
 }: {
   locale: Locale;
+  demo: boolean;
   cash: { incomeToday: number; expenseToday: number; netToday: number; txToday: number } | null;
   pendingTrainerRequests: number | null;
   recentMessages: { id: string; name: string; createdAt: string }[];
 }) {
   const quick = [
-    { href: "/panel/clientes", label: "Clientes y personal", icon: UserPlus },
+    { href: "/panel/clientes", label: "Clientes", icon: UserPlus },
     { href: "/panel/caja", label: "Caja", icon: Wallet },
     { href: "/panel/administracion/entrenadores", label: "Asignar cliente", icon: Zap },
     { href: "/panel/finanzas", label: "Finanzas", icon: Receipt },
@@ -417,7 +421,11 @@ function AdminToday({
             </div>
           </dl>
         ) : (
-          <p className="text-sm text-fog">Caja no disponible en este momento.</p>
+          <p className="text-sm text-fog">
+            {demo
+              ? "Conectá Supabase para ver la caja de hoy."
+              : "Caja no disponible en este momento."}
+          </p>
         )}
         <p className="text-[0.75rem] text-mist">{cash ? `${cash.txToday} movimiento${cash.txToday === 1 ? "" : "s"} hoy` : ""}</p>
       </div>
