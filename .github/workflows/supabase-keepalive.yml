@@ -4,16 +4,17 @@
 # 1) Keep-Alive: Supabase apaga (pausa) los proyectos gratuitos tras 7 días
 #    sin actividad real de base. Un ping a la tabla `classes` (lectura
 #    pública) cada 2 días reinicia ese reloj y evita que la app se apague.
-# 2) Respaldo: como el plan Free de Supabase NO tiene respaldos automáticos,
-#    se hace un pg_dump (copia completa en SQL) diario y se guarda como
-#    artifact de GitHub (retención 90 días).
+# 2) Respaldo: como el plan Free de Supabase NO tiene respaldos automáticos
+#    y NO expone los puertos directos de Postgres, se extrae cada tabla por
+#    la REST API (HTTPS) con el service_role y se genera un dump SQL
+#    diario que se guarda como artifact de GitHub (retención 90 días).
 #
 # Es automático, cuesta $0 (GitHub Actions en este uso es gratuito).
 #
-# Secrets necesarios (en Settings -> Secrets -> Actions, NO en el código):
-#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_HOST, SUPABASE_SERVICE_ROLE
+# Secretos necesarios (en Settings -> Secrets -> Actions, NO en el código):
+#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE
 #   - SUPABASE_SERVICE_ROLE es la clave de administrador (sensible): se usa
-#     solo para el dump completo, cifrada en GitHub, sin imprimir en logs.
+#     solo para el respaldo, cifrada en GitHub, sin imprimir en logs.
 
 name: Supabase Keep-Alive
 
@@ -48,40 +49,33 @@ jobs:
   backup:
     name: Respaldo de la base de datos
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     # Corre diario (schedule) y también por comando manual (workflow_dispatch).
     steps:
-      - name: Instalar cliente de Postgres (pg_dump)
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Descargar el código
+        uses: actions/checkout@v5
 
-      - name: Crear copia completa (pg_dump)
-        # El service_role puede leer TODA la base (ignorar RLS), así que la
-        # copia incluye todas las tablas: socios, reservas, historial, caja...
-        # Los proyectos Free de Supabase NO exponen el puerto directo de
-        # Postgres (5432) a acceso externo: se conecta por el connection
-        # pooler, que escucha en el puerto 6543. `pg_dump` no acepta
-        # `--ssl-mode` como flag: el SSL se activa por PGSSLMODE.
-        run: |
-          pg_dump \
-            --host="${SUPABASE_HOST}" \
-            --port=6543 \
-            --username=postgres \
-            --dbname=postgres \
-            --format=custom \
-            --file=/tmp/supabase-backup.dump \
-            --no-password
+      - name: Preparar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Crear copia completa por REST API
+        # Los proyectos Free de Supabase no exponen los puertos directos de
+        # Postgres (5432/6543) a acceso externo, así que pg_dump no puede
+        # conectar. La REST API sí responde por HTTPS. El script extrae cada
+        # tabla con el service_role (ve todo, ignora RLS) y genera un dump
+        # SQL con INSERTs.
+        run: node scripts/supabase-backup-api.mjs
         env:
-          SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
-          # SSL obligatorio para la conexión al pooler de Supabase.
-          PGSSLMODE: require
-          # Usa el service_role (administrador) para que el dump sea completo.
-          PGPASSWORD: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
 
       - name: Guardar el respaldo como artifact
-        # El dump queda guardado en GitHub con retención de 90 dias.
+        # El dump SQL queda guardado en GitHub con retención de 90 dias.
         uses: actions/upload-artifact@v4
         with:
           name: supabase-backup-${{ github.run_id }}
-          path: /tmp/supabase-backup.dump
+          path: /tmp/supabase-backup.sql
           retention-days: 90
           if-no-files-found: error
