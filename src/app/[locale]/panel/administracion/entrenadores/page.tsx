@@ -80,18 +80,40 @@ export default async function EntrenadoresAccesoPage({
           ) : result && !result.ok ? (
             <DataUnavailable locale={locale} code={result.code} />
           ) : result && result.ok ? (
-            <div className="flex flex-col gap-8">
-              {cashierPermissions && cashierPermissions.ok ? (
-                <CashierPermissionsToggles initialPermissions={cashierPermissions.data} />
-              ) : cashierPermissions && !cashierPermissions.ok ? (
-                <DataUnavailable locale={locale} code={cashierPermissions.code} />
-              ) : null}
-            <TrainerAccessManager
-              initialEnabled={result.data.enabled}
-              initialRequests={result.data.requests}
-              trainers={trainers}
-              clients={clients}
-            />
+            <div className="flex flex-col gap-10">
+              <section aria-labelledby="permisos-caja">
+                <div className="mb-4">
+                  <h2 id="permisos-caja" className="text-[1.0625rem] font-semibold text-ink">
+                    Permisos de caja
+                  </h2>
+                  <p className="text-[0.875rem] leading-relaxed text-fog">
+                    Qué ve y qué hace el cajero. Administración no depende de estos
+                    interruptores.
+                  </p>
+                </div>
+                {cashierPermissions && cashierPermissions.ok ? (
+                  <CashierPermissionsToggles initialPermissions={cashierPermissions.data} />
+                ) : cashierPermissions && !cashierPermissions.ok ? (
+                  <DataUnavailable locale={locale} code={cashierPermissions.code} />
+                ) : null}
+              </section>
+              <section aria-labelledby="accesos-entrenadores">
+                <div className="mb-4">
+                  <h2 id="accesos-entrenadores" className="text-[1.0625rem] font-semibold text-ink">
+                    Acceso de entrenadores
+                  </h2>
+                  <p className="text-[0.875rem] leading-relaxed text-fog">
+                    Pedidos de los entrenadores y aprobación de quién ve cada
+                    cliente. Sólo vos aprobás; caja registra pedidos.
+                  </p>
+                </div>
+                <TrainerAccessManager
+                  initialEnabled={result.data.enabled}
+                  initialRequests={result.data.requests}
+                  trainers={trainers}
+                  clients={clients}
+                />
+              </section>
             </div>
           ) : null}
         </div>

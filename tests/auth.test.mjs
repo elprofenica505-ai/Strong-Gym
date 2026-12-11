@@ -36,7 +36,7 @@ function client({ role = "admin", profileError = null, missing = false, authErro
   };
 }
 
-for (const role of ["admin", "cashier", "trainer", "member"]) {
+for (const role of ["admin", "superadmin", "cashier", "trainer", "member"]) {
   test(`rol ${role}: se lee desde profiles y determina acceso al panel/menú`, async () => {
     const user = await resolveCurrentUser(client({ role }));
     assert.equal(user.role, role);
@@ -84,6 +84,15 @@ test("personal sin MFA verificado (aal1) no entra al panel aunque tenga rol admi
     assert.equal(user.role, "admin");
     assert.equal(canAccessPanel(user), false);
   }
+});
+
+test("superadmin sin MFA verificado (aal1) no entra al panel", async () => {
+  const user = await resolveCurrentUser(
+    client({ role: "superadmin", levels: { currentLevel: "aal1", nextLevel: "aal2" } }),
+  );
+  assert.equal(user.role, "superadmin");
+  assert.equal(user.profileStatus, "ready");
+  assert.equal(canAccessPanel(user), false);
 });
 
 test("nivel de sesión ilegible o desconocido bloquea al personal", async () => {
