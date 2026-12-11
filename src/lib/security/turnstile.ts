@@ -1,7 +1,10 @@
-import "server-only";
-
 /**
  * Validación server-side del token de Cloudflare Turnstile (SEG-08).
+ *
+ * (No lleva `import "server-only"`: este módulo lo importan rutas de API de
+ * servidor, y esa guarda rompía las pruebas de la ruta newsletter al cargar
+ * el módulo en el entorno de test. `verifyTurnstileToken` solo se invoca
+ * desde el servidor; nunca entra al cliente.)
  *
  * El widget de Turnstile se renderiza en el navegador y produce un `token`.
  * Esos tokens se pueden fabricar o reutilizar si no se verifican en el
