@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Strong Fitness Gym — Portada que vende (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #0c0c0e; --cloud: #141417; --card: #17171a; --card2: #1f1f23;
+    --line: #2b2b31; --ink: #ffffff; --mist: #c9c9d1; --fog: #8e8e99;
+    --brand: #d81a22; --brand600: #b8141b; --brand700: #8f0f15;
+    --brand300: #ff6b72; --brand-soft: #3d0e13; --hero-red: #7a0f14;
+    --grad: linear-gradient(100deg, #ff4d55 0%, #d81a22 48%, #8f0f15 100%);
+    --display: "Anton", "Arial Narrow", system-ui, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--sans);
+    line-height: 1.55; overflow-x: hidden;
+    background-image: radial-gradient(120% 90% at 50% 115%, #070708 0%, #030304 45%, #000 80%);
+    background-attachment: fixed;
+  }
+  ::selection { background: var(--brand); color: #fff; }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+
+  /* ---------- utilidades de marca ---------- */
+  .wrap { width: min(1120px, 92vw); margin-inline: auto; }
+  .display { font-family: var(--display); text-transform: uppercase; letter-spacing: .01em; line-height: .95; }
+  .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: .6rem; font-size: .78rem; font-weight: 600;
+    letter-spacing: .22em; text-transform: uppercase; color: var(--brand300);
+  }
+  .eyebrow::before { content: ""; width: 26px; height: 2px; background: var(--brand); box-shadow: 0 0 12px rgb(216 26 34 / .8); }
+  .section { padding: clamp(3.5rem, 7vw, 6rem) 0; position: relative; }
+  .h2 { font-family: var(--display); text-transform: uppercase; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: .95; margin: .6rem 0 .8rem; }
+  .sub { color: var(--mist); max-width: 56ch; }
+  .chip {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px;
+    font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    background: var(--brand-soft); color: var(--brand300); border: 1px solid rgb(216 26 34 / .35);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    padding: .95rem 1.6rem; border-radius: 12px; font-weight: 700; font-size: .98rem;
+    border: 1px solid transparent; cursor: pointer; position: relative; overflow: hidden;
+    transition: transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s, border-color .25s, background .25s;
+  }
+  .btn-primary { background: var(--brand); color: #fff; box-shadow: 0 10px 34px rgb(216 26 34 / .35); }
+  .btn-primary::after { /* barrido de luz */
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%);
+    transform: translateX(-120%); transition: transform .6s ease;
+  }
+  .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 44px rgb(216 26 34 / .5); }
+  .btn-primary:hover::after { transform: translateX(120%); }
+  .btn-ghost { background: rgb(255 255 255 / .04); border-color: var(--line); color: var(--ink); }
+  .btn-ghost:hover { border-color: var(--brand); transform: translateY(-3px); }
+
+  /* ---------- progreso de lectura ---------- */
+  #progress { position: fixed; top: 0; left: 0; height: 3px; width: 0%; z-index: 100;
+    background: var(--grad); box-shadow: 0 0 12px rgb(216 26 34 / .8); }
+
+  /* ---------- nav ---------- */
+  header.nav {
+    position: sticky; top: 0; z-index: 90; backdrop-filter: blur(14px);
+    background: rgb(12 12 14 / .75); border-bottom: 1px solid transparent;
+    transition: border-color .3s, background .3s, padding .3s;
+  }
+  header.nav.shrink { border-bottom-color: var(--line); background: rgb(12 12 14 / .92); }
+  .nav-in { display: flex; align-items: center; justify-content: space-between; padding: 1rem 0; transition: padding .3s; }
+  header.nav.shrink .nav-in { padding: .6rem 0; }
+  .logo { font-family: var(--display); font-size: 1.35rem; text-transform: uppercase; letter-spacing: .04em; display: flex; align-items: center; gap: .55rem; }
+  .logo .mark { width: 34px; height: 34px; border-radius: 8px; background: var(--grad); display: grid; place-items: center; font-size: 1rem; box-shadow: 0 6px 18px rgb(216 26 34 / .45); }
+  .nav-links { display: flex; gap: 1.6rem; font-size: .88rem; font-weight: 500; color: var(--mist); }
+  .nav-links a { position: relative; padding: .2rem 0; }
+  .nav-links a::after { content: ""; position: absolute; left: 0; bottom: -4px; height: 2px; width: 0; background: var(--brand); transition: width .3s; }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-links a:hover::after { width: 100%; }
+  .nav-cta { padding: .6rem 1.1rem; font-size: .88rem; }
+  .burger { display: none; }
+
+  /* ---------- HERO ---------- */
+  .hero { position: relative; overflow: hidden; padding: clamp(4rem, 9vw, 7.5rem) 0 clamp(3rem, 6vw, 5rem); }
+  .hero-bg { position: absolute; inset: 0; z-index: -1; }
+  .hero-bg .glow {
+    position: absolute; inset: -20%;
+    background: radial-gradient(1100px 600px at 15% 100%, var(--hero-red) 0%, transparent 62%),
+                radial-gradient(900px 500px at 90% 10%, rgb(216 26 34 / .18) 0%, transparent 60%);
+    animation: glowPulse 7s ease-in-out infinite alternate;
+  }
+  .hero-bg .grid {
+    position: absolute; inset: 0; opacity: .5;
+    background-image: linear-gradient(rgb(255 255 255 / .03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgb(255 255 255 / .03) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(70% 60% at 50% 40%, #000 30%, transparent 80%);
+  }
+  @keyframes glowPulse { from { opacity: .75; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: .55rem; padding: .45rem .95rem; border-radius: 999px;
+    background: rgb(255 255 255 / .05); border: 1px solid var(--line); color: var(--mist);
+    font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600;
+  }
+  .hero-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 0 rgb(52 211 153 / .6); animation: ring 2.4s infinite; }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 rgb(52 211 153 / .55); } 70% { box-shadow: 0 0 0 12px rgb(52 211 153 / 0); } 100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); } }
+  h1.hero-title { font-family: var(--display); text-transform: uppercase; font-size: clamp(3rem, 9vw, 6.5rem); line-height: .9; margin: 1.3rem 0 1.1rem; }
+  h1 .l1, h1 .l2, h1 .l3 { display: block; opacity: 0; transform: translateY(40px); animation: rise .8s cubic-bezier(.16,1,.3,1) forwards; }
+  h1 .l2 { animation-delay: .12s; } h1 .l3 { animation-delay: .24s; color: rgb(255 255 255 / .35); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .hero-sub { color: var(--mist); font-size: clamp(1rem, 1.6vw, 1.15rem); max-width: 58ch; opacity: 0; animation: rise .8s .4s cubic-bezier(.16,1,.3,1) forwards; }
+  .hero-ctas { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 1.8rem; opacity: 0; animation: rise .8s .55s cubic-bezier(.16,1,.3,1) forwards; }
+  .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 3rem; opacity: 0; animation: rise .8s .7s cubic-bezier(.16,1,.3,1) forwards; }
+  .stat { background: rgb(255 255 255 / .03); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem; transition: border-color .3s, transform .3s; }
+  .stat:hover { border-color: rgb(216 26 34 / .6); transform: translateY(-4px); }
+  .stat b { font-family: var(--display); font-size: clamp(1.7rem, 3vw, 2.4rem); display: block; letter-spacing: .02em; }
+  .stat b.red { color: var(--brand300); }
+  .stat span { color: var(--fog); font-size: .82rem; }
+  .social-proof { display: flex; align-items: center; gap: .7rem; margin-top: 1.6rem; color: var(--mist); font-size: .9rem; opacity: 0; animation: rise .8s .85s cubic-bezier(.16,1,.3,1) forwards; }
+  .stars { color: #e3ab4c; letter-spacing: .12em; text-shadow: 0 1px 12px rgb(227 171 76 / .35); }
+
+  /* ---------- cinta ---------- */
+  .cinta { border-block: 1px solid var(--line); background: #050506; overflow: hidden; padding: .95rem 0; }
+  .cinta-track { display: flex; gap: 2.6rem; width: max-content; animation: marquee 32s linear infinite; font-family: var(--display); text-transform: uppercase; font-size: 1.05rem; letter-spacing: .08em; color: rgb(255 255 255 / .55); }
+  .cinta-track span { display: inline-flex; align-items: center; gap: 2.6rem; }
+  .cinta-track i { font-style: normal; color: var(--brand); }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+
+  /* ---------- FORM captación ---------- */
+  .capture { background: linear-gradient(180deg, var(--cloud) 0%, var(--paper) 100%); border-bottom: 1px solid var(--line); }
+  .capture-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+  .form-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+    padding: clamp(1.5rem, 3vw, 2.2rem); position: relative; overflow: hidden;
+    box-shadow: 0 30px 80px rgb(0 0 0 / .5);
+  }
+  .form-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--grad); }
+  .form-card h3 { font-family: var(--display); text-transform: uppercase; font-size: 1.5rem; margin-bottom: .3rem; }
+  .form-card .hint { color: var(--fog); font-size: .86rem; margin-bottom: 1.3rem; }
+  .field { margin-bottom: 1rem; position: relative; }
+  .field label { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fog); margin-bottom: .4rem; }
+  .field input, .field select {
+    width: 100%; padding: .9rem 1rem; border-radius: 12px; background: var(--card2);
+    border: 1px solid var(--line); color: var(--ink); font: inherit; outline: none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--brand); box-shadow: 0 0 0 4px rgb(216 26 34 / .18); background: #222226; }
+  .field input::placeholder { color: #6b6b76; }
+  .form-note { font-size: .78rem; color: var(--fog); margin-top: .9rem; display: flex; gap: .5rem; }
+  .form-card .btn { width: 100%; margin-top: .4rem; }
+  .form-ok { display: none; text-align: center; padding: 2rem 1rem; }
+  .form-ok .check { width: 56px; height: 56px; margin: 0 auto 1rem; border-radius: 50%; background: rgb(52 211 153 / .12); border: 2px solid #34d399; display: grid; place-items: center; color: #34d399; font-size: 1.5rem; animation: rise .5s both; }
+  .form-card.done .form-body { display: none; }
+  .form-card.done .form-ok { display: block; }
+  .capture-copy .perk { display: flex; gap: .9rem; align-items: flex-start; padding: .85rem 0; border-bottom: 1px dashed var(--line); }
+  .capture-copy .perk:last-child { border-bottom: 0; }
+  .perk .ic { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; background: var(--brand-soft); color: var(--brand300); display: grid; place-items: center; border: 1px solid rgb(216 26 34 / .3); }
+  .perk b { display: block; font-size: .98rem; }
+  .perk span { color: var(--fog); font-size: .86rem; }
+
+  /* ---------- PLANES ---------- */
+  .plans-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; margin-top: 2.4rem; }
+  .plan {
+    background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 1.8rem 1.6rem;
+    position: relative; transition: transform .35s cubic-bezier(.16,1,.3,1), border-color .35s, box-shadow .35s;
+  }
+  .plan:hover { transform: translateY(-8px); border-color: rgb(216 26 34 / .55); box-shadow: 0 24px 60px rgb(0 0 0 / .45); }
+  .plan.pop { border-color: rgb(216 26 34 / .65); background: linear-gradient(180deg, rgb(61 14 19 / .55) 0%, var(--card) 45%); transform: scale(1.03); }
+  .plan.pop:hover { transform: scale(1.03) translateY(-8px); }
+  .plan .pop-chip { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -5px); } }
+  .plan .name { font-family: var(--display); text-transform: uppercase; font-size: 1.35rem; letter-spacing: .03em; }
+  .plan .price { font-family: var(--display); font-size: 2.6rem; margin: .7rem 0 .1rem; }
+  .plan .price small { font-family: var(--sans); font-size: .85rem; color: var(--fog); font-weight: 500; }
+  .plan .price.consult { font-size: 1.5rem; color: var(--mist); }
+  .plan ul { list-style: none; margin: 1.2rem 0 1.5rem; display: grid; gap: .55rem; }
+  .plan li { color: var(--mist); font-size: .9rem; display: flex; gap: .55rem; align-items: flex-start; }
+  .plan li::before { content: "✓"; color: var(--brand300); font-weight: 700; }
+  .plan .btn { width: 100%; }
+  .plans-note { margin-top: 1.4rem; color: var(--fog); font-size: .85rem; text-align: center; }
+
+  /* ---------- TIENDA (motor #2) ---------- */
+  .shop { background:
+      radial-gradient(60% 50% at 85% 0%, rgb(216 26 34 / .12) 0%, transparent 60%),
+      var(--cloud);
+    border-block: 1px solid var(--line); }
+  .shop-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; flex-wrap: wrap; }
+  .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin-top: 2.4rem; }
+  .product {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    transition: transform .35s cubic-bezier(.16,1,.3,1), border-color .35s, box-shadow .35s; position: relative;
+  }
+  .product:hover { transform: translateY(-7px) rotate(-.4deg); border-color: rgb(216 26 34 / .5); box-shadow: 0 22px 50px rgb(0 0 0 / .45); }
+  .product .ph { height: 120px; display: grid; place-items: center; background:
+      linear-gradient(135deg, #1f1f23 0%, #17171a 60%), repeating-linear-gradient(45deg, rgb(255 255 255 / .02) 0 8px, transparent 8px 16px);
+    color: var(--brand300); border-bottom: 1px solid var(--line); }
+  .product .ph svg { opacity: .9; }
+  .product .body { padding: 1rem 1.1rem 1.2rem; }
+  .product b { font-size: .98rem; display: block; }
+  .product .ask { color: var(--fog); font-size: .8rem; margin-top: .3rem; }
+  .product .tag { position: absolute; top: .7rem; right: .7rem; }
+  .soon {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .8rem;
+    background: rgb(255 255 255 / .02); border: 1px dashed var(--line); border-radius: 18px; padding: 1.1rem 1.4rem;
+  }
+  .soon .label { font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--mist); font-size: .95rem; margin-right: .4rem; }
+  .soon .pill { padding: .38rem .85rem; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--mist); font-size: .82rem; font-weight: 600; animation: shimmerPulse 2.6s ease-in-out infinite; }
+  .soon .pill:nth-child(odd) { animation-delay: .6s; }
+  @keyframes shimmerPulse { 0%,100% { border-color: var(--line); } 50% { border-color: rgb(216 26 34 / .55); color: var(--ink); } }
+
+  /* ---------- CONFIANZA / testimonios ---------- */
+  .trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; margin-top: 2.4rem; }
+  .quote {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem;
+    position: relative; transition: transform .3s, border-color .3s;
+  }
+  .quote:hover { transform: translateY(-5px); border-color: rgb(216 26 34 / .4); }
+  .quote .qm { font-family: var(--display); font-size: 3rem; line-height: 1; color: var(--brand); opacity: .85; }
+  .quote p { color: var(--mist); font-size: .93rem; margin: .4rem 0 1rem; min-height: 3.2em; }
+  .quote .who { display: flex; align-items: center; gap: .7rem; }
+  .quote .av { width: 38px; height: 38px; border-radius: 50%; background: var(--grad); display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+  .quote .who b { font-size: .9rem; display: block; }
+  .quote .who span { color: var(--fog); font-size: .78rem; }
+  .quote.pending p { color: var(--fog); font-style: italic; }
+  .quote .pend-chip { position: absolute; top: 1rem; right: 1rem; }
+
+  /* ---------- CLASES ---------- */
+  .classes-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin-top: 2.4rem; }
+  .klass {
+    border-radius: 18px; border: 1px solid var(--line); overflow: hidden; position: relative;
+    min-height: 190px; display: flex; flex-direction: column; justify-content: flex-end; padding: 1.2rem;
+    background: linear-gradient(160deg, #1f1f23 0%, #141417 70%);
+    transition: transform .35s cubic-bezier(.16,1,.3,1), border-color .35s;
+  }
+  .klass::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 80% at 100% 0%, rgb(216 26 34 / .25), transparent 55%); opacity: 0; transition: opacity .35s; }
+  .klass:hover { transform: translateY(-6px); border-color: rgb(216 26 34 / .55); }
+  .klass:hover::after { opacity: 1; }
+  .klass b { font-family: var(--display); text-transform: uppercase; font-size: 1.3rem; position: relative; z-index: 1; }
+  .klass span { color: var(--fog); font-size: .82rem; position: relative; z-index: 1; }
+  .klass .num { position: absolute; top: .8rem; right: 1rem; font-family: var(--display); font-size: 2.4rem; color: rgb(255 255 255 / .06); }
+
+  /* ---------- FAQ ---------- */
+  .faq-list { margin-top: 2rem; display: grid; gap: .9rem; max-width: 780px; }
+  details.faq { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; transition: border-color .3s; }
+  details.faq[open] { border-color: rgb(216 26 34 / .45); }
+  details.faq summary { cursor: pointer; list-style: none; padding: 1.1rem 1.3rem; font-weight: 600; display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+  details.faq summary::-webkit-details-marker { display: none; }
+  details.faq summary .chev { transition: transform .3s; color: var(--brand300); flex: 0 0 auto; }
+  details.faq[open] summary .chev { transform: rotate(180deg); }
+  details.faq .a { padding: 0 1.3rem 1.2rem; color: var(--mist); font-size: .93rem; }
+
+  /* ---------- CTA final ---------- */
+  .final { text-align: center; background:
+      radial-gradient(70% 90% at 50% 100%, rgb(122 15 20 / .55) 0%, transparent 70%), var(--paper);
+    border-top: 1px solid var(--line); }
+  .final .h2 { font-size: clamp(2.2rem, 5.5vw, 4rem); }
+  .final .btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.8rem; }
+
+  /* ---------- footer ---------- */
+  footer { border-top: 1px solid var(--line); background: #050506; padding: 2.5rem 0 6.5rem; color: var(--fog); font-size: .86rem; }
+  .foot-in { display: flex; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; align-items: center; }
+
+  /* ---------- pill flotante ---------- */
+  .float-pill {
+    position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 80;
+    display: inline-flex; align-items: center; gap: .6rem; padding: .95rem 1.35rem; border-radius: 999px;
+    background: var(--brand); color: #fff; font-weight: 700; font-size: .92rem;
+    box-shadow: 0 14px 40px rgb(216 26 34 / .5); animation: floaty 7s ease-in-out infinite;
+    transition: transform .25s, box-shadow .25s;
+  }
+  .float-pill:hover { transform: scale(1.05); box-shadow: 0 18px 50px rgb(216 26 34 / .65); }
+  @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  /* ---------- reveal on scroll ---------- */
+  .rv { opacity: 0; transform: translateY(34px); filter: blur(6px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .8s; }
+  .rv.in { opacity: 1; transform: none; filter: none; }
+  .rv.d1 { transition-delay: .1s; } .rv.d2 { transition-delay: .2s; } .rv.d3 { transition-delay: .3s; } .rv.d4 { transition-delay: .4s; }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 960px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .capture-grid { grid-template-columns: 1fr; }
+    .plans-grid, .trust { grid-template-columns: 1fr; }
+    .shop-grid, .classes-grid { grid-template-columns: repeat(2, 1fr); }
+    .nav-links, .nav .btn { display: none; }
+  }
+  @media (max-width: 560px) {
+    .shop-grid, .classes-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- accesibilidad: sin movimiento si el usuario lo pide ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    html { scroll-behavior: auto; }
+    .rv { opacity: 1; transform: none; filter: none; }
+    h1 .l1, h1 .l2, h1 .l3, .hero-sub, .hero-ctas, .hero-stats, .social-proof { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+
+<!-- ================= NAV ================= -->
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="#top" aria-label="Strong Fitness Gym — inicio">
+      <span class="mark">S</span> Strong&nbsp;Fitness&nbsp;Gym
+    </a>
+    <nav class="nav-links" aria-label="Secciones">
+      <a href="#clase-prueba">Clase de prueba</a>
+      <a href="#precios">Precios</a>
+      <a href="#tienda">Tienda</a>
+      <a href="#clases">Clases</a>
+      <a href="#faq">Preguntas</a>
+    </nav>
+    <a class="btn btn-primary nav-cta" href="#clase-prueba">Reservá tu clase</a>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true"><div class="glow"></div><div class="grid"></div></div>
+  <div class="wrap">
+    <span class="hero-badge"><span class="dot" aria-hidden="true"></span> Los Cedros · Villa El Carmen</span>
+    <h1 class="hero-title">
+      <span class="l1">Entrená</span>
+      <span class="l2 grad-text">fuerte</span>
+      <span class="l3">cerca de casa</span>
+    </h1>
+    <p class="hero-sub">
+      Máquinas modernas, pesas libres, boxeo para todas las edades y bailoterapia.
+      Además vendemos suplementos y ropa deportiva. Estamos en el km 28½ de la Carretera Vieja a León.
+    </p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="#clase-prueba">
+        🥊 Reservá tu clase de prueba
+      </a>
+      <a class="btn btn-ghost" href="#tienda">Ver la tienda</a>
+    </div>
+    <div class="social-proof">
+      <span class="stars" aria-hidden="true">★★★★★</span>
+      <span><b>6 días</b> abiertos · <b>9 clases</b> de boxeo por semana · desde las <b>06:00</b></span>
+    </div>
+    <div class="hero-stats" role="list">
+      <div class="stat" role="listitem"><b class="red"><span class="count" data-to="6">0</span></b><span>Días abiertos por semana</span></div>
+      <div class="stat" role="listitem"><b><span class="count" data-to="9">0</span></b><span>Clases de boxeo semanales</span></div>
+      <div class="stat" role="listitem"><b>06:00</b><span>Abrimos de lunes a viernes</span></div>
+      <div class="stat" role="listitem"><b class="red">$<span class="count" data-to="20">0</span></b><span>Boxeo al mes</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CINTA ================= -->
+<div class="cinta" aria-hidden="true">
+  <div class="cinta-track">
+    <span>Pesas libres <i>◆</i> Máquinas <i>◆</i> Boxeo <i>◆</i> Zumba <i>◆</i> Bailoterapia <i>◆</i> Suplementos <i>◆</i> Ropa deportiva <i>◆</i> Fuerza <i>◆</i> Disciplina <i>◆</i> Salud <i>◆</i></span>
+    <span>Pesas libres <i>◆</i> Máquinas <i>◆</i> Boxeo <i>◆</i> Zumba <i>◆</i> Bailoterapia <i>◆</i> Suplementos <i>◆</i> Ropa deportiva <i>◆</i> Fuerza <i>◆</i> Disciplina <i>◆</i> Salud <i>◆</i></span>
+  </div>
+</div>
+
+<!-- ================= 1) CAPTACIÓN: FORM ================= -->
+<section class="section capture" id="clase-prueba">
+  <div class="wrap capture-grid">
+    <div class="capture-copy rv">
+      <span class="eyebrow">Paso 1 · Captar</span>
+      <h2 class="h2">Tu primera clase<br /><span class="grad-text">es gratis</span></h2>
+      <p class="sub">Dejá tus datos y te confirmamos tu lugar por WhatsApp. Sin compromiso, sin tarjeta, sin letra chica.</p>
+      <div style="margin-top: 1.6rem">
+        <div class="perk">
+          <span class="ic" aria-hidden="true">📅</span>
+          <div><b>Horario a tu medida</b><span>Te llamamos para coordinar el día y la hora que te quede mejor.</span></div>
+        </div>
+        <div class="perk">
+          <span class="ic" aria-hidden="true">🤝</span>
+          <div><b>Te recibimos el personal</b><span>Alguien te enseña el gimnasio y los equipos en tu primera visita.</span></div>
+        </div>
+        <div class="perk">
+          <span class="ic" aria-hidden="true">🎯</span>
+          <div><b>Sin compromiso</b><span>Si te gustás, seguís. Si no, quedaste de todas formas.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-card rv d2" id="formCard">
+      <div class="form-body">
+        <h3>Reservá tu lugar</h3>
+        <p class="hint">Te confirmamos por WhatsApp en el día.</p>
+        <form id="trialForm" novalidate>
+          <div class="field">
+            <label for="n">Nombre</label>
+            <input id="n" name="n" type="text" placeholder="Tu nombre" required autocomplete="name" />
+          </div>
+          <div class="field">
+            <label for="p">WhatsApp</label>
+            <input id="p" name="p" type="tel" placeholder="Ej. 8888 8888" required autocomplete="tel" />
+          </div>
+          <div class="field">
+            <label for="i">Te interesa</label>
+            <select id="i" name="i">
+              <option>Gimnasio / pesas</option>
+              <option>Boxeo</option>
+              <option>Bailoterapia / Zumba</option>
+              <option>Todo</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit">Quiero mi clase gratis →</button>
+          <p class="form-note">🔒 Tus datos sólo se usan para contactarte. Nunca los compartimos.</p>
+        </form>
+      </div>
+      <div class="form-ok" role="status">
+        <div class="check" aria-hidden="true">✓</div>
+        <h3>¡Listo!</h3>
+        <p class="hint" style="margin-top:.5rem">Recibimos tu solicitud — te escribimos por WhatsApp pronto.<br /><span style="color:#6b6b76;font-size:.78rem">(mockup: en la versión real esto crea el lead en el panel)</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2) VENTA A: PLANES ================= -->
+<section class="section" id="precios">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Paso 2 · Venta — membresías</span>
+      <h2 class="h2">Precios claros,<br /><span class="grad-text">sin sorpresas</span></h2>
+      <p class="sub">Todos los planes incluyen máquinas modernas, pesas libres, orientación del personal, vestuario y área de boxeo.</p>
+    </div>
+    <div class="plans-grid">
+      <div class="plan rv d1">
+        <div class="name">Mensual</div>
+        <div class="price consult">Consultar <small>precio vigente</small></div>
+        <ul>
+          <li>Acceso completo al gimnasio</li>
+          <li>Vestuario incluido</li>
+          <li>Orientación del personal</li>
+        </ul>
+        <a class="btn btn-ghost" href="#clase-prueba">Lo quiero</a>
+      </div>
+      <div class="plan pop rv d2">
+        <span class="chip pop-chip">★ Más elegido</span>
+        <div class="name">Boxeo</div>
+        <div class="price">$20 <small>por mes</small></div>
+        <ul>
+          <li>9 clases semanales</li>
+          <li>Área de boxeo completa</li>
+          <li>Todas las edades</li>
+        </ul>
+        <a class="btn btn-primary" href="#clase-prueba">Lo quiero</a>
+      </div>
+      <div class="plan rv d3">
+        <div class="name">Por visita</div>
+        <div class="price consult">Consultar <small>precio vigente</small></div>
+        <ul>
+          <li>Entrená cuando puedas</li>
+          <li>Sin compromiso mensual</li>
+          <li>Ideal para empezar</li>
+        </ul>
+        <a class="btn btn-ghost" href="#clase-prueba">Consultar</a>
+      </div>
+    </div>
+    <p class="plans-note rv">Cada precio se muestra en la moneda indicada en su tarjeta. Preguntá por las promociones vigentes.</p>
+  </div>
+</section>
+
+<!-- ================= 2) VENTA B: TIENDA ================= -->
+<section class="section shop" id="tienda">
+  <div class="wrap">
+    <div class="shop-head rv">
+      <div>
+        <span class="eyebrow">Paso 2 · Venta — tienda</span>
+        <h2 class="h2">Suplementos y<br /><span class="grad-text">ropa deportiva</span></h2>
+        <p class="sub">Comprá acá mismo lo que necesitás para tu entrenamiento, sin pedirlo a otro lado.</p>
+      </div>
+      <a class="btn btn-ghost" href="#" onclick="return false">Consultar disponibilidad por WhatsApp</a>
+    </div>
+    <div class="shop-grid">
+      <div class="product rv d1">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2h4M12 2v3M7 8h10l-1.2 12a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 8Z"/></svg></div>
+        <div class="body"><b>Proteína whey</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d2">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2h4M12 2v3M7 8h10l-1.2 12a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 8Z"/></svg></div>
+        <div class="body"><b>Creatina</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d3">
+        <span class="chip tag">Popular</span>
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></div>
+        <div class="body"><b>Pre-entreno</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d4">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2h4M12 2v3M7 8h10l-1.2 12a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 8Z"/></svg></div>
+        <div class="body"><b>Aminoácidos</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d1">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6h15l-1.5 9h-12L6 6Zm0 0L5 3H2M9 21a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm8 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg></div>
+        <div class="body"><b>Ganador de masa</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d2">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6h15l-1.5 9h-12L6 6Zm0 0L5 3H2"/></svg></div>
+        <div class="body"><b>Ropa deportiva</b><div class="ask">Precio por WhatsApp</div></div>
+      </div>
+      <div class="product rv d3">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2h4M12 2v3M7 8h10l-1.2 12a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 8Z"/></svg></div>
+        <div class="body"><b>Más suplementos</b><div class="ask">Preguntá por el catálogo</div></div>
+      </div>
+      <div class="product rv d4">
+        <div class="ph" aria-hidden="true"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <div class="body"><b>Stock del día</b><div class="ask">Consultar por WhatsApp</div></div>
+      </div>
+      <div class="soon rv">
+        <span class="label">Próximamente en la tienda:</span>
+        <span class="pill">👕 Ropa deportiva</span>
+        <span class="pill">🧴 Botellas</span>
+        <span class="pill">🎗️ Ligas</span>
+        <span class="pill">🥊 Guantes</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PRUEBA SOCIAL ================= -->
+<section class="section" id="resultados">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Confianza</span>
+      <h2 class="h2">Resultados <span class="grad-text">reales</span></h2>
+      <p class="sub">Constancia, acompañamiento y tiempo. Así se ve el cambio — acá van los testimonios de tus socios.</p>
+    </div>
+    <div class="trust">
+      <div class="quote rv d1">
+        <div class="qm" aria-hidden="true">“</div>
+        <p>Aquí va el primer testimonio real de un socio — el espacio está listo para cargarlo desde el panel.</p>
+        <div class="who"><span class="av">?</span><div><b>Socio destacado</b><span>Testimonio pendiente de cargar</span></div></div>
+      </div>
+      <div class="quote rv d2">
+        <div class="qm" aria-hidden="true">“</div>
+        <p>Segundo testimonio: el espacio invita a contar resultados de entrenamiento y constancia.</p>
+        <div class="who"><span class="av">?</span><div><b>Socio destacado</b><span>Testimonio pendiente de cargar</span></div></div>
+      </div>
+      <div class="quote rv d3">
+        <div class="qm" aria-hidden="true">“</div>
+        <p>Tercer testimonio: ideal para alguien que llegó por la clase de prueba y se quedó.</p>
+        <div class="who"><span class="av">?</span><div><b>Socio destacado</b><span>Testimonio pendiente de cargar</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CLASES ================= -->
+<section class="section" id="clases" style="background: var(--cloud); border-block: 1px solid var(--line);">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Programación</span>
+      <h2 class="h2">Clases para <span class="grad-text">todas las edades</span></h2>
+      <p class="sub">Pesas libres, máquinas, boxeo y bailoterapia — mirá lo que se hace esta semana.</p>
+    </div>
+    <div class="classes-grid">
+      <div class="klass rv d1"><span class="num" aria-hidden="true">01</span><b>Boxeo</b><span>9 clases por semana</span></div>
+      <div class="klass rv d2"><span class="num" aria-hidden="true">02</span><b>Bailoterapia</b><span>Ritmo y cardio</span></div>
+      <div class="klass rv d3"><span class="num" aria-hidden="true">03</span><b>Zumba</b><span>Energía en grupo</span></div>
+      <div class="klass rv d4"><span class="num" aria-hidden="true">04</span><b>Pesas libres</b><span>Fuerza a tu ritmo</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section class="section" id="faq">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Preguntas frecuentes</span>
+      <h2 class="h2">Antes de venir</h2>
+    </div>
+    <div class="faq-list">
+      <details class="faq rv d1" open>
+        <summary>¿La primera clase es gratis? <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="a">Sí — dejá tu datos en el formulario y te confirmamos tu lugar por WhatsApp. Sin compromiso.</div>
+      </details>
+      <details class="faq rv d2">
+        <summary>¿A qué hora abren? <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="a">Abrimos de lunes a viernes desde las 06:00, y 6 días por semana en total. Estamos en el km 28½ de la Carretera Vieja a León.</div>
+      </details>
+      <details class="faq rv d3">
+        <summary>¿Venden suplementos? <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="a">Sí: proteína, creatina, pre-entreno, aminoácidos, ganador de masa y ropa deportiva. Precios y disponibilidad por WhatsApp porque el stock cambia seguido.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA FINAL ================= -->
+<section class="section final">
+  <div class="wrap rv">
+    <span class="eyebrow" style="justify-content:center">Último paso</span>
+    <h2 class="h2">Vení a entrenar<br /><span class="grad-text">cerca de casa</span></h2>
+    <p class="sub" style="margin-inline:auto">Tu primera clase es gratis. Te esperamos en Los Cedros, Villa El Carmen.</p>
+    <div class="btns">
+      <a class="btn btn-primary" href="#clase-prueba">Reservá tu clase de prueba</a>
+      <a class="btn btn-ghost" href="#" onclick="return false">Escribinos por WhatsApp</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-in">
+    <span class="logo" style="font-size:1.05rem"><span class="mark" style="width:26px;height:26px;font-size:.8rem">S</span> Strong Fitness Gym</span>
+    <span>Los Cedros · Villa El Carmen · km 28½ Carretera Vieja a León</span>
+    <span>© 2026 · Mockup de portada</span>
+  </div>
+</footer>
+
+<a class="float-pill" href="#clase-prueba">🥊 Tu clase gratis</a>
+
+<script>
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // barra de progreso + nav compacta
+  const progress = document.getElementById("progress");
+  const nav = document.getElementById("nav");
+  addEventListener("scroll", () => {
+    const h = document.documentElement;
+    const p = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+    progress.style.width = p + "%";
+    nav.classList.toggle("shrink", h.scrollTop > 30);
+  }, { passive: true });
+
+  // revelado al hacer scroll
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".rv").forEach((el) => io.observe(el));
+
+  // contadores que suben
+  const cio = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target, to = +el.dataset.to;
+      if (reduce) { el.textContent = to; cio.unobserve(el); continue; }
+      let cur = 0; const step = () => { cur += Math.max(1, Math.ceil(to / 28)); if (cur >= to) { el.textContent = to; } else { el.textContent = cur; requestAnimationFrame(step); } };
+      requestAnimationFrame(step); cio.unobserve(el);
+    }
+  }, { threshold: 0.6 });
+  document.querySelectorAll(".count").forEach((el) => cio.observe(el));
+
+  // formulario (mockup: sólo muestra el estado de éxito)
+  document.getElementById("trialForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const n = document.getElementById("n"), p = document.getElementById("p");
+    if (!n.value.trim() || p.value.trim().length < 6) {
+      (!n.value.trim() ? n : p).focus();
+      (!n.value.trim() ? n : p).style.borderColor = "#d81a22";
+      return;
+    }
+    document.getElementById("formCard").classList.add("done");
+  });
+</script>
+</body>
+</html>

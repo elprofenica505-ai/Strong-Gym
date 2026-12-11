@@ -13,6 +13,7 @@ import {
 } from "@/lib/data/queries";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { formatMoney } from "@/lib/finance/format-money";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 
 export async function generateMetadata({
   params,
@@ -121,9 +122,10 @@ export default async function CuentasPage({
         monedas. Si no hay vencimiento o factura, no se inventan días de mora.
       </p>
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line bg-card py-12 text-center text-[0.875rem] text-fog">
-          No hay deudas informadas en esta consulta.
-        </p>
+        <AdminEmpty
+          text="No hay deudas informadas en esta consulta. Se cargan desde la ficha de cada cliente."
+          cta={{ href: `/${locale}/panel/clientes`, label: "Ir a Clientes" }}
+        />
       ) : (
         <ul className="space-y-2.5">
           {rows.map((r) => (
