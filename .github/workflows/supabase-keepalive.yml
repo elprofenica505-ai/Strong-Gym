@@ -1,0 +1,42 @@
+# Keep-Alive: mantiene el proyecto de Supabase ACTIVO (sin pagar Pro).
+#
+# Supabase apaga (pausa) los proyectos gratuitos tras 7 días sin actividad
+# real de base de datos. Este workflow manda una consulta pequeña a la tabla
+# `classes` (lectura pública, para anon) cada 2 días, lo que reinicia el
+# reloj de inactividad y evita que la app se apague.
+#
+# Es automático, no requiere tocar nada manualmente, y cuesta $0 (GitHub
+# Actions en este uso es gratuito).
+#
+# Los secrets SUPABASE_URL / SUPABASE_ANON_KEY se configuran una vez en el
+# repo (Settings → Secrets → Actions) y NO se guardan en el código.
+
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Cada 2 días a las 03:17 UTC (fuera de horas de tráfico). Dos veces por
+    # semana es más que suficiente para un reloj de 7 días: incluso si una
+    # ejecución se omite, la otra mantiene el proyecto vivo.
+    - cron: "17 3 */2 * *"
+  workflow_dispatch: {} # Permite ejecutarlo manualmente desde la pestaña Actions.
+
+jobs:
+  ping:
+    name: Ping a la base de Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la tabla pública classes
+        # Una lectura real que llega a Postgres. El anon key tiene SELECT
+        # sobre `classes`, así que la petición es válida y reinicia el timer.
+        run: |
+          curl -sS -f -X GET \
+            "${SUPABASE_URL}/rest/v1/classes?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -H "Content-Type: application/json"
+          echo " -> Keep-Alive OK: actividad de base registrada."
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
