@@ -57,7 +57,8 @@ jobs:
       - name: Crear copia completa (pg_dump)
         # El service_role puede leer TODA la base (ignorar RLS), así que la
         # copia incluye todas las tablas: socios, reservas, historial, caja...
-        # La conexión directa a Postgres de Supabase exige TLS (sslmode=require).
+        # La conexión directa a Postgres de Supabase exige TLS. `pg_dump` no
+        # acepta `--ssl-mode` como flag: se activa el SSL por PGSSLMODE.
         run: |
           pg_dump \
             --host="${SUPABASE_HOST}" \
@@ -66,10 +67,11 @@ jobs:
             --dbname=postgres \
             --format=custom \
             --file=/tmp/supabase-backup.dump \
-            --no-password \
-            --ssl-mode=require \
+            --no-password
         env:
           SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
+          # SSL obligatorio para la conexión directa a Postgres de Supabase.
+          PGSSLMODE: require
           # Usa el service_role (administrador) para que el dump sea completo.
           PGPASSWORD: ${{ secrets.SUPABASE_SERVICE_ROLE }}
 
