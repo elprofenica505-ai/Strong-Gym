@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "@/i18n/config";
-import { canAccessPanel } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { getCurrentUser, getStaffProfiles } from "@/lib/data/queries";
 import { readData } from "@/lib/data/read-result";
 import { StaffDirectory } from "@/components/crm/staff-directory";
@@ -13,8 +13,10 @@ export const metadata: Metadata = {
 };
 export default async function ClientsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -24,12 +26,16 @@ export default async function ClientsPage({
     redirect(`/${locale}/mi-cuenta`);
   // El entrenador no ve la lista de clientes; sólo sus asignados en "Mis clientes".
   if (!DEMO_MODE && user?.role === "trainer") redirect(`/${locale}/panel/entrenador`);
+  const sp = await searchParams;
+  const rawQuery = sp?.q;
+  const initialQuery = typeof rawQuery === "string" ? rawQuery.slice(0, 80) : "";
   const staff = DEMO_MODE ? { ok: true as const, data: [] } : await readData(() => getStaffProfiles());
   const staffRows = staff.ok ? staff.data : [];
   return (
     <ClientsPanel
-      isAdmin={user?.role === "admin"}
+      isAdmin={isAdminRole(user?.role)}
       isDemo={DEMO_MODE}
+      initialQuery={initialQuery}
       staffIds={staffRows.map((p) => p.id)}
       staffDirectory={
         <div className="pb-4">

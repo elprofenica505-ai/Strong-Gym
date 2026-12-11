@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-10T06:28:48.279Z",
+  "parameters": {
+    "bots": 30,
+    "durationMs": 1800000,
+    "durationLabel": "1800s"
+  },
+  "seeded": {
+    "clients": 250,
+    "products": 80,
+    "ropa": 30,
+    "trainers": 4,
+    "cashiers": 2,
+    "cashiersWithShifts": 2
+  },
+  "integrityInitial": {
+    "negStock": 0,
+    "stockMismatch": 0,
+    "finBad": 0,
+    "dupFin": 0,
+    "dupStock": 0,
+    "totals": {
+      "incomes": 0,
+      "money_in": null,
+      "stock_sales": 0,
+      "stock_moves": 80,
+      "fin_entries": 80
+    }
+  },
+  "integrityFinal": {
+    "negStock": 0,
+    "stockMismatch": 0,
+    "finBad": 0,
+    "dupFin": 0,
+    "dupStock": 0,
+    "totals": {
+      "incomes": 9920,
+      "money_in": "7763400.00",
+      "stock_sales": 9920,
+      "stock_moves": 10000,
+      "fin_entries": 10000
+    }
+  },
+  "botResults": {
+    "bots": 30,
+    "durationMs": 1800000,
+    "ops": 882391,
+    "success": 9920,
+    "errors": {
+      "SIN_STOCK": 872471
+    },
+    "latencies": [],
+    "sales": 8704,
+    "checkouts": 1216,
+    "particular": 424,
+    "idempotentReplays": 412,
+    "forcedNoStock": 26673,
+    "startedAt": "2026-12-10T05:58:48.110Z",
+    "finishedAt": "2026-12-10T06:28:48.201Z",
+    "actualDurationMs": 1800091,
+    "latency": {
+      "p50": 1,
+      "p95": 3,
+      "p99": 3,
+      "max": 84,
+      "samples": 36593
+    }
+  },
+  "opsPerSecond": 490.1924402710752
+}

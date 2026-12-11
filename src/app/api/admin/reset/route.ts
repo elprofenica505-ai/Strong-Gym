@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminRole } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST() {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin" || user.mfa !== "ok") {
+  if (!user || !isAdminRole(user.role) || user.mfa !== "ok") {
     return NextResponse.json(
       {
         error: "AUTH",
