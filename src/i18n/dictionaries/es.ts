@@ -893,7 +893,7 @@ const es = {
 
   checkout: {
     title: "Finalizar compra",
-    subtitle: "Completa tus datos y te daremos la referencia de pago. Confirmamos tu pedido desde el gimnasio.",
+    subtitle: "Completa tus datos. Al continuar te dirigimos a WhatsApp para coordinar el pago (C$ o US$).",
     nombre: "Nombre completo",
     telefono: "Teléfono",
     correo: "Correo (opcional)",

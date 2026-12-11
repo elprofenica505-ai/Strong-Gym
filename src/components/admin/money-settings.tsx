@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/finance/format-money";
 import {
   DEFAULT_FX,
-  accountTypeLabel,
   activeAccounts,
   auditActionLabel,
   accountsErrorMessage,
@@ -548,13 +547,17 @@ function AccountsPanel({
 }) {
   const [creating, setCreating] = useState(false);
 
+  // Solo se muestran cuentas de tipo "caja fuerte": los tipos de cuenta
+  // (banco, billetera) quedan ocultos de toda la aplicación.
+  const cuentas = state.accounts.filter((account) => account.accountType === "caja_fuerte");
+
   return (
     <Panel
       title="Cuentas donde entra la plata"
-      hint="Caja fuerte, banco o billetera. Se apagan, no se borran: los movimientos viejos siguen apuntando a su cuenta."
+      hint="Caja fuerte en córdobas y en dólares. Se apagan, no se borran: los movimientos viejos siguen apuntando a su cuenta."
     >
       <ul className="space-y-3">
-        {state.accounts.map((account) => (
+        {cuentas.map((account) => (
           <AccountItem
             key={account.id}
             account={account}
@@ -662,7 +665,7 @@ function AccountItem({
             {account.isActive ? "" : " · apagada"}
           </p>
           <p className="text-[0.8125rem] text-fog">
-            {accountTypeLabel(account.accountType)} · {currencyLabel(account.currency)}
+            {currencyLabel(account.currency)}
             {account.bankName ? ` · ${account.bankName}` : ""}
             {account.accountNumber ? ` · ${account.accountNumber}` : ""}
           </p>
@@ -710,10 +713,7 @@ function AccountForm({
   onDone: () => void;
 }) {
   const [name, setName] = useState(account?.name ?? "");
-  const [accountType, setAccountType] = useState(account?.accountType ?? "caja_fuerte");
   const [currency, setCurrency] = useState(account?.currency ?? "NIO");
-  const [bankName, setBankName] = useState(account?.bankName ?? "");
-  const [accountNumber, setAccountNumber] = useState(account?.accountNumber ?? "");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -729,10 +729,10 @@ function AccountForm({
           action: "save_account",
           id: account?.id ?? null,
           name,
-          accountType,
+          accountType: "caja_fuerte",
           currency,
-          bankName: bankName.trim() ? bankName.trim() : null,
-          accountNumber: accountNumber.trim() ? accountNumber.trim() : null,
+          bankName: null,
+          accountNumber: null,
           displayOrder: account?.displayOrder ?? 100,
           isActive: account?.isActive ?? true,
         }),
@@ -773,42 +773,15 @@ function AccountForm({
           />
         </div>
         <div className="space-y-1">
-          <label className={label}>Tipo</label>
-          <select className={field} value={accountType} onChange={(event) => setAccountType(event.target.value)}>
-            <option value="caja_fuerte">Caja fuerte</option>
-            <option value="banco">Banco</option>
-            <option value="billetera">Billetera</option>
-          </select>
-        </div>
-        <div className="space-y-1">
           <label className={label}>Moneda</label>
           <select className={field} value={currency} onChange={(event) => setCurrency(event.target.value)}>
             <option value="NIO">Córdobas</option>
             <option value="USD">Dólares</option>
           </select>
         </div>
-        <div className="space-y-1">
-          <label className={label}>Banco o billetera</label>
-          <input
-            className={field}
-            value={bankName}
-            onChange={(event) => setBankName(event.target.value)}
-            placeholder="BAC, BANPRO, Tigo Money…"
-          />
-        </div>
-        <div className="space-y-1 sm:col-span-2">
-          <label className={label}>Número de cuenta</label>
-          <input
-            className={field}
-            value={accountNumber}
-            onChange={(event) => setAccountNumber(event.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
       </div>
       <p className="text-[0.8125rem] text-fog">
-        La moneda de una cuenta con movimientos no se puede cambiar: cambiaría el significado de su
-        historial. El saldo no se escribe acá; se mueve con cobros, gastos y transferencias.
+        Caja fuerte en córdobas o dólares. El saldo no se escribe acá; se mueve con cobros, gastos y transferencias.
       </p>
       <Button type="submit" disabled={busy || name.trim().length < 2}>
         <Wallet className="size-4" aria-hidden="true" />

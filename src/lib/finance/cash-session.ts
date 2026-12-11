@@ -74,6 +74,12 @@ export interface CashSession {
   differenceUsd: number | null;
   notes: string | null;
   closeNotes: string | null;
+  /**
+   * Estado de la aprobación del cierre (FIN-05). `null` para cajas cerradas
+   * antes de que existiera este flujo. La plata se mueve a la cuenta Caja
+   * fuerte solo cuando un admin aprueba (`'approved'`).
+   */
+  approvalStatus: string | null;
   movements: CashMovements;
 }
 
@@ -164,6 +170,7 @@ export const cashSessionSchema = z.object({
   differenceUsd: optionalMoney,
   notes: optionalText,
   closeNotes: optionalText,
+  approvalStatus: optionalText,
   movements: movementSchema.default({
     incomeNio: 0,
     incomeUsd: 0,
@@ -260,7 +267,7 @@ export function cashNeedsReason(expected: { nio: number; usd: number }, counted:
   return cashDifference(expected.nio, counted.nio) !== 0 || cashDifference(expected.usd, counted.usd) !== 0;
 }
 
-export type CashAction = "open" | "close";
+export type CashAction = "open" | "close" | "approve";
 
 /** Lo que la pantalla manda: la ruta lo valida otra vez. */
 export interface CashRequest {
@@ -301,6 +308,11 @@ export const cashRequestSchema = z.discriminatedUnion("action", [
     countedUsd: amountField,
     notes: notesField,
   }),
+  z.object({
+    action: z.literal("approve"),
+    requestId: z.string().uuid(),
+    sessionId: z.string().uuid(),
+  }),
 ]);
 
 /** Códigos que devuelve la base, con el texto que ve la persona. */
@@ -319,6 +331,14 @@ const CASH_ERRORS: Record<string, string> = {
     "Esta caja la abrió otra persona. Solo quien la abrió —o un administrador— puede cerrarla.",
   CASH_DIFFERENCE_REASON_REQUIRED:
     "El arqueo no cuadra. Escribí qué pasó con la diferencia (faltante o sobrante) antes de cerrar.",
+  CASH_NOT_PENDING:
+    "Esta caja ya no está pendiente de aprobación. Recargá la pantalla para ver su estado actual.",
+  SIN_CUENTA_NIO:
+    "Falta la cuenta Caja fuerte (C$) activa. Pidiendo a administración que la defina antes de aprobar.",
+  SIN_CUENTA_USD:
+    "Falta la cuenta Caja fuerte (US$) activa. Pidiendo a administración que la defina antes de aprobar.",
+  CASH_NOT_CLOSED:
+    "Esa caja todavía está abierta. Cerrala antes de pedir su aprobación.",
   NOT_FOUND: "No encontramos esa caja. Actualizá la pantalla y probá de nuevo.",
   UNKNOWN:
     "No pudimos guardar el cambio. No cierres la pantalla: volvé a intentarlo y, si sigue igual, avisá con el código.",
@@ -349,6 +369,14 @@ export function cashError(code: string | null | undefined): { code: string; mess
  * faltante con un botón.
  */
 export function canPrefillExpected(role: unknown): boolean {
+  return role === "admin" || role === "superadmin";
+}
+
+/**
+ * `true` para administración y superadministrador: pueden aprobar el cierre
+ * de caja, lo que mueve la plata a la cuenta Caja fuerte correspondiente.
+ */
+export function canApproveCash(role: unknown): boolean {
   return role === "admin" || role === "superadmin";
 }
 

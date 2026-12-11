@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, CheckCircle2, LockKeyhole, RefreshCw, ShieldAlert } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  LockKeyhole,
+  RefreshCw,
+  ShieldAlert,
+  ThumbsUp,
+} from "lucide-react";
 import { formatMoney } from "@/lib/finance/format-money";
 import {
   CASH_HISTORY_LIMIT,
@@ -94,6 +101,7 @@ function Figure({
 export function CashSessionPanel({
   accounts,
   canPrefillExpected = false,
+  canApprove = false,
 }: {
   accounts: AccountOption[];
   /**
@@ -102,13 +110,19 @@ export function CashSessionPanel({
    * de tener motivo. El cajero escribe lo que contó y justifica la diferencia.
    */
   canPrefillExpected?: boolean;
+  /**
+   * `true` para administración y superadministrador. Muestra el listado de
+   * cajas cerradas pendientes de aprobación y el botón para aprobarlas: al
+   * aprobar, la base suma la plata a la cuenta Caja fuerte correspondiente.
+   */
+  canApprove?: boolean;
 }) {
   const [state, setState] = useState<CashState | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const [busy, setBusy] = useState<"open" | "close" | null>(null);
+  const [busy, setBusy] = useState<"open" | "close" | "approve" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Verde cuando todo salió bien; ámbar cuando se guardó con diferencia. */
@@ -276,6 +290,22 @@ export function CashSessionPanel({
       setNoticeTone("warn");
       setNotice(closeSavedWithDifference({ nio: check.differenceNio, usd: check.differenceUsd }));
     }
+    refresh();
+  }
+
+  async function handleApprove(sessionId: string) {
+    setFormError(null);
+    setNotice(null);
+    setBusy("approve");
+    const ok = await send({
+      action: "approve",
+      requestId: crypto.randomUUID(),
+      sessionId,
+    });
+    setBusy(null);
+    if (!ok) return;
+    setNoticeTone("ok");
+    setNotice("Caja aprobada. La plata se sumó a la cuenta Caja fuerte correspondiente.");
     refresh();
   }
 
@@ -694,16 +724,38 @@ export function CashSessionPanel({
                         {session.closedAt ? dateTime(session.closedAt) : "—"}
                       </p>
                     </div>
-                    <span
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-semibold",
-                        cuadra
-                          ? "border-brand/40 bg-brand-soft text-brand-300"
-                          : "border-alert/40 bg-card text-alert",
-                      )}
-                    >
-                      {cuadra ? "Cuadró" : "Con diferencia"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {session.approvalStatus ? (
+                        <span
+                          className={cn(
+                            "rounded-full border px-3 py-1 text-xs font-semibold",
+                            session.approvalStatus === "approved"
+                              ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300"
+                              : session.approvalStatus === "pending"
+                                ? "border-amber-400/50 bg-amber-400/10 text-amber-200"
+                                : "border-alert/40 bg-card text-alert",
+                          )}
+                        >
+                          {session.approvalStatus === "approved"
+                            ? "Aprobada"
+                            : session.approvalStatus === "pending"
+                              ? "Pendiente de aprobación"
+                              : session.approvalStatus === "rejected"
+                                ? "Rechazada"
+                                : session.approvalStatus}
+                        </span>
+                      ) : null}
+                      <span
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs font-semibold",
+                          cuadra
+                            ? "border-brand/40 bg-brand-soft text-brand-300"
+                            : "border-alert/40 bg-card text-alert",
+                        )}
+                      >
+                        {cuadra ? "Cuadró" : "Con diferencia"}
+                      </span>
+                    </div>
                   </div>
                   <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-fog sm:grid-cols-4">
                     <div>
@@ -734,6 +786,28 @@ export function CashSessionPanel({
                   )}
                   {session.closeNotes ? (
                     <p className="mt-1 text-xs text-fog">Motivo: {session.closeNotes}</p>
+                  ) : null}
+                  {canApprove && session.approvalStatus === "pending" ? (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => handleApprove(session.id)}
+                        aria-busy={busy === "approve" || undefined}
+                        className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                      >
+                        {busy === "approve" ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <ThumbsUp className="size-3.5" aria-hidden="true" />
+                        )}
+                        {busy === "approve" ? "Aprobando…" : "Aprobar y sumar a caja fuerte"}
+                      </button>
+                      <p className="mt-1 text-[0.6875rem] text-fog">
+                        Al aprobar, la plata del cierre se suma a la cuenta Caja
+                        fuerte (C$ o US$) correspondiente.
+                      </p>
+                    </div>
                   ) : null}
                 </li>
               );

@@ -320,6 +320,11 @@ interface Props {
    * justifica la diferencia. Ver `canPrefillExpected` en cash-session.ts.
    */
   canPrefillExpected?: boolean;
+  /**
+   * `true` para administración: muestra el listado de cajas pendientes de
+   * aprobación y el botón para aprobarlas (suma la plata a Caja fuerte).
+   */
+  canApprove?: boolean;
 }
 
 export function CashPanel({
@@ -335,6 +340,7 @@ export function CashPanel({
   permissions = CASHIER_PERMISSIONS_ALL,
   voids = [],
   canPrefillExpected = false,
+  canApprove = false,
 }: Props) {
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [openModule, setOpenModule] = useState<CashModule | null>(null);
@@ -844,6 +850,7 @@ export function CashPanel({
           <CashSessionPanel
             accounts={accounts}
             canPrefillExpected={canPrefillExpected}
+            canApprove={canApprove}
           />
         )}
 

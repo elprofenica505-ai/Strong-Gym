@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
 import { CheckoutFlow } from "@/components/checkout/checkout-flow";
-import { getTiendaMetodosPago } from "@/lib/data/tienda";
 import { getPlansVenta } from "@/lib/data/planes-venta";
 
 export default async function CheckoutPage({
@@ -13,7 +12,6 @@ export default async function CheckoutPage({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const dict = getDictionary(locale);
-  const metodos = await getTiendaMetodosPago();
   const plans = await getPlansVenta(locale);
 
   return (
@@ -24,7 +22,6 @@ export default async function CheckoutPage({
       </header>
       <CheckoutFlow
         labels={dict.checkout}
-        metodos={metodos}
         plans={plans}
         locale={locale}
         hrefCarrito={`/${locale}/carrito`}
