@@ -62,7 +62,7 @@ export function ScheduleBoard({ initialWeekKey }: { initialWeekKey?: string }) {
     reloadBookings,
   } = useApp();
   // El personal (administración, caja y entrenadores) no reserva clases: solo los clientes.
-  const canBook = !(user?.role === "admin" || user?.role === "cashier" || user?.role === "trainer");
+  const canBook = !(user?.role === "admin" || user?.role === "superadmin" || user?.role === "cashier" || user?.role === "trainer");
 
   const [week, setWeek] = useState<WeekRange>(() =>
     weekRangeFromKey(initialWeekKey),
