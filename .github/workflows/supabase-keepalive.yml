@@ -67,7 +67,6 @@ jobs:
             --format=custom \
             --file=/tmp/supabase-backup.dump \
             --no-password \
-            --ssl-mode=require
         env:
           SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
           # Usa el service_role (administrador) para que el dump sea completo.
