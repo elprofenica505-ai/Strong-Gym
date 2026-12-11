@@ -20,6 +20,7 @@ const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "u
 
 test("sólo el administrador puede rellenar el arqueo con lo esperado", () => {
   assert.equal(canPrefillExpected("admin"), true);
+  assert.equal(canPrefillExpected("superadmin"), true, "superadmin hereda el poder de administración");
 });
 
 test("caja no puede rellenar el arqueo, aunque tenga todos los permisos", () => {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isStaffRole } from "@/lib/auth/current-user";
+import { isStaffRole, isAdminRole } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { parseGoalForm, parseMeasurementForm, parseRoutineExercises, DAY_KEYS } from "@/lib/progress/forms";
@@ -69,8 +69,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID", message: "Revisá los datos del formulario." }, { status: 422, headers });
   }
   const body = parsed.data;
-  // Corregir la altura de la ficha es exclusivo del administrador (la base también lo exige).
-  if (body.action === "height_correct" && user.role !== "admin") {
+  // Corregir la altura de la ficha es exclusivo de administración (admin o superadmin; la base también lo exige).
+  if (body.action === "height_correct" && !isAdminRole(user.role)) {
     return NextResponse.json({ error: "AUTH", message: messages.AUTH[0] }, { status: 403, headers });
   }
 

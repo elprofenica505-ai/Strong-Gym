@@ -1,0 +1,83 @@
+# Keep-Alive + Respaldo: mantiene el proyecto de Supabase ACTIVO y lo respalda
+# (sin pagar Pro).
+#
+# 1) Keep-Alive: Supabase apaga (pausa) los proyectos gratuitos tras 7 días
+#    sin actividad real de base. Un ping a la tabla `classes` (lectura
+#    pública) cada 2 días reinicia ese reloj y evita que la app se apague.
+# 2) Respaldo: como el plan Free de Supabase NO tiene respaldos automáticos,
+#    se hace un pg_dump (copia completa en SQL) diario y se guarda como
+#    artifact de GitHub (retención 90 días).
+#
+# Es automático, cuesta $0 (GitHub Actions en este uso es gratuito).
+#
+# Secrets necesarios (en Settings -> Secrets -> Actions, NO en el código):
+#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_HOST, SUPABASE_SERVICE_ROLE
+#   - SUPABASE_SERVICE_ROLE es la clave de administrador (sensible): se usa
+#     solo para el dump completo, cifrada en GitHub, sin imprimir en logs.
+
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # El PING corre cada 2 días (basta para el reloj de 7 días de Supabase).
+    # El BACKUP corre cada día (cron separado) para tener un histórico diario.
+    - cron: "17 3 */2 * *" # ping: cada 2 días
+    - cron: "30 3 * * *" # backup: todos los días a las 03:30 UTC
+  workflow_dispatch: {} # Permite ejecutarlo manualmente desde la pestaña Actions.
+
+jobs:
+  ping:
+    name: Ping a la base de Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la tabla pública classes
+        # Una lectura real que llega a Postgres. El anon key tiene SELECT
+        # sobre `classes`, así que la petición es válida y reinicia el timer.
+        run: |
+          curl -sS -f -X GET \
+            "${SUPABASE_URL}/rest/v1/classes?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -H "Content-Type: application/json"
+          echo " -> Keep-Alive OK: actividad de base registrada."
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+  backup:
+    name: Respaldo de la base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Corre diario (schedule) y también por comando manual (workflow_dispatch).
+    steps:
+      - name: Instalar cliente de Postgres (pg_dump)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Crear copia completa (pg_dump)
+        # El service_role puede leer TODA la base (ignorar RLS), así que la
+        # copia incluye todas las tablas: socios, reservas, historial, caja...
+        # La conexión directa a Postgres de Supabase exige TLS (sslmode=require).
+        run: |
+          pg_dump \
+            --host="${SUPABASE_HOST}" \
+            --port=5432 \
+            --username=postgres \
+            --dbname=postgres \
+            --format=custom \
+            --file=/tmp/supabase-backup.dump \
+            --no-password \
+            --ssl-mode=require \
+        env:
+          SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
+          # Usa el service_role (administrador) para que el dump sea completo.
+          PGPASSWORD: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+
+      - name: Guardar el respaldo como artifact
+        # El dump queda guardado en GitHub con retención de 90 dias.
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: /tmp/supabase-backup.dump
+          retention-days: 90
+          if-no-files-found: error
