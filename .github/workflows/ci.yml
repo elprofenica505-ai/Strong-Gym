@@ -142,3 +142,22 @@ jobs:
         env:
           # Credenciales públicas del contenedor desechable; nunca Supabase.
           TEST_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/strong_gym_test_concurrency
+
+  # --- ALERTA PROACTIVA ---
+  # Si CUALQUIERA de los jobs anteriores falla, se avisa al usuario por su
+  # canal (Slack/Discord/Telegram/generic) con el job, rama, autor y link.
+  # Se activa con el secret ALERT_WEBHOOK_URL (ver scripts/notify.mjs).
+  alerta:
+    name: Alerta de fallo
+    runs-on: ubuntu-latest
+    if: failure()
+    needs: [build, sql, finance-concurrency]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Notificar al usuario
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_JOB: "CI (build/SQL/concurrencia)"
+        run: node scripts/notify.mjs
