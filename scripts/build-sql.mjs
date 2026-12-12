@@ -206,6 +206,7 @@ const embudoSql = [
   "00105_embudo_stock_validado.sql",
   "00106_caja_aprobacion_y_cuentas_principales.sql",
   "00107_solo_cordobas_y_alertas.sql",
+  "00108_embudo_orders_source_whatsapp.sql",
 ]
   .map((f) => readFileSync(join(ROOT, "supabase/migrations/" + f), "utf8"))
   .join("\n\n");
