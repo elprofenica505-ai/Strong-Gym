@@ -41,6 +41,11 @@ export default function PanelError({
               ? "No se guardó ni se borró nada: abrir una pantalla del panel solo lee información. Reintentá; si sigue igual, esperá un minuto y volvé a probar."
               : "Nothing was saved or deleted: opening a panel screen only reads data. Retry; if it keeps failing, wait a minute and try again."}
           </p>
+          {error.message ? (
+            <p className="mb-3 break-all rounded bg-alert/10 px-3 py-2 font-mono text-xs text-ink">
+              {error.message}
+            </p>
+          ) : null}
           {error.digest ? (
             <p className="mb-3 break-all font-mono text-xs text-fog">
               {error.digest}
