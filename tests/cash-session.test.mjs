@@ -129,24 +129,22 @@ test("el pedido de abrir y el de cerrar tienen forma propia", () => {
 
   assert.equal(cashRequestSchema.safeParse({ action: "open", requestId }).success, true);
   assert.equal(
-    cashRequestSchema.safeParse({ action: "open", requestId, openNio: 500, openUsd: 20 }).success,
+    cashRequestSchema.safeParse({ action: "open", requestId, openNio: 500 }).success,
     true,
   );
-  // Cerrar exige la caja y las dos monedas contadas.
+  // Cerrar exige la caja y el monto contado en córdobas (no acepta USD).
   assert.equal(cashRequestSchema.safeParse({ action: "close", requestId }).success, false);
   assert.equal(
     cashRequestSchema.safeParse({ action: "close", requestId, sessionId, countedNio: 1000 }).success,
-    false,
+    true,
   );
   assert.equal(
     cashRequestSchema.safeParse({
       action: "close",
       requestId,
       sessionId,
-      countedNio: 1000,
-      countedUsd: 25,
     }).success,
-    true,
+    false,
   );
   // Montos imposibles y notas largas no pasan.
   assert.equal(

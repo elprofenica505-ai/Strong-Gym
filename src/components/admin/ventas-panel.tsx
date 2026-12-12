@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, X, RefreshCw, Package } from "lucide-react";
+import { Check, X, RefreshCw, Package, Bell } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useOrdenesAlertas, type NuevaOrden } from "@/lib/hooks/use-ordenes-alertas";
 
 interface Orden {
   id: string;
@@ -38,6 +39,10 @@ interface VentasLabels {
   status: string;
   back: string;
   error: string;
+  alert: string;
+  alertName: string;
+  alertTotal: string;
+  dismiss: string;
 }
 
 const STATUS_CLASS: Record<string, string> = {
@@ -57,9 +62,14 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
   const [ordenes, setOrdenes] = useState<Orden[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [accionId, setAccionId] = useState<string | null>(null);
+  // Alertas: Realtime + polling. Al llegar una orden nueva, recarga el
+  // listado y muestra el banner con sonido.
+  const { latest, count, clear } = useOrdenesAlertas();
 
   const cargar = useCallback(async () => {
-    setError(null);
+    // No borrar el error aquí: confirmar/rechazar lo setean y luego recargan
+    // el listado. Si cargar() lo resetea, el error real de la RPC nunca se
+    // muestra. El error se limpia al entrar en confirmar/rechazar.
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setError(labels.error);
@@ -87,6 +97,19 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
     void cargar();
   }, [cargar]);
 
+  // Cuando llega una orden nueva, recarga el listado para que aparezca.
+  useEffect(() => {
+    if (!latest) return;
+    void cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latest?.id]);
+
+  const formatAlertMoney = (orden: NuevaOrden) =>
+    new Intl.NumberFormat("es-NI", {
+      style: "currency",
+      currency: orden.currency || "NIO",
+    }).format(orden.total);
+
   const confirmar = async (orden: Orden) => {
     setAccionId(orden.id);
     setError(null);
@@ -101,7 +124,10 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
     });
     setAccionId(null);
     if (err) {
-      setError(labels.error);
+      // Mostrar el error real de Supabase (code + message) para diagnosticar
+      // por qué no aplica la confirmación, en vez de un mensaje genérico.
+      console.error("[ventas] confirmar falló", orden.public_id, err);
+      setError(`${labels.error} — ${err.code ?? ""} ${err.message ?? ""}`.trim());
       cargar();
       return;
     }
@@ -148,6 +174,27 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
         <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
           {error}
         </p>
+      ) : null}
+
+      {latest ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warn/50 bg-warn/10 px-4 py-3"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Bell className="size-4 shrink-0 animate-pulse text-warn" aria-hidden="true" />
+            <p className="text-sm font-semibold text-ink">
+              {labels.alert}
+            </p>
+            <p className="truncate text-sm text-fog">
+              {labels.alertName}: <strong className="text-ink">{latest.full_name}</strong> ·{" "}
+              {labels.alertTotal}: <strong className="text-ink">{formatAlertMoney(latest)}</strong>
+            </p>
+          </div>
+          <Button onClick={clear} variant="ghost" size="sm" className="shrink-0">
+            {labels.dismiss}
+          </Button>
+        </div>
       ) : null}
 
       {ordenes === null ? (

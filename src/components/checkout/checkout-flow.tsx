@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Loader2, Send, Receipt } from "lucide-react";
+import { ArrowLeft, Loader2, Send } from "lucide-react";
 import { useCart } from "@/components/cart/cart-provider";
-import type { MetodoPago } from "@/lib/data/tienda";
 import type { PlanVenta } from "@/lib/data/planes-venta";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { whatsappLink } from "@/config/site";
 
 interface CheckoutLabels {
   title: string;
@@ -37,36 +36,26 @@ interface CheckoutLabels {
   error: string;
 }
 
-interface CheckoutResult {
-  public_id: string;
-  total: number;
-  instrucciones?: string;
-  plan_name?: string | null;
-  estado: string;
-}
-
-const STATUS_LABEL: Record<string, keyof CheckoutLabels> = {
-  pendiente: "pendiente",
-  por_verificar: "porVerificar",
-  pagada: "pagada",
-  cancelada: "cancelada",
-};
-
 /**
- * Flujo público de checkout: recoge nombre, teléfono, correo opcional,
- * método de pago y referencia. Crea la orden por RPC (el servidor decide
- * precio y stock) y, si hay referencia, pasa la orden a "por_verificar".
- * Nunca confirma el pago: la confirmación es desde el panel.
+ * Flujo público de checkout: recoge nombre, teléfono y correo opcional,
+ * junto con plan/membresía y los productos del carrito. Al finalizar:
+ *   1) CREA la orden en el sistema (`POST /api/checkout` → RPC
+ *      `embudo_crear_orden`) como **pendiente**, con método de pago NIO
+ *      (Córdobas) y source 'whatsapp'.
+ *   2) Incluye la referencia (public_id) de la orden en el mensaje.
+ *   3) Redirige al WhatsApp del gimnasio con el resumen del pedido.
+ *
+ * El pago (efectivo en C$) se coordina por WhatsApp y lo confirma el
+ * personal desde "Ventas online". El navegador nunca decide precio ni
+ * método: lo fija la base.
  */
 export function CheckoutFlow({
   labels,
-  metodos,
   plans,
   locale,
   hrefCarrito,
 }: {
   labels: CheckoutLabels;
-  metodos: MetodoPago[];
   plans: PlanVenta[];
   locale: "es" | "en";
   hrefCarrito: string;
@@ -76,11 +65,8 @@ export function CheckoutFlow({
   const [telefono, setTelefono] = useState("");
   const [correo, setCorreo] = useState("");
   const [planId, setPlanId] = useState("");
-  const [metodo, setMetodo] = useState(metodos[0]?.id ?? "");
-  const [referencia, setReferencia] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<CheckoutResult | null>(null);
 
   const formatMoney = (value: number) =>
     new Intl.NumberFormat(locale === "es" ? "es-NI" : "en-US", {
@@ -89,7 +75,7 @@ export function CheckoutFlow({
     }).format(value);
 
   // Carrito vacío y sin plan seleccionado: no hay nada que comprar.
-  if (cart.length === 0 && !planId && !result) {
+  if (cart.length === 0 && !planId) {
     return (
       <div className="rounded-3xl border border-line bg-card p-8 text-center">
         <p className="text-ink">{labels.empty}</p>
@@ -101,12 +87,46 @@ export function CheckoutFlow({
     );
   }
 
+  /** Construye el mensaje de WhatsApp con el resumen del pedido. */
+  const buildWhatsAppMessage = (publicId: string | null) => {
+    const lines: string[] = [];
+    lines.push(
+      locale === "es"
+        ? "Hola, quiero realizar un pedido del gimnasio."
+        : "Hi, I would like to place a gym order.",
+    );
+    if (publicId) {
+      lines.push(
+        locale === "es"
+          ? `Referencia de pedido: ${publicId}`
+          : `Order reference: ${publicId}`,
+      );
+    }
+    lines.push(`${labels.nombre}: ${nombre.trim()}`);
+    lines.push(`${labels.telefono}: ${telefono.trim()}`);
+    if (correo.trim()) lines.push(`${labels.correo}: ${correo.trim()}`);
+    const activePlan = plans.find((p) => p.id === planId);
+    if (activePlan) lines.push(`${labels.plan}: ${activePlan.name}`);
+    if (cart.length > 0) {
+      lines.push(locale === "es" ? "Productos:" : "Products:");
+      for (const item of cart) {
+        lines.push(`- ${item.name} ×${item.qty} (${formatMoney(item.price * item.qty)})`);
+      }
+    }
+    const total =
+      cart.reduce((sum, item) => sum + item.price * item.qty, 0) +
+      (activePlan ? activePlan.priceNio ?? 0 : 0);
+    lines.push(
+      `${labels.precio}: ${formatMoney(total)} · ${locale === "es" ? "pago en C$ por este chat" : "payment in C$ via this chat"}`,
+    );
+    return lines.join("\n");
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    // Validación del navegador (la base valida igual, pero así se evita
-    // enviar basura y se da feedback rápido).
+    // Validación del navegador.
     const cleanTelefono = telefono.replace(/\D/g, "");
     if (nombre.trim().length < 2) {
       setError(labels.error);
@@ -116,147 +136,57 @@ export function CheckoutFlow({
       setError(labels.error);
       return;
     }
-    // Orden vacía: ni plan ni productos. La base también lo rechazaría
-    // (ORDEN_VACIA), pero se avisa acá para feedback inmediato.
     if (!planId && cart.length === 0) {
-      setError(labels.error);
-      return;
-    }
-    if (referencia.trim().length < 4) {
-      setError(labels.referenciaRequerida);
-      return;
-    }
-    if (!metodo) {
       setError(labels.error);
       return;
     }
 
     setSubmitting(true);
+
+    // 1) Crear la orden en el sistema como PENDIENTE antes de ir a WhatsApp.
+    let publicId: string | null = null;
     try {
-      // 1) Crear la orden: el servidor recalcula precio/stock/método.
-      const crearRes = await fetch("/api/checkout", {
+      const payload = {
+        plan_id: planId || null,
+        items: cart.map((item) => ({
+          product_id: item.product_id,
+          qty: item.qty,
+        })),
+        full_name: nombre.trim(),
+        phone: cleanTelefono,
+        email: correo.trim() || null,
+        pay_method: null,
+        source: "whatsapp",
+      };
+      const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          plan_id: planId || null,
-          items: cart.map((item) => ({ product_id: item.product_id, qty: item.qty })),
-          full_name: nombre.trim(),
-          phone: cleanTelefono,
-          email: correo.trim() || null,
-          pay_method: metodo,
-        }),
+        body: JSON.stringify(payload),
       });
-      const crear = (await crearRes.json()) as {
-        data?: CheckoutResult;
-        error?: string;
-      };
-      if (!crearRes.ok || !crear.data) {
-        setError(crear.error ?? labels.error);
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(labels.error);
         setSubmitting(false);
         return;
       }
-
-      let estado = crear.data.estado;
-
-      // 2) Informar la referencia de pago -> pasa a "por_verificar".
-      if (referencia.trim().length >= 4) {
-        const pagoRes = await fetch("/api/checkout/pago", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            public_id: crear.data.public_id,
-            reference: referencia.trim(),
-          }),
-        });
-        const pago = (await pagoRes.json()) as { data?: { status: string }; error?: string };
-        if (pagoRes.ok && pago.data?.status) {
-          estado = pago.data.status;
-        } else {
-          // La orden ya quedó creada (pendiente). Se mantiene.
-          estado = "pendiente";
-        }
-      }
-
-      setResult({
-        public_id: crear.data.public_id,
-        total: crear.data.total,
-        instrucciones: crear.data.instrucciones,
-        plan_name: planId ? (plans.find((p) => p.id === planId)?.name ?? null) : null,
-        estado,
-      });
-      clear();
+      const json = (await res.json().catch(() => null)) as {
+        data?: { public_id?: string };
+      } | null;
+      publicId = json?.data?.public_id ?? null;
     } catch {
       setError(labels.error);
-    } finally {
       setSubmitting(false);
+      return;
     }
+
+    // 2) Limpiar el carrito y redirigir al WhatsApp con el resumen + referencia.
+    clear();
+    const message = buildWhatsAppMessage(publicId);
+    // Pequeña pausa para que el botón muestre "Redirigiendo…" y luego enviar.
+    window.setTimeout(() => {
+      window.location.href = whatsappLink(message);
+    }, 350);
   };
-
-  const onConsult = async () => {
-    if (!result) return;
-    try {
-      const res = await fetch(`/api/checkout?public_id=${encodeURIComponent(result.public_id)}`);
-      const body = (await res.json()) as { data?: { status: string }; error?: string };
-      if (body.data?.status) {
-        setResult((prev) => (prev ? { ...prev, estado: body.data!.status } : prev));
-      } else {
-        setError(body.error ?? labels.noEncontrado);
-      }
-    } catch {
-      setError(labels.error);
-    }
-  };
-
-  // Pantalla de resultado / estado.
-  if (result) {
-    const statusKey = STATUS_LABEL[result.estado] ?? "pendiente";
-    return (
-      <div className="rounded-3xl border border-line bg-card p-8">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-ok/10 text-ok">
-          <Receipt className="size-6" aria-hidden="true" />
-        </span>
-        <h2 className="mt-4 text-center text-xl font-bold text-ink">{labels.enviado}</h2>
-        <dl className="mx-auto mt-6 max-w-sm space-y-3 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-fog">{labels.estado}</dt>
-            <dd className="font-semibold text-ink">{labels[statusKey]}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-fog">N.º de pedido</dt>
-            <dd className="font-mono font-semibold text-ink">{result.public_id}</dd>
-          </div>
-          {result.plan_name ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-fog">{labels.plan}</dt>
-              <dd className="font-semibold text-ink">{result.plan_name}</dd>
-            </div>
-          ) : null}
-          {result.total ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-fog">Total</dt>
-              <dd className="font-bold tabular-nums text-ink">{formatMoney(result.total)}</dd>
-            </div>
-          ) : null}
-        </dl>
-
-        {result.instrucciones ? (
-          <p className="mx-auto mt-5 max-w-sm rounded-2xl bg-cloud p-4 text-sm text-fog">
-            <span className="block font-semibold text-ink">{labels.instrucciones}</span>
-            {result.instrucciones}
-          </p>
-        ) : null}
-
-        <div className="mt-6 flex justify-center gap-3">
-          <Button onClick={onConsult} variant="outline" size="sm">
-            {labels.verEstado}
-          </Button>
-        </div>
-        <p className="mt-4 text-center text-xs text-fog">
-          {labels.pagada}: solo el personal del gimnasio confirma el cobro.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -317,38 +247,6 @@ export function CheckoutFlow({
         </label>
       </div>
 
-      <div className="rounded-3xl border border-line bg-paper p-5">
-        <label className="block text-sm font-semibold text-ink">
-          {labels.metodo}
-          <select
-            value={metodo}
-            onChange={(e) => setMetodo(e.target.value)}
-            className={cn(
-              "mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink outline-none transition-colors focus:border-brand/60",
-            )}
-            required
-          >
-            {metodos.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="mt-4 block text-sm font-semibold text-ink">
-          {labels.referencia}
-          <input
-            type="text"
-            value={referencia}
-            onChange={(e) => setReferencia(e.target.value)}
-            inputMode="text"
-            className="mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink outline-none transition-colors focus:border-brand/60"
-            required
-          />
-        </label>
-      </div>
-
       {error ? (
         <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
           {error}
@@ -365,6 +263,12 @@ export function CheckoutFlow({
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         )}
       </Button>
+
+      <p className="text-center text-xs text-fog">
+        {locale === "es"
+          ? "Al continuar te dirigimos a WhatsApp para coordinar el pago en córdobas (C$)."
+          : "Continue to WhatsApp to arrange payment in córdobas (C$)."}
+      </p>
 
       <Button type="button" onClick={() => (window.location.href = hrefCarrito)} variant="ghost" size="sm" className="w-full">
         <ArrowLeft className="size-4" aria-hidden="true" />

@@ -194,6 +194,23 @@ const clientFinanceSql = readFileSync(join(ROOT, "supabase/migrations/00027_clie
 const accessHardeningSql = readFileSync(join(ROOT, "supabase/migrations/00030_access_hardening.sql"), "utf8");
 const crmSql = readFileSync(join(ROOT, "supabase/migrations/00020_clients_crm.sql"), "utf8") + "\n\n" + crmCompat + "\n\n" + financeRead + "\n\n" + accountPlanSql + "\n\n" + bookingReadSql + "\n\n" + clientFinanceSql + "\n\n" + accessHardeningSql;
 
+/* Migraciones de ventas online, tienda, ARM, caja con aprobación y solo
+   córdobas (00100-00107). Se concatenan en orden numérico para que SETUP
+   y ACTUALIZAR quedén completos: 00107 depende de 00105/00106 aplicadas. */
+const embudoSql = [
+  "00100_ventas_embudo.sql",
+  "00101_asistente_interno.sql",
+  "00102_arm_datos_publicos.sql",
+  "00103_arm_conocimiento_ampliado.sql",
+  "00104_tienda_publica.sql",
+  "00105_embudo_stock_validado.sql",
+  "00106_caja_aprobacion_y_cuentas_principales.sql",
+  "00107_solo_cordobas_y_alertas.sql",
+  "00108_embudo_orders_source_whatsapp.sql",
+]
+  .map((f) => readFileSync(join(ROOT, "supabase/migrations/" + f), "utf8"))
+  .join("\n\n");
+
 /* --- 3b. SETUP.sql: instalación desde cero --- */
 const cabecera = `-- ============================================================
 --  STRONG FITNESS GYM — CONFIGURACIÓN COMPLETA DE SUPABASE
@@ -247,7 +264,7 @@ const setupNuevo =
   "\n\n" +
   financeSeedNuevo.trimStart() +
   "\n\n-- Corrección de lectura del perfil propio (00012_profiles_self_read.sql)\n" +
-  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart();
+  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00100-00107)\n" + embudoSql;
 
 /* --- 3c. ACTUALIZAR.sql: para una base que ya está en uso --- */
 const actualizarNuevo =
@@ -285,7 +302,7 @@ const actualizarNuevo =
   "\n\n" +
   financeSeedNuevo.trimStart() +
   "\n\n-- Corrección de lectura del perfil propio (00012_profiles_self_read.sql)\n" +
-  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart();
+  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00100-00107)\n" + embudoSql;
 
 function sincronizarGenerado(archivo, contenido) {
   let anterior = "";

@@ -15,13 +15,15 @@ import {
  *   · cuadra  → se guarda y aparece un mensaje verde de operación exitosa;
  *   · no cuadra → se abre un panel rojo que pide el motivo, y todavía no se
  *     guarda nada hasta que lo escriba.
+ *
+ * Todo en córdobas: no hay arqueo en dólares.
  */
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("si cuadra, se guarda y el mensaje verde es el pedido", () => {
   const check = checkClose({
-    expected: { nio: 1700, usd: 20 },
-    counted: { nio: 1700, usd: 20 },
+    expected: { nio: 1700 },
+    counted: { nio: 1700 },
     notes: "",
   });
   assert.equal(check.status, "ready");
@@ -32,29 +34,28 @@ test("si cuadra, se guarda y el mensaje verde es el pedido", () => {
 
 test("si falta plata y no hay motivo, no se guarda: se pide el motivo", () => {
   const check = checkClose({
-    expected: { nio: 1700, usd: 20 },
-    counted: { nio: 1650, usd: 20 },
+    expected: { nio: 1700 },
+    counted: { nio: 1650 },
     notes: "   ",
   });
   assert.equal(check.status, "needs_reason");
   assert.equal(check.status === "needs_reason" && check.differenceNio, -50);
-  assert.equal(check.status === "needs_reason" && check.differenceUsd, 0);
 });
 
-test("si sobra plata en dólares también se pide el motivo", () => {
+test("si sobra plata en córdobas también se pide el motivo", () => {
   const check = checkClose({
-    expected: { nio: 100, usd: 20 },
-    counted: { nio: 100, usd: 25 },
+    expected: { nio: 100 },
+    counted: { nio: 125 },
     notes: "",
   });
   assert.equal(check.status, "needs_reason");
-  assert.equal(check.status === "needs_reason" && check.differenceUsd, 5);
+  assert.equal(check.status === "needs_reason" && check.differenceNio, 25);
 });
 
 test("con el motivo escrito, el cierre con diferencia sí se guarda", () => {
   const check = checkClose({
-    expected: { nio: 1700, usd: 20 },
-    counted: { nio: 1650, usd: 20 },
+    expected: { nio: 1700 },
+    counted: { nio: 1650 },
     notes: "Faltaron C$50: no se pudo dar vuelto en un cobro.",
   });
   assert.equal(check.status, "ready");
@@ -64,22 +65,22 @@ test("con el motivo escrito, el cierre con diferencia sí se guarda", () => {
 
 test("el motivo demasiado largo se rechaza antes de mandar nada", () => {
   const check = checkClose({
-    expected: { nio: 10, usd: 0 },
-    counted: { nio: 5, usd: 0 },
+    expected: { nio: 10 },
+    counted: { nio: 5 },
     notes: "x".repeat(501),
   });
   assert.equal(check.status, "invalid");
 });
 
-test("el aviso del cierre con diferencia dice qué faltó, en su moneda", () => {
-  const texto = closeSavedWithDifference({ nio: -50, usd: 0 });
+test("el aviso del cierre con diferencia dice qué faltó, en córdobas", () => {
+  const texto = closeSavedWithDifference({ nio: -50 });
   assert.match(texto, /faltaron/);
   assert.match(texto, /50/);
   assert.match(texto, /córdobas/);
   assert.match(texto, /Últimos cierres/);
-  const dolares = closeSavedWithDifference({ nio: 0, usd: 5 });
-  assert.match(dolares, /sobraron/);
-  assert.match(dolares, /dólares/);
+  const sobrante = closeSavedWithDifference({ nio: 5 });
+  assert.match(sobrante, /sobraron/);
+  assert.doesNotMatch(sobrante, /dólares/);
 });
 
 test("la pantalla ya no adelanta la diferencia mientras se escribe", () => {
@@ -103,5 +104,5 @@ test("el panel rojo no se muestra si todavía no se intentó cerrar", () => {
   const panel = source("src/components/admin/cash-session-panel.tsx");
   // El estado arranca vacío y sólo lo llena el intento de cierre que no cuadra.
   assert.match(panel, /useState<\{[\s\S]{0,80}nio: number;[\s\S]{0,40}usd: number;[\s\S]{0,20}\} \| null>\(null\)/);
-  assert.match(panel, /setCloseBlocked\(\{ nio: check\.differenceNio, usd: check\.differenceUsd \}\)/);
+  assert.match(panel, /setCloseBlocked\(\{ nio: check\.differenceNio, usd: 0 \}\)/);
 });

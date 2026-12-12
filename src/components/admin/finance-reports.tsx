@@ -33,7 +33,6 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const nio = (n: number) => formatMoney(n, "NIO");
-const usd = (n: number) => formatMoney(n, "USD");
 const time = (iso: string) =>
   new Intl.DateTimeFormat("es-NI", { timeZone: "America/Managua", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 const dateTime = (iso: string) =>
@@ -255,10 +254,10 @@ function MovementDetail({ row, onClose }: { row: LedgerRow; onClose: () => void 
           ["Método", row.methodName],
           ["Cuenta", row.accountName],
           ["Categoría", row.categoryName || null],
-          ["Monto original", `${row.currency === "USD" ? usd(row.amount) : nio(row.amount)}`],
+          ["Monto (C$)", nio(row.amountNio)],
           ["Tasa manual guardada", row.fxUsed ? `C$ ${row.fxUsed.toFixed(4)} por US$1` : null],
           ["Equivalente en NIO", nio(row.amountNio)],
-          ["Efectivo recibido", row.cashReceived != null ? `${row.currency === "USD" ? usd(row.cashReceived) : nio(row.cashReceived)}` : null],
+          ["Efectivo recibido", row.cashReceived != null ? nio(row.cashReceived) : null],
           ["Vuelto", row.changeGiven != null ? nio(row.changeGiven) : null],
           ["Deuda antes / después (NIO)", row.debtBefore != null ? `${nio(row.debtBefore)} → ${nio(row.debtAfter ?? 0)}` : null],
           ["Comisión estimada (no descontada)", row.commissionNio ? `${nio(row.commissionNio)} (${row.feePct}%)` : null],
@@ -405,7 +404,6 @@ function DayTab({
                         {r.type === "expense" ? "−" : "+"}
                         {nio(r.amountNio)}
                       </p>
-                      {r.currency === "USD" ? <p className="text-[0.6875rem] text-fog">{usd(r.amount)}</p> : null}
                     </div>
                   </div>
                 </Card>
@@ -497,7 +495,6 @@ function PendingTab({ pending, selection, pick }: { pending: PendingClient[]; se
   const selId = selection?.type === "client" ? selection.clientId : null;
   const detail = pending.find((p) => p.clientId === selId) ?? null;
   const totalNio = pending.reduce((a, p) => a + p.balance.debtNio, 0);
-  const totalUsd = pending.reduce((a, p) => a + p.balance.debtUsd, 0);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex justify-end">
@@ -505,19 +502,16 @@ function PendingTab({ pending, selection, pick }: { pending: PendingClient[]; se
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Kpi label="Deuda pendiente (NIO)" value={nio(totalNio)} />
-        <Kpi label="Deuda pendiente (USD)" value={usd(totalUsd)} />
         <Kpi label="Clientes con saldo" value={String(pending.length)} />
       </div>
-      <p className="text-[0.75rem] text-fog">Cada cliente muestra su último saldo registrado. Deudas y créditos no se compensan ni se convierten entre monedas.</p>
+      <p className="text-[0.75rem] text-fog">Cada cliente muestra su último saldo registrado en córdobas. Deudas y créditos no se compensan ni se convierten entre monedas.</p>
 
       {detail ? (
         <DetailCard title={`Historial de ${detail.clientName}`} onClose={() => pick(null)}>
           <Fields
             items={[
               ["Deuda (NIO)", nio(detail.balance.debtNio)],
-              ["Deuda (USD)", usd(detail.balance.debtUsd)],
               ["Crédito (NIO)", nio(detail.balance.creditNio)],
-              ["Crédito (USD)", usd(detail.balance.creditUsd)],
               ["Último movimiento", dateTime(detail.lastEntryAt)],
             ]}
           />
@@ -541,9 +535,8 @@ function PendingTab({ pending, selection, pick }: { pending: PendingClient[]; se
                 <p className="truncate font-display text-[1.0625rem] text-ink">{p.clientName}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-[0.75rem] text-fog">
                   <span>Deuda NIO<br /><b className="text-red-400">{nio(p.balance.debtNio)}</b></span>
-                  <span>Deuda USD<br /><b className="text-red-400">{usd(p.balance.debtUsd)}</b></span>
-                  {p.balance.creditNio > 0 || p.balance.creditUsd > 0 ? (
-                    <span className="col-span-2">Crédito: {nio(p.balance.creditNio)} · {usd(p.balance.creditUsd)}</span>
+                  {p.balance.creditNio > 0 ? (
+                    <span className="col-span-2">Crédito: {nio(p.balance.creditNio)}</span>
                   ) : null}
                 </div>
                 <p className="mt-2 text-[0.6875rem] text-fog">Último movimiento: {dateTime(p.lastEntryAt)}</p>
@@ -561,12 +554,12 @@ function DebtEntryCard({ entry: e }: { entry: DebtEntryRow }) {
   return (
     <div className="rounded-xl border border-line p-3 text-[0.75rem]">
       <div className="flex justify-between gap-3">
-        <span className="font-semibold text-ink">{label}{e.amount != null && e.currency ? ` · ${e.currency === "USD" ? usd(e.amount) : nio(e.amount)}` : ""}</span>
+        <span className="font-semibold text-ink">{label}{e.amount != null ? ` · ${nio(e.amount)}` : ""}</span>
         <span className="text-fog">{dateTime(e.occurredAt)}</span>
       </div>
       <p className="mt-1 text-mist">{e.concept || "Sin concepto"}</p>
       <p className="mt-1 text-fog">
-        Deuda NIO {e.before ? `${nio(e.before.debtNio)} → ` : ""}{nio(e.after.debtNio)} · Deuda USD {e.before ? `${usd(e.before.debtUsd)} → ` : ""}{usd(e.after.debtUsd)}
+        Deuda NIO {e.before ? `${nio(e.before.debtNio)} → ` : ""}{nio(e.after.debtNio)}
         {e.cashReceived != null ? ` · Recibido ${nio(e.cashReceived)}` : ""}
         {e.changeGiven != null ? ` · Vuelto ${nio(e.changeGiven)}` : ""}
         {e.actorName ? ` · Registró ${e.actorName}` : ""}

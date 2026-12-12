@@ -518,7 +518,7 @@ export function ClientsPanel({
                   onClick={() => armPlan(row.tariff!, false, Date.now())}
                 >
                   Cobrar {row.label} ·{" "}
-                  {formatMoney(row.tariff.amount, row.tariff.currency)}
+                  {formatMoney(row.tariff.amount, "NIO")}
                 </Button>
               ) : (
                 <p className="text-xs text-fog">
@@ -643,7 +643,7 @@ export function ClientsPanel({
                 {selectedQuickTariff.plan.name_es} listo para cobrar.
               </strong>{" "}
               El monto de{" "}
-              {formatMoney(selectedQuickTariff.amount, selectedQuickTariff.currency)}{" "}
+              {formatMoney(selectedQuickTariff.amount, "NIO")}{" "}
               y el concepto ya están cargados; elegí método, cuenta y tasa como
               siempre.{" "}
               {selectedQuickTariff.isClass
@@ -695,7 +695,9 @@ export function ClientsPanel({
             }
             initialCurrency={
               quickTariffArmed && selectedQuickTariff
-                ? selectedQuickTariff.currency
+                ? selectedQuickTariff.currency === "NIO"
+                  ? "NIO"
+                  : undefined
                 : undefined
             }
             defaultConcept={
@@ -1245,16 +1247,9 @@ export function ClientsPanel({
                 {row.label}: {row.value}
               </span>
             ))}
-            {headerDebt &&
-              (headerDebt.debt_nio > 0 || headerDebt.debt_usd > 0) && (
+            {headerDebt && headerDebt.debt_nio > 0 && (
                 <span className="rounded-full border border-alert/50 px-2.5 py-1 text-alert">
-                  Debe
-                  {headerDebt.debt_nio > 0
-                    ? ` C$ ${headerDebt.debt_nio.toFixed(2)}`
-                    : ""}
-                  {headerDebt.debt_usd > 0
-                    ? ` · US$ ${headerDebt.debt_usd.toFixed(2)}`
-                    : ""}
+                  Debe C$ {headerDebt.debt_nio.toFixed(2)}
                 </span>
               )}
           </div>
@@ -1764,7 +1759,7 @@ function PaymentForm({
     }
   });
   const intent = useRef<PaymentIntent | null>(pending);
-  const [currency, setCurrency] = useState(pending?.currency ?? "NIO");
+  const [currency, setCurrency] = useState(pending?.currency === "USD" ? "NIO" : pending?.currency ?? "NIO");
   const [message, setMessage] = useState("");
   async function pay(body: PaymentIntent) {
     onBusy(true);
@@ -1855,7 +1850,6 @@ function PaymentForm({
               onChange={(e) => setCurrency(e.target.value)}
             >
               <option>NIO</option>
-              <option>USD</option>
             </select>
           </Field>
           <Field label="Método de pago">
@@ -1867,9 +1861,7 @@ function PaymentForm({
             >
               <option value="">Elegí método</option>
               {options.methods
-                .filter((m) =>
-                  currency === "NIO" ? m.accepts_nio : m.accepts_usd,
-                )
+                .filter((m) => m.accepts_nio)
                 .map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name_es}
@@ -1886,7 +1878,7 @@ function PaymentForm({
             >
               <option value="">Elegí cuenta</option>
               {options.accounts
-                .filter((a) => a.currency === currency)
+                .filter((a) => a.currency === "NIO")
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -1894,20 +1886,6 @@ function PaymentForm({
                 ))}
             </select>
           </Field>
-          {currency === "USD" && (
-            <Field label="Tipo de cambio: NIO por 1 USD (confirmado en caja)">
-              <input
-                name="fx"
-                className={input}
-                type="number"
-                min="0.0001"
-                max="10000"
-                step="0.0001"
-                required
-                defaultValue={pending?.fx}
-              />
-            </Field>
-          )}
           <Field label="Concepto">
             <input
               name="concept"

@@ -42,6 +42,8 @@ export default async function ReceiptPage({
     );
   }
   const r = receipt;
+  const toNio = (value: number | undefined, row: { currency: string; fx: number }) =>
+    value === undefined ? 0 : row.currency === "USD" ? value * row.fx : value;
   const when = new Intl.DateTimeFormat("es-NI", {
     timeZone: "America/Managua",
     dateStyle: "medium",
@@ -57,24 +59,15 @@ export default async function ReceiptPage({
     ["Registrado por", `${r.actorName ?? "Personal"} · ${r.actorId}`],
     ["Tasa NIO por 1 USD", String(r.fx)],
     ["Equivalente NIO guardado", formatMoney(r.amountNio, "NIO")],
-    [
-      "Equivalente USD guardado",
-      new Intl.NumberFormat("es-NI", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 4,
-        maximumFractionDigits: 4,
-      }).format(r.amountUsd),
-    ],
-    ["Saldo informado antes", formatMoney(r.accountBefore, r.currency)],
-    ["Saldo informado después", formatMoney(r.accountAfter, r.currency)],
-    ...(r.kind === "debt_payment" ? [["Deuda antes del abono", r.debtBefore === undefined ? "No confirmada" : formatMoney(r.debtBefore, r.currency)],
-      ["Deuda después del abono", r.debtAfter === undefined ? "No confirmada" : formatMoney(r.debtAfter, r.currency)]] : []),
+    ["Saldo informado antes", formatMoney(toNio(r.accountBefore, r), "NIO")],
+    ["Saldo informado después", formatMoney(toNio(r.accountAfter, r), "NIO")],
+    ...(r.kind === "debt_payment" ? [["Deuda antes del abono", r.debtBefore === undefined ? "No confirmada" : formatMoney(toNio(r.debtBefore, r), "NIO")],
+      ["Deuda después del abono", r.debtAfter === undefined ? "No confirmada" : formatMoney(toNio(r.debtAfter, r), "NIO")]] : []),
     ...(r.cashReceived!==undefined&&r.changeGiven!==undefined?[
-      ["Efectivo recibido",formatMoney(r.cashReceived,r.currency)],
-      ["Vuelto entregado",formatMoney(r.changeGiven,r.currency)],
+      ["Efectivo recibido",formatMoney(toNio(r.cashReceived, r), "NIO")],
+      ["Vuelto entregado",formatMoney(toNio(r.changeGiven, r), "NIO")],
       [r.kind === "debt_payment" ? "Abono aplicado · ingreso neto en Caja" : "Cobro aplicado · ingreso neto en Caja",
-        formatMoney(r.amount,r.currency)],
+        formatMoney(toNio(r.amount, r), "NIO")],
     ]:[]),
     ["Referencia del intento", r.requestId],
   ];
@@ -91,7 +84,7 @@ export default async function ReceiptPage({
       </h1>
       <p className="break-all text-sm text-fog">{r.reference}</p>
       <p className="font-mono text-2xl font-semibold">
-        {formatMoney(r.amount, r.currency)}
+        {formatMoney(toNio(r.amount, r), "NIO")}
       </p>
       <p className="text-sm text-fog">
         Movimiento completado. No es factura fiscal. Datos guardados al

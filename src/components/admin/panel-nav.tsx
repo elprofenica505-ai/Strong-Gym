@@ -13,6 +13,7 @@ import {
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { LinkPending } from "@/components/ui/link-pending";
 import { activeModuleId, type PanelModule } from "@/lib/admin/modules";
+import { VentasNavBadge } from "@/components/admin/ventas-nav-badge";
 import { cn } from "@/lib/utils";
 
 /** Iconos por módulo; los comparte la barra inferior del celular. */
@@ -47,28 +48,31 @@ export function PanelNav({ modules }: { modules: PanelModule[] }) {
   return (
     <div className="print:hidden border-b border-line bg-paper">
       <div className="container-x">
-        <nav aria-label="Módulos del panel" className="hidden py-2 sm:flex sm:flex-wrap sm:gap-1">
-          {modules.map((m) => {
-            const Icon = PANEL_ICONS[m.id];
-            const isActive = m.id === activeId;
-            return (
-              <Link
-                key={m.id}
-                href={`${localePrefix}${m.href}`}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-[0.6875rem] leading-tight font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3.5 sm:text-[0.8125rem]",
-                  isActive
-                    ? "bg-brand text-onbrand"
-                    : "text-mist hover:bg-cloud hover:text-ink",
-                )}
-              >
-                <Icon className="size-5 shrink-0 sm:size-4" aria-hidden="true" />
-                <span className="break-words">{m.label}</span>
-                <LinkPending label={`Abriendo ${m.label}…`} />
-              </Link>
-            );
-          })}
+        <nav aria-label="Módulos del panel" className="hidden py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1">
+          <div className="flex flex-1 flex-wrap gap-1">
+            {modules.map((m) => {
+              const Icon = PANEL_ICONS[m.id];
+              const isActive = m.id === activeId;
+              return (
+                <Link
+                  key={m.id}
+                  href={`${localePrefix}${m.href}`}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-[0.6875rem] leading-tight font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3.5 sm:text-[0.8125rem]",
+                    isActive
+                      ? "bg-brand text-onbrand"
+                      : "text-mist hover:bg-cloud hover:text-ink",
+                  )}
+                >
+                  <Icon className="size-5 shrink-0 sm:size-4" aria-hidden="true" />
+                  <span className="break-words">{m.label}</span>
+                  <LinkPending label={`Abriendo ${m.label}…`} />
+                </Link>
+              );
+            })}
+          </div>
+          <VentasNavBadge />
         </nav>
 
         {active && active.children.length > 0 ? (

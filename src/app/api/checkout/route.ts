@@ -20,11 +20,16 @@ const schema = z.object({
         qty: z.number().int().min(1).max(10),
       }),
     )
-    .min(1, "ORDEN_VACIA"),
+    .optional()
+    .default([]),
   full_name: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(6).max(40),
   email: z.string().trim().email().max(200).optional().nullable(),
-  pay_method: z.string().trim().min(1).max(60),
+  /** Método de pago opcional: la RPC `embudo_crear_orden` elige el
+   *  método NIO activo disponible si no se envía o no es válido. */
+  pay_method: z.string().trim().min(1).max(60).optional().nullable(),
+  /** Origen de la orden: 'whatsapp' (checkout) o 'web'. */
+  source: z.string().trim().min(1).max(40).optional().nullable(),
   _hp: z.string().optional(),
 });
 
@@ -76,7 +81,8 @@ export async function POST(request: Request) {
       full_name: parsed.data.full_name,
       phone: parsed.data.phone,
       email: parsed.data.email ?? null,
-      pay_method: parsed.data.pay_method,
+      pay_method: parsed.data.pay_method ?? null,
+      source: parsed.data.source ?? "whatsapp",
       items: parsed.data.items.map((item) => ({
         product_id: item.product_id,
         qty: item.qty,

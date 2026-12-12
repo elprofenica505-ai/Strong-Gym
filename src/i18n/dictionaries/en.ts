@@ -882,7 +882,7 @@ const en = {
 
   checkout: {
     title: "Checkout",
-    subtitle: "Fill in your details and we'll give you the payment reference. We confirm your order from the gym.",
+    subtitle: "Fill in your details. Continue to WhatsApp to arrange payment in córdobas (C$).",
     nombre: "Full name",
     telefono: "Phone",
     correo: "Email (optional)",
@@ -925,6 +925,10 @@ const en = {
     status: "Status",
     back: "Refresh",
     error: "The action could not be completed. Try again.",
+    alert: "New online sale pending",
+    alertName: "Customer",
+    alertTotal: "Total",
+    dismiss: "Dismiss",
   },
 
   demo: {

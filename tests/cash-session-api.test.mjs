@@ -169,7 +169,7 @@ test("un pedido mal armado se rechaza antes de tocar la base", async () => {
   reset();
   for (const body of [
     { action: "abrir", requestId },
-    { action: "close", requestId, countedNio: 1, countedUsd: 1 },
+    { action: "close", requestId },
     { action: "open", requestId: "no-es-uuid" },
     { action: "open", requestId, openNio: -5 },
     { action: "open", requestId, openNio: 1.005 },
@@ -186,7 +186,6 @@ test("abrir llama a la función con el pedido y los montos", async () => {
     action: "open",
     requestId,
     openNio: 500,
-    openUsd: 20,
     notes: "Turno de la mañana",
   });
   assert.equal(response.status, 200);
@@ -199,7 +198,7 @@ test("abrir llama a la función con el pedido y los montos", async () => {
       args: {
         p_request: requestId,
         p_open_nio: 500,
-        p_open_usd: 20,
+        p_open_usd: 0,
         p_notes: "Turno de la mañana",
       },
     },
@@ -213,7 +212,6 @@ test("cerrar manda lo contado, no lo calculado en el navegador", async () => {
     requestId,
     sessionId,
     countedNio: 990,
-    countedUsd: 25,
     notes: "Faltaron C$10",
   });
   assert.equal(response.status, 200);
@@ -224,7 +222,7 @@ test("cerrar manda lo contado, no lo calculado en el navegador", async () => {
         p_request: requestId,
         p_session: sessionId,
         p_counted_nio: 990,
-        p_counted_usd: 25,
+        p_counted_usd: 0,
         p_notes: "Faltaron C$10",
       },
     },

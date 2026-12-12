@@ -90,3 +90,31 @@ export function playOpen(): void {
   o.start(now);
   o.stop(now + 0.26);
 }
+
+/**
+ * Alerta de venta online: tres blips agudos y repetidos (onda cuadrada),
+ * para que el admin o la caja en turno atiendan de inmediato una nueva
+ * orden pendiente. Si el usuario desactivó los sonidos, no reproduce.
+ */
+export function playAlert(): void {
+  if (soundMuted()) return;
+  const c = getCtx();
+  if (!c) return;
+  const now = c.currentTime;
+  const beep = (start: number) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(1046, now + start);
+    o.frequency.setValueAtTime(784, now + start + 0.12);
+    g.gain.setValueAtTime(0.0001, now + start);
+    g.gain.exponentialRampToValueAtTime(0.12, now + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + start + 0.2);
+    o.connect(g).connect(c.destination);
+    o.start(now + start);
+    o.stop(now + start + 0.22);
+  };
+  beep(0);
+  beep(0.26);
+  beep(0.52);
+}

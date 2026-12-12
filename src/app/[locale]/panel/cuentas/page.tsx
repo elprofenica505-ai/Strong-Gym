@@ -76,8 +76,6 @@ export default async function CuentasPage({
     );
   const rows = result.data;
   const totalOwed = rows.reduce((acc, r) => acc + r.totalOwedNio, 0);
-  const hasSplit = rows.some((r) => r.totalOwedUsd !== undefined);
-  const totalOwedUsd = rows.reduce((acc, r) => acc + (r.totalOwedUsd ?? 0), 0);
   const ages = rows.flatMap((r) =>
     r.daysOverdue === null ? [] : [r.daysOverdue],
   );
@@ -111,12 +109,6 @@ export default async function CuentasPage({
         />
       </div>
 
-      {hasSplit && (
-        <Stat
-          label="Deuda informada USD · sin convertir"
-          value={formatMoney(totalOwedUsd, "USD")}
-        />
-      )}
       <p className="text-sm text-fog">
         Montos informados por la base, sin compensar créditos ni convertir entre
         monedas. Si no hay vencimiento o factura, no se inventan días de mora.
@@ -165,11 +157,6 @@ export default async function CuentasPage({
                 <p className="font-mono text-[1.0625rem] font-semibold text-brand tabular-nums">
                   {formatMoney(r.totalOwedNio)}
                 </p>
-                {r.totalOwedUsd !== undefined && (
-                  <p className="font-mono text-brand">
-                    {formatMoney(r.totalOwedUsd, "USD")}
-                  </p>
-                )}
                 <p className="mt-0.5 text-[0.6875rem] text-fog">
                   Vence: {r.oldestDue ?? "—"}
                 </p>

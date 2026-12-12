@@ -62,7 +62,7 @@ const messages: Record<string, string> = {
   CASH_RECEIPT_UNCONFIRMED:
     "El cobro quedó sin confirmar el efectivo. Revisá el historial antes de repetir: no se guardó un comprobante completo.",
   PLAN_NOT_COMBINABLE:
-    "Boxeo se cobra solo, sin productos, porque su tarifa está en dólares. Quitá los productos; no se registró el cobro.",
+    "Boxeo se cobra solo, sin productos, porque es un cobro de servicio. Quitá los productos; no se registró el cobro.",
 };
 function failure(error: { code?: string; message?: string }) {
   const code = /^[A-Z0-9]{5,12}$/.test(error.code ?? "")
@@ -213,7 +213,7 @@ export async function POST(request: Request) {
           p_client: d.clientId,
           p_service_amount: d.amount,
           p_service_concept: d.concept,
-          p_currency: d.currency,
+          p_currency: "NIO",
           p_method: d.method,
           p_account: d.account,
           p_fx: d.fx,
@@ -244,7 +244,7 @@ export async function POST(request: Request) {
           p_request: d.requestId,
           p_client: d.clientId,
           p_amount: d.amount,
-          p_currency: d.currency,
+          p_currency: "NIO",
           p_method: d.method,
           p_account: d.account,
           p_concept: d.concept,
@@ -272,7 +272,7 @@ export async function POST(request: Request) {
         p_kind: d.kind,
         p_client: d.kind === "service_income" ? d.clientId : null,
         p_amount: d.amount,
-        p_currency: d.currency,
+        p_currency: "NIO",
         p_method: d.method,
         p_account: d.account,
         p_concept: d.concept,

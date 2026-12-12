@@ -74,6 +74,12 @@ export interface CashSession {
   differenceUsd: number | null;
   notes: string | null;
   closeNotes: string | null;
+  /**
+   * Estado de la aprobación del cierre (FIN-05). `null` para cajas cerradas
+   * antes de que existiera este flujo. La plata se mueve a la cuenta Caja
+   * fuerte solo cuando un admin aprueba (`'approved'`).
+   */
+  approvalStatus: string | null;
   movements: CashMovements;
 }
 
@@ -164,6 +170,7 @@ export const cashSessionSchema = z.object({
   differenceUsd: optionalMoney,
   notes: optionalText,
   closeNotes: optionalText,
+  approvalStatus: optionalText,
   movements: movementSchema.default({
     incomeNio: 0,
     incomeUsd: 0,
@@ -260,17 +267,15 @@ export function cashNeedsReason(expected: { nio: number; usd: number }, counted:
   return cashDifference(expected.nio, counted.nio) !== 0 || cashDifference(expected.usd, counted.usd) !== 0;
 }
 
-export type CashAction = "open" | "close";
+export type CashAction = "open" | "close" | "approve";
 
 /** Lo que la pantalla manda: la ruta lo valida otra vez. */
 export interface CashRequest {
   action: CashAction;
   requestId: string;
   openNio?: number;
-  openUsd?: number;
   sessionId?: string;
   countedNio?: number;
-  countedUsd?: number;
   notes?: string;
 }
 
@@ -290,7 +295,6 @@ export const cashRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("open"),
     requestId: z.string().uuid(),
     openNio: amountField.default(0),
-    openUsd: amountField.default(0),
     notes: notesField,
   }),
   z.object({
@@ -298,8 +302,12 @@ export const cashRequestSchema = z.discriminatedUnion("action", [
     requestId: z.string().uuid(),
     sessionId: z.string().uuid(),
     countedNio: amountField,
-    countedUsd: amountField,
     notes: notesField,
+  }),
+  z.object({
+    action: z.literal("approve"),
+    requestId: z.string().uuid(),
+    sessionId: z.string().uuid(),
   }),
 ]);
 
@@ -319,6 +327,14 @@ const CASH_ERRORS: Record<string, string> = {
     "Esta caja la abrió otra persona. Solo quien la abrió —o un administrador— puede cerrarla.",
   CASH_DIFFERENCE_REASON_REQUIRED:
     "El arqueo no cuadra. Escribí qué pasó con la diferencia (faltante o sobrante) antes de cerrar.",
+  CASH_NOT_PENDING:
+    "Esta caja ya no está pendiente de aprobación. Recargá la pantalla para ver su estado actual.",
+  SIN_CUENTA_NIO:
+    "Falta la cuenta Caja fuerte (C$) activa. Pidiendo a administración que la defina antes de aprobar.",
+  SIN_CUENTA_USD:
+    "Falta la cuenta Caja fuerte (US$) activa. Pidiendo a administración que la defina antes de aprobar.",
+  CASH_NOT_CLOSED:
+    "Esa caja todavía está abierta. Cerrala antes de pedir su aprobación.",
   NOT_FOUND: "No encontramos esa caja. Actualizá la pantalla y probá de nuevo.",
   UNKNOWN:
     "No pudimos guardar el cambio. No cierres la pantalla: volvé a intentarlo y, si sigue igual, avisá con el código.",
@@ -352,6 +368,14 @@ export function canPrefillExpected(role: unknown): boolean {
   return role === "admin" || role === "superadmin";
 }
 
+/**
+ * `true` para administración y superadministrador: pueden aprobar el cierre
+ * de caja, lo que mueve la plata a la cuenta Caja fuerte correspondiente.
+ */
+export function canApproveCash(role: unknown): boolean {
+  return role === "admin" || role === "superadmin";
+}
+
 /** Texto que queda anotado en el cierre cuando se usa el relleno. */
 export const EXPECTED_FILL_NOTE =
   "Cierre con «Usar lo esperado»: el efectivo no se contó billete por billete.";
@@ -375,23 +399,13 @@ export const CLOSE_SUCCESS_BALANCED =
   "Operación exitosa, gracias por tus servicios, Bendiciones!";
 
 /** Lo que se muestra cuando se guardó el cierre pero el arqueo no cuadró. */
-export function closeSavedWithDifference(input: {
-  nio: number;
-  usd: number;
-}): string {
+export function closeSavedWithDifference(input: { nio: number }): string {
   const partes: string[] = [];
   if (input.nio !== 0) {
     partes.push(
       input.nio < 0
         ? `faltaron ${formatAmount(Math.abs(input.nio))} en córdobas`
         : `sobraron ${formatAmount(input.nio)} en córdobas`,
-    );
-  }
-  if (input.usd !== 0) {
-    partes.push(
-      input.usd < 0
-        ? `faltaron ${formatAmount(Math.abs(input.usd), "USD")} en dólares`
-        : `sobraron ${formatAmount(input.usd, "USD")} en dólares`,
     );
   }
   return `Arqueo guardado con diferencia: ${partes.join(" y ")}. El motivo quedó escrito y la diferencia se ve en «Últimos cierres».`;
@@ -426,19 +440,18 @@ export type CloseCheck =
     };
 
 export function checkClose(input: {
-  expected: { nio: number; usd: number };
-  counted: { nio: number; usd: number };
+  expected: { nio: number };
+  counted: { nio: number };
   notes: string;
 }): CloseCheck {
   const differenceNio = cashDifference(input.expected.nio, input.counted.nio);
-  const differenceUsd = cashDifference(input.expected.usd, input.counted.usd);
-  const balanced = differenceNio === 0 && differenceUsd === 0;
+  const balanced = differenceNio === 0;
   if (!balanced && input.notes.trim() === "") {
-    return { status: "needs_reason", differenceNio, differenceUsd };
+    return { status: "needs_reason", differenceNio, differenceUsd: 0 };
   }
   const problem = cashNotesProblem(input.notes, !balanced);
   if (problem) return { status: "invalid", message: problem };
-  return { status: "ready", differenceNio, differenceUsd, balanced };
+  return { status: "ready", differenceNio, differenceUsd: 0, balanced };
 }
 
 /** Motivo de cierre: obligatorio cuando el arqueo no cuadra. */

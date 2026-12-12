@@ -893,7 +893,7 @@ const es = {
 
   checkout: {
     title: "Finalizar compra",
-    subtitle: "Completa tus datos y te daremos la referencia de pago. Confirmamos tu pedido desde el gimnasio.",
+    subtitle: "Completa tus datos. Al continuar te dirigimos a WhatsApp para coordinar el pago en córdobas (C$).",
     nombre: "Nombre completo",
     telefono: "Teléfono",
     correo: "Correo (opcional)",
@@ -936,6 +936,10 @@ const es = {
     status: "Estado",
     back: "Actualizar",
     error: "No se pudo realizar la acción. Intentá de nuevo.",
+    alert: "Nueva venta online pendiente",
+    alertName: "Cliente",
+    alertTotal: "Total",
+    dismiss: "Desmissar",
   },
 
   demo: {

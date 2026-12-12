@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { VoidMovementButton } from "@/components/admin/void-movement";
 import { CashSessionPanel } from "@/components/admin/cash-session-panel";
+import { VentasAlertBanner } from "@/components/admin/ventas-alert-banner";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/finance/format-money";
 import {
@@ -35,6 +36,7 @@ import {
   CASHIER_PERMISSIONS_ALL,
   type CashierPermissions,
 } from "@/lib/finance/cashier-permissions";
+import { useOrdenesAlertas } from "@/lib/hooks/use-ordenes-alertas";
 import {
   MOVEMENTS_PAGE_SIZE,
   movementsPageCount,
@@ -320,6 +322,11 @@ interface Props {
    * justifica la diferencia. Ver `canPrefillExpected` en cash-session.ts.
    */
   canPrefillExpected?: boolean;
+  /**
+   * `true` para administración: muestra el listado de cajas pendientes de
+   * aprobación y el botón para aprobarlas (suma la plata a Caja fuerte).
+   */
+  canApprove?: boolean;
 }
 
 export function CashPanel({
@@ -335,6 +342,7 @@ export function CashPanel({
   permissions = CASHIER_PERMISSIONS_ALL,
   voids = [],
   canPrefillExpected = false,
+  canApprove = false,
 }: Props) {
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [openModule, setOpenModule] = useState<CashModule | null>(null);
@@ -361,6 +369,9 @@ export function CashPanel({
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [accountView, setAccountView] = useState<AccountView>("cuentas");
   const [accountKind, setAccountKind] = useState("all");
+  // Alerta de venta online: cuando llega una orden pendiente, la caja en
+  // turno lo sabe (sonido + banner). Usa Realtime + polling.
+  const { latest: ordenAlerta, clear: clearOrdenAlerta } = useOrdenesAlertas();
   const [accountCurrency, setAccountCurrency] = useState<"all" | Currency>(
     "all",
   );
@@ -594,6 +605,16 @@ export function CashPanel({
         </div>
       </div>
 
+      {/* Alerta de venta online: sonido + banner al llegar una orden pendiente. */}
+      <VentasAlertBanner
+        labels={{
+          alert: "Nueva venta online pendiente",
+          alertName: "Cliente",
+          alertTotal: "Total",
+          dismiss: "Desmissar",
+        }}
+      />
+
       {summary.sourceModel === "bank_accounts_split" && (
         <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-fog">
           Equivalentes NIO guardados en cada movimiento · cortes en
@@ -657,14 +678,6 @@ export function CashPanel({
           />
         ) : null}
       </div>
-
-      {permissions.receivables && summary.totalOwedUsd !== undefined && (
-        <Kpi
-          label="Deuda informada · USD (sin convertir)"
-          value={formatMoney(summary.totalOwedUsd, "USD")}
-          Icon={Wallet}
-        />
-      )}
 
       {/* ---------- Módulos de Caja ---------- */}
       <section aria-labelledby="caja-acciones" className="space-y-3">
@@ -844,6 +857,7 @@ export function CashPanel({
           <CashSessionPanel
             accounts={accounts}
             canPrefillExpected={canPrefillExpected}
+            canApprove={canApprove}
           />
         )}
 
@@ -912,7 +926,6 @@ export function CashPanel({
                   options={[
                     { value: "all", label: "Todas" },
                     { value: "NIO", label: "NIO" },
-                    { value: "USD", label: "USD" },
                   ]}
                   onChange={(value) => {
                     setMovementCurrency(value as "all" | Currency);
@@ -1156,7 +1169,6 @@ export function CashPanel({
                   options={[
                     { value: "all", label: "Todas" },
                     { value: "NIO", label: "NIO" },
-                    { value: "USD", label: "USD" },
                   ]}
                   onChange={(value) =>
                     setAccountCurrency(value as "all" | Currency)
