@@ -26,8 +26,10 @@ export default async function VentasPage({
   if (!isLocale(locale)) redirect("/es");
 
   const user = await getCurrentUser();
-  // Sólo personal financiero (admin/cashier) ve y confirma ventas online.
-  if (!DEMO_MODE && (!user || !isFinanceRole(user.role))) {
+  // Sólo personal financiero (admin/caja) con MFA verificado (AAL2) ve y confirma
+  // ventas online: confirmar llama a RPCs que exigen aal2, así que sin MFA no se
+  // entra (evita un panel que se ve pero no responde).
+  if (!DEMO_MODE && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

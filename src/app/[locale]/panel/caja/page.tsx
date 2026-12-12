@@ -44,8 +44,10 @@ export default async function CajaPage({
   const isDemo = DEMO_MODE;
   const user = await getCurrentUser();
 
-  // Sólo staff/admin.
-  if (!isDemo && (!user || !isFinanceRole(user.role))) {
+  // Sólo staff/admin con MFA verificado (AAL2): las operaciones financieras
+  // exigen aal2, así que sin MFA no se entra (evita paneles que se ven pero no
+  // responden).
+  if (!isDemo && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

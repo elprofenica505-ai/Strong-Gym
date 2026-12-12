@@ -45,8 +45,10 @@ export default async function FinanzasPage({
   const demo = DEMO_MODE;
   const user = await getCurrentUser();
 
-  if (!demo && !isFinanceRole(user?.role)) {
-    redirect(`/${locale}/panel`);
+  // Sólo personal financiero con MFA verificado (AAL2): los movimientos
+  // financieros exigen aal2, así que sin MFA se redirige a completarlo.
+  if (!demo && (!user || !isFinanceRole(user?.role) || user.mfa !== "ok")) {
+    redirect(`/${locale}/mi-cuenta`);
   }
 
   const permissionResult = demo
