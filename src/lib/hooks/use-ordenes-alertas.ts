@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { playAlert } from "@/lib/sound";
 
@@ -35,6 +35,11 @@ export interface NuevaOrden {
  */
 export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
   const intervalMs = opts?.intervalMs ?? 20_000;
+  // Canal único por instancia: Supabase retorna la misma canal si el nombre
+  // ya existe, y agregar callbacks a una canal ya suscrito tira
+  // "cannot add postgres_changes callbacks ... after subscribe()". Si varios
+  // componentes del panel usan este hook, compartir nombre rompía el render.
+  const channelName = `ordenes-alertas:${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [latest, setLatest] = useState<NuevaOrden | null>(null);
   const [count, setCount] = useState(0);
   const seen = useRef<Set<string>>(new Set());
@@ -70,7 +75,7 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
     // --- Realtime ---
     const statusFilter = "status=in.(pendiente,por_verificar)";
     channel = supabase
-      .channel("ordenes-alertas")
+      .channel(channelName)
       .on(
         "postgres_changes",
         {
