@@ -99,10 +99,12 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
 
   // Cuando llega una orden nueva, recarga el listado para que aparezca.
   useEffect(() => {
-    if (!latest) return;
-    void cargar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latest?.id]);
+      if (!latest) return;
+      // Cargar es async: el setState ocurre tras el await, no síncronico.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void cargar();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [latest?.id]);
 
   const formatAlertMoney = (orden: NuevaOrden) =>
     new Intl.NumberFormat("es-NI", {
