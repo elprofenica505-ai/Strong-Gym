@@ -92,8 +92,8 @@ export function MovementForm({
   presetKey?: string;
   /** Plan con vigencia definida: el cobro crea el periodo en el servidor. */
   initialPlanId?: string;
-  /** Moneda de la tarifa elegida (Boxeo se cobra en USD). */
-  initialCurrency?: "NIO" | "USD";
+  /** Moneda de la tarifa elegida: la app solo cobra en córdobas (NIO). */
+  initialCurrency?: "NIO";
   /** Solo se llama después de que el servidor confirma el movimiento. */
   onSuccess?: (
     receiptId: string,
@@ -148,11 +148,8 @@ export function MovementForm({
     productsEnabled,
     validateSaleCatalog,
   );
-  // La moneda inicial viene de la tarifa elegida (Boxeo en USD). Al cambiar de
-  // tarifa se ajusta en el mismo render, sin desmontar el comprobante.
-  const [currency, setCurrency] = useState<"NIO" | "USD">(
-    initialCurrency ?? "NIO",
-  );
+  // La app solo registra movimientos en córdobas: la moneda siempre es NIO.
+  const [currency, setCurrency] = useState<"NIO">(initialCurrency ?? "NIO");
   const [currencyPresetKey, setCurrencyPresetKey] = useState(
     presetKey ?? "",
   );
@@ -943,10 +940,9 @@ export function MovementForm({
             <select
               className={input}
               value={selectedCurrency}
-              onChange={(e) => setCurrency(e.target.value as "NIO" | "USD")}
+              onChange={(e) => setCurrency(e.target.value as "NIO")}
             >
               <option>NIO</option>
-              <option>USD</option>
             </select>
           </label>
           <label className="min-w-0 text-sm text-fog">

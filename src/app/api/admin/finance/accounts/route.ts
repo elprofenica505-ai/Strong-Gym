@@ -37,7 +37,8 @@ const bodySchema = z.discriminatedUnion("action", [
       id: z.string().min(1).max(60).nullable().optional(),
       name: z.string().trim().min(1).max(ACCOUNT_NAME_MAX),
       accountType: z.enum(["caja_fuerte", "banco", "billetera"]),
-      currency: z.enum(["NIO", "USD"]),
+      // La app solo crea cuentas en córdobas (caja fuerte Dólar oculta).
+      currency: z.literal("NIO"),
       bankName: z.string().max(60).nullable().optional(),
       accountNumber: z.string().max(40).nullable().optional(),
       displayOrder: z.number().int().min(0).max(9999).optional(),
@@ -49,7 +50,8 @@ const bodySchema = z.discriminatedUnion("action", [
       action: z.literal("save_method"),
       id: z.string().min(1).max(60).nullable().optional(),
       name: z.string().trim().min(1).max(METHOD_NAME_MAX),
-      currency: z.enum(["NIO", "USD", "BOTH"]),
+      // Métodos de pago en dólares no se pueden crear (solo Córdobas).
+      currency: z.literal("NIO"),
       feePct: z.number().min(0).max(100).multipleOf(0.01).optional(),
       displayOrder: z.number().int().min(0).max(9999).optional(),
       isActive: z.boolean().optional(),

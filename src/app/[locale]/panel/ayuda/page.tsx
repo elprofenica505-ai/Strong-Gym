@@ -193,7 +193,7 @@ values
             idempotencia.
           </li>
           <li>
-            Deudas y créditos separados en NIO y USD, con vencimientos
+            Deudas y créditos en córdobas (NIO), con vencimientos
             conocidos.
           </li>
           <li>

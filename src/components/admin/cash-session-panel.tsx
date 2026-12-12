@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, CheckCircle2, LockKeyhole, RefreshCw, ShieldAlert } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  LockKeyhole,
+  RefreshCw,
+  ShieldAlert,
+  ThumbsUp,
+} from "lucide-react";
 import { formatMoney } from "@/lib/finance/format-money";
 import {
   CASH_HISTORY_LIMIT,
@@ -94,6 +101,7 @@ function Figure({
 export function CashSessionPanel({
   accounts,
   canPrefillExpected = false,
+  canApprove = false,
 }: {
   accounts: AccountOption[];
   /**
@@ -102,13 +110,19 @@ export function CashSessionPanel({
    * de tener motivo. El cajero escribe lo que contó y justifica la diferencia.
    */
   canPrefillExpected?: boolean;
+  /**
+   * `true` para administración y superadministrador. Muestra el listado de
+   * cajas cerradas pendientes de aprobación y el botón para aprobarlas: al
+   * aprobar, la base suma la plata a la cuenta Caja fuerte correspondiente.
+   */
+  canApprove?: boolean;
 }) {
   const [state, setState] = useState<CashState | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const [busy, setBusy] = useState<"open" | "close" | null>(null);
+  const [busy, setBusy] = useState<"open" | "close" | "approve" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Verde cuando todo salió bien; ámbar cuando se guardó con diferencia. */
@@ -125,10 +139,8 @@ export function CashSessionPanel({
   const reasonRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [openNio, setOpenNio] = useState("");
-  const [openUsd, setOpenUsd] = useState("");
   const [openNotes, setOpenNotes] = useState("");
   const [countedNio, setCountedNio] = useState("");
-  const [countedUsd, setCountedUsd] = useState("");
   const [closeNotes, setCloseNotes] = useState("");
 
   const accountName = (id: string) =>
@@ -204,20 +216,17 @@ export function CashSessionPanel({
     setNotice(null);
     const nio = parseCashAmount(openNio);
     if (!nio.ok) return setFormError(nio.message);
-    const usd = parseCashAmount(openUsd);
-    if (!usd.ok) return setFormError(usd.message);
     setBusy("open");
     const ok = await send({
       action: "open",
       requestId: crypto.randomUUID(),
       openNio: nio.value,
-      openUsd: usd.value,
+      openUsd: 0,
       notes: openNotes.trim().slice(0, CASH_NOTES_MAX),
     });
     setBusy(null);
     if (!ok) return;
     setOpenNio("");
-    setOpenUsd("");
     setOpenNotes("");
     setCloseBlocked(null);
     setNoticeTone("ok");
@@ -228,9 +237,7 @@ export function CashSessionPanel({
   const openSession = state?.open ?? null;
 
   const expectedNio = openSession?.expectedNio ?? 0;
-  const expectedUsd = openSession?.expectedUsd ?? 0;
   const countedNioValue = parseCashAmount(countedNio, { required: true });
-  const countedUsdValue = parseCashAmount(countedUsd, { required: true });
 
   async function handleClose(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,12 +245,11 @@ export function CashSessionPanel({
     setNotice(null);
     if (!openSession) return;
     if (!countedNioValue.ok) return setFormError(countedNioValue.message);
-    if (!countedUsdValue.ok) return setFormError(countedUsdValue.message);
 
     // Primer paso: ¿cuadra o no? Sólo acá —al tocar «Cerrar caja»— se decide.
     const check = checkClose({
-      expected: { nio: expectedNio, usd: expectedUsd },
-      counted: { nio: countedNioValue.value, usd: countedUsdValue.value },
+      expected: { nio: expectedNio, usd: 0 },
+      counted: { nio: countedNioValue.value, usd: 0 },
       notes: closeNotes,
     });
     if (check.status === "invalid") return setFormError(check.message);
@@ -261,21 +267,36 @@ export function CashSessionPanel({
       requestId: crypto.randomUUID(),
       sessionId: openSession.id,
       countedNio: countedNioValue.value,
-      countedUsd: countedUsdValue.value,
+      countedUsd: 0,
       notes: closeNotes.trim().slice(0, CASH_NOTES_MAX),
     });
     setBusy(null);
     if (!ok) return;
     setCountedNio("");
-    setCountedUsd("");
     setCloseNotes("");
     if (check.balanced) {
       setNoticeTone("ok");
       setNotice(CLOSE_SUCCESS_BALANCED);
     } else {
       setNoticeTone("warn");
-      setNotice(closeSavedWithDifference({ nio: check.differenceNio, usd: check.differenceUsd }));
+      setNotice(closeSavedWithDifference({ nio: check.differenceNio, usd: 0 }));
     }
+    refresh();
+  }
+
+  async function handleApprove(sessionId: string) {
+    setFormError(null);
+    setNotice(null);
+    setBusy("approve");
+    const ok = await send({
+      action: "approve",
+      requestId: crypto.randomUUID(),
+      sessionId,
+    });
+    setBusy(null);
+    if (!ok) return;
+    setNoticeTone("ok");
+    setNotice("Caja aprobada. La plata se sumó a la cuenta Caja fuerte correspondiente.");
     refresh();
   }
 
@@ -364,29 +385,14 @@ export function CashSessionPanel({
                 hint="Con lo que empezó el turno"
               />
               <Figure
-                label="Apertura USD"
-                value={formatMoney(openSession.openingUsd, "USD")}
-                hint="Con lo que empezó el turno"
-              />
-              <Figure
                 label="Ingresos de efectivo · NIO"
                 value={formatMoney(openSession.movements.incomeNio)}
-                hint={`Dólares: ${formatMoney(openSession.movements.incomeUsd, "USD")}`}
-              />
-              <Figure
-                label="Ingresos de efectivo · USD"
-                value={formatMoney(openSession.movements.incomeUsd, "USD")}
-                hint="Cada moneda se cuenta aparte"
+                hint="Cobros en efectivo en córdobas"
               />
               <Figure
                 label="Egresos de efectivo · NIO"
                 value={formatMoney(openSession.movements.expenseNio)}
-                hint={`Dólares: ${formatMoney(openSession.movements.expenseUsd, "USD")}`}
-              />
-              <Figure
-                label="Egresos de efectivo · USD"
-                value={formatMoney(openSession.movements.expenseUsd, "USD")}
-                hint="Cada moneda se cuenta aparte"
+                hint="Gastos en efectivo en córdobas"
               />
               <Figure
                 label="Transferencias · NIO"
@@ -398,24 +404,8 @@ export function CashSessionPanel({
                 )}`}
               />
               <Figure
-                label="Transferencias · USD"
-                value={formatMoney(
-                  openSession.movements.transferInUsd - openSession.movements.transferOutUsd,
-                  "USD",
-                )}
-                hint={`Entró ${formatMoney(
-                  openSession.movements.transferInUsd,
-                  "USD",
-                )} · salió ${formatMoney(openSession.movements.transferOutUsd, "USD")}`}
-              />
-              <Figure
                 label="Debería haber NIO"
                 value={formatMoney(openSession.expectedNio)}
-                hint="Apertura + ingresos − egresos ± transferencias"
-              />
-              <Figure
-                label="Debería haber USD"
-                value={formatMoney(openSession.expectedUsd, "USD")}
                 hint="Apertura + ingresos − egresos ± transferencias"
               />
               <Figure
@@ -430,27 +420,29 @@ export function CashSessionPanel({
               />
             </div>
 
-            {openSession.movements.accounts.length > 0 ? (
+            {openSession.movements.accounts.filter((row) => row.currency !== "USD").length > 0 ? (
               <div className="rounded-xl border border-line bg-paper/60 p-3">
                 <p className="text-[0.6875rem] font-semibold tracking-[0.08em] text-fog uppercase">
                   De dónde sale cada número
                 </p>
                 <ul className="mt-2 space-y-1 text-sm text-fog">
-                  {openSession.movements.accounts.map((row) => (
-                    <li key={`${row.accountId}-${row.currency}`} className="flex flex-wrap justify-between gap-2">
-                      <span className="text-ink">{accountName(row.accountId)}</span>
-                      <span>
-                        Entró {formatMoney(row.income, row.currency === "USD" ? "USD" : "NIO")} · Salió{" "}
-                        {formatMoney(row.expense, row.currency === "USD" ? "USD" : "NIO")}
-                        {row.transferIn > 0 || row.transferOut > 0
-                          ? ` · Transferencias: entró ${formatMoney(
-                              row.transferIn,
-                              row.currency === "USD" ? "USD" : "NIO",
-                            )}, salió ${formatMoney(row.transferOut, row.currency === "USD" ? "USD" : "NIO")}`
-                          : ""}
-                      </span>
-                    </li>
-                  ))}
+                  {openSession.movements.accounts
+                    .filter((row) => row.currency !== "USD")
+                    .map((row) => (
+                      <li key={`${row.accountId}-${row.currency}`} className="flex flex-wrap justify-between gap-2">
+                        <span className="text-ink">{accountName(row.accountId)}</span>
+                        <span>
+                          Entró {formatMoney(row.income, "NIO")} · Salió{" "}
+                          {formatMoney(row.expense, "NIO")}
+                          {row.transferIn > 0 || row.transferOut > 0
+                            ? ` · Transferencias: entró ${formatMoney(
+                                row.transferIn,
+                                "NIO",
+                              )}, salió ${formatMoney(row.transferOut, "NIO")}`
+                            : ""}
+                        </span>
+                      </li>
+                    ))}
                 </ul>
               </div>
             ) : (
@@ -489,21 +481,6 @@ export function CashSessionPanel({
                   }}
                 />
               </label>
-              <label className={labelClass}>
-                Contaste en dólares (US$)
-                <input
-                  className={cn(fieldClass, "mt-1")}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0.00"
-                  value={countedUsd}
-                  onChange={(event) => {
-                    setCountedUsd(event.target.value);
-                    setCloseBlocked(null);
-                    setFormError(null);
-                  }}
-                />
-              </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -512,7 +489,6 @@ export function CashSessionPanel({
                   type="button"
                   onClick={() => {
                     setCountedNio(expectedNio.toFixed(2));
-                    setCountedUsd(expectedUsd.toFixed(2));
                     setCloseNotes((current) => markExpectedFill(current));
                     setFormError(null);
                   }}
@@ -536,9 +512,6 @@ export function CashSessionPanel({
                 <p className="text-sm text-ink">
                   {closeBlocked.nio !== 0 ? (
                     <>En córdobas {lowerFirst(differenceLabel(closeBlocked.nio, "NIO"))}. </>
-                  ) : null}
-                  {closeBlocked.usd !== 0 ? (
-                    <>En dólares {lowerFirst(differenceLabel(closeBlocked.usd, "USD"))}. </>
                   ) : null}
                   Escribí el motivo en el campo de abajo y volvé a tocar «Cerrar
                   caja y guardar arqueo». Todavía no se guardó nada.
@@ -619,17 +592,6 @@ export function CashSessionPanel({
                 onChange={(event) => setOpenNio(event.target.value)}
               />
             </label>
-            <label className={labelClass}>
-              Efectivo inicial en dólares (US$)
-              <input
-                className={cn(fieldClass, "mt-1")}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0.00"
-                value={openUsd}
-                onChange={(event) => setOpenUsd(event.target.value)}
-              />
-            </label>
           </div>
 
           <label className={labelClass}>
@@ -694,18 +656,40 @@ export function CashSessionPanel({
                         {session.closedAt ? dateTime(session.closedAt) : "—"}
                       </p>
                     </div>
-                    <span
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-semibold",
-                        cuadra
-                          ? "border-brand/40 bg-brand-soft text-brand-300"
-                          : "border-alert/40 bg-card text-alert",
-                      )}
-                    >
-                      {cuadra ? "Cuadró" : "Con diferencia"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {session.approvalStatus ? (
+                        <span
+                          className={cn(
+                            "rounded-full border px-3 py-1 text-xs font-semibold",
+                            session.approvalStatus === "approved"
+                              ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300"
+                              : session.approvalStatus === "pending"
+                                ? "border-amber-400/50 bg-amber-400/10 text-amber-200"
+                                : "border-alert/40 bg-card text-alert",
+                          )}
+                        >
+                          {session.approvalStatus === "approved"
+                            ? "Aprobada"
+                            : session.approvalStatus === "pending"
+                              ? "Pendiente de aprobación"
+                              : session.approvalStatus === "rejected"
+                                ? "Rechazada"
+                                : session.approvalStatus}
+                        </span>
+                      ) : null}
+                      <span
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs font-semibold",
+                          cuadra
+                            ? "border-brand/40 bg-brand-soft text-brand-300"
+                            : "border-alert/40 bg-card text-alert",
+                        )}
+                      >
+                        {cuadra ? "Cuadró" : "Con diferencia"}
+                      </span>
+                    </div>
                   </div>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-fog sm:grid-cols-4">
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-fog sm:grid-cols-2">
                     <div>
                       <dt>Contado NIO</dt>
                       <dd className="font-semibold text-ink">
@@ -716,24 +700,36 @@ export function CashSessionPanel({
                       <dt>Esperado NIO</dt>
                       <dd className="text-ink">{formatMoney(session.expectedNio)}</dd>
                     </div>
-                    <div>
-                      <dt>Contado USD</dt>
-                      <dd className="font-semibold text-ink">
-                        {formatMoney(session.countedUsd ?? 0, "USD")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Esperado USD</dt>
-                      <dd className="text-ink">{formatMoney(session.expectedUsd, "USD")}</dd>
-                    </div>
                   </dl>
                   {cuadra ? null : (
                     <p className="mt-2 text-xs font-semibold text-alert">
-                      {differenceLabel(diffNio, "NIO")} · {differenceLabel(diffUsd, "USD")}
+                      {differenceLabel(diffNio, "NIO")}
                     </p>
                   )}
                   {session.closeNotes ? (
                     <p className="mt-1 text-xs text-fog">Motivo: {session.closeNotes}</p>
+                  ) : null}
+                  {canApprove && session.approvalStatus === "pending" ? (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => handleApprove(session.id)}
+                        aria-busy={busy === "approve" || undefined}
+                        className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                      >
+                        {busy === "approve" ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <ThumbsUp className="size-3.5" aria-hidden="true" />
+                        )}
+                        {busy === "approve" ? "Aprobando…" : "Aprobar y sumar a caja fuerte"}
+                      </button>
+                      <p className="mt-1 text-[0.6875rem] text-fog">
+                        Al aprobar, la plata del cierre se suma a la cuenta Caja
+                        fuerte (C$) correspondiente.
+                      </p>
+                    </div>
                   ) : null}
                 </li>
               );

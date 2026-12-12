@@ -129,7 +129,7 @@ export const TERMS: Record<Locale, LegalDocument> = {
         "Antes de empezar cualquier plan de alimentación o ejercicio, consulte con su médico si tiene alguna condición de salud, lesión, embarazo o toma medicamentos. Si siente dolor, mareo o molestias, deje la actividad y busque atención médica.",
       ] },
       { title: "4. Planes, reservas y pagos", paragraphs: [
-        "Los planes, precios, horarios, cupos, cancelaciones y saldos se rigen por las reglas vigentes del gimnasio en el momento de la compra o la reserva [reglas comerciales a confirmar]. Los precios se muestran en dólares; los cobros en córdobas se regirán por el tipo de cambio de referencia del día [a confirmar].",
+        "Los planes, precios, horarios, cupos, cancelaciones y saldos se rigen por las reglas vigentes del gimnasio en el momento de la compra o la reserva [reglas comerciales a confirmar]. Todos los precios y cobros se expresan y realizan en córdobas (C$), conforme a la legislación monetaria vigente.",
       ] },
       { title: "5. Conducta y uso del gimnasio", paragraphs: [
         "Debe respetar las normas del gimnasio, usar los equipos correctamente y no compartir su acceso. El gimnasio puede suspender cuentas por uso indebido o por incumplir estos términos.",

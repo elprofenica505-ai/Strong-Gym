@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/finance/format-money";
 import {
   DEFAULT_FX,
-  accountTypeLabel,
   activeAccounts,
   auditActionLabel,
   accountsErrorMessage,
@@ -46,8 +45,8 @@ const label = "text-[0.75rem] font-semibold tracking-[0.08em] text-fog uppercase
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 
-const moneyOrNull = (value: number | null, currency: string) =>
-  value === null ? "—" : formatMoney(value, currency === "USD" ? "USD" : "NIO");
+const moneyOrNull = (value: number | null, _currency: string) =>
+  value === null ? "—" : formatMoney(value, "NIO");
 
 function Panel({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -101,15 +100,6 @@ export function MoneySettings({ state }: { state: AccountsState }) {
             {state.balancesVisible
               ? "Suma de las cuentas activas. No incluye cuentas apagadas."
               : "Tu rol no tiene el interruptor para ver saldos. Podés mover plata sólo si sos administrador."}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-line bg-card p-4">
-          <p className={label}>Total en caja y bancos · dólares</p>
-          <p className="mt-1 text-2xl font-bold text-ink">
-            {state.balancesVisible ? formatMoney(totals.usd, "USD") : "Sin permiso"}
-          </p>
-          <p className="mt-1 text-[0.8125rem] text-fog">
-            Cada cuenta se muestra en su propia moneda. Acá no se convierte nada.
           </p>
         </div>
       </div>
@@ -210,18 +200,12 @@ function TransferPanel({
 
     const beforeFrom = origin.balance;
     const beforeTo = destination.balance;
-    const detail =
-      origin.currency === destination.currency
-        ? `${formatMoney(amountValue, origin.currency === "USD" ? "USD" : "NIO")}`
-        : `${formatMoney(amountValue, origin.currency === "USD" ? "USD" : "NIO")} y llegan ${formatMoney(
-            arrives,
-            destination.currency === "USD" ? "USD" : "NIO",
-          )}`;
+    const detail = `${formatMoney(amountValue, "NIO")} y llegan ${formatMoney(arrives, "NIO")}`;
     const after =
       beforeFrom !== null && beforeTo !== null
-        ? `\n\n${origin.name} queda en ${formatMoney(beforeFrom - amountValue, origin.currency === "USD" ? "USD" : "NIO")} y ${destination.name} en ${formatMoney(
+        ? `\n\n${origin.name} queda en ${formatMoney(beforeFrom - amountValue, "NIO")} y ${destination.name} en ${formatMoney(
             beforeTo + arrives,
-            destination.currency === "USD" ? "USD" : "NIO",
+            "NIO",
           )}.`
         : "";
 
@@ -335,7 +319,7 @@ function TransferPanel({
               id="transfer-amount"
               className={field}
               inputMode="decimal"
-              placeholder={origin?.currency === "USD" ? "100.00" : "1000.00"}
+              placeholder="1000.00"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
@@ -370,7 +354,7 @@ function TransferPanel({
 
         {preview.amountIn !== null ? (
           <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.875rem] text-ink">
-            Van a llegar <strong>{formatMoney(preview.amountIn, destination?.currency === "USD" ? "USD" : "NIO")}</strong> a{" "}
+            Van a llegar <strong>{formatMoney(preview.amountIn, "NIO")}</strong> a{" "}
             {destination?.name}.
           </p>
         ) : preview.message ? (
@@ -411,15 +395,17 @@ function TransferHistory({
       hint="Se anulan con contra-asiento y motivo: no se borra nada, y el arqueo de la caja vuelve a cuadrar."
     >
       <ul className="space-y-3">
-        {transfers.map((transfer) => (
-          <TransferItem
-            key={transfer.id}
-            transfer={transfer}
-            canManage={canManage}
-            onNotice={onNotice}
-            onDone={onDone}
-          />
-        ))}
+        {transfers
+          .filter((transfer) => transfer.currencyOut === "NIO" && transfer.currencyIn === "NIO")
+          .map((transfer) => (
+            <TransferItem
+              key={transfer.id}
+              transfer={transfer}
+              canManage={canManage}
+              onNotice={onNotice}
+              onDone={onDone}
+            />
+          ))}
       </ul>
     </Panel>
   );
@@ -440,8 +426,9 @@ function TransferItem({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const outCurrency = transfer.currencyOut === "USD" ? "USD" : "NIO";
-  const inCurrency = transfer.currencyIn === "USD" ? "USD" : "NIO";
+  // Solo transferencias en córdobas se muestran.
+  const outCurrency = "NIO";
+  const inCurrency = "NIO";
 
   async function voidIt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -548,13 +535,19 @@ function AccountsPanel({
 }) {
   const [creating, setCreating] = useState(false);
 
+  // Solo se muestran cuentas de tipo "caja fuerte": los tipos de cuenta
+  // (banco, billetera) quedan ocultos de toda la aplicación.
+  const cuentas = state.accounts.filter(
+    (account) => account.accountType === "caja_fuerte" && account.currency === "NIO",
+  );
+
   return (
     <Panel
       title="Cuentas donde entra la plata"
-      hint="Caja fuerte, banco o billetera. Se apagan, no se borran: los movimientos viejos siguen apuntando a su cuenta."
+      hint="Caja fuerte en córdobas. Se apagan, no se borran: los movimientos viejos siguen apuntando a su cuenta."
     >
       <ul className="space-y-3">
-        {state.accounts.map((account) => (
+        {cuentas.map((account) => (
           <AccountItem
             key={account.id}
             account={account}
@@ -662,7 +655,7 @@ function AccountItem({
             {account.isActive ? "" : " · apagada"}
           </p>
           <p className="text-[0.8125rem] text-fog">
-            {accountTypeLabel(account.accountType)} · {currencyLabel(account.currency)}
+            {currencyLabel(account.currency)}
             {account.bankName ? ` · ${account.bankName}` : ""}
             {account.accountNumber ? ` · ${account.accountNumber}` : ""}
           </p>
@@ -710,10 +703,7 @@ function AccountForm({
   onDone: () => void;
 }) {
   const [name, setName] = useState(account?.name ?? "");
-  const [accountType, setAccountType] = useState(account?.accountType ?? "caja_fuerte");
   const [currency, setCurrency] = useState(account?.currency ?? "NIO");
-  const [bankName, setBankName] = useState(account?.bankName ?? "");
-  const [accountNumber, setAccountNumber] = useState(account?.accountNumber ?? "");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -729,10 +719,10 @@ function AccountForm({
           action: "save_account",
           id: account?.id ?? null,
           name,
-          accountType,
+          accountType: "caja_fuerte",
           currency,
-          bankName: bankName.trim() ? bankName.trim() : null,
-          accountNumber: accountNumber.trim() ? accountNumber.trim() : null,
+          bankName: null,
+          accountNumber: null,
           displayOrder: account?.displayOrder ?? 100,
           isActive: account?.isActive ?? true,
         }),
@@ -773,42 +763,14 @@ function AccountForm({
           />
         </div>
         <div className="space-y-1">
-          <label className={label}>Tipo</label>
-          <select className={field} value={accountType} onChange={(event) => setAccountType(event.target.value)}>
-            <option value="caja_fuerte">Caja fuerte</option>
-            <option value="banco">Banco</option>
-            <option value="billetera">Billetera</option>
-          </select>
-        </div>
-        <div className="space-y-1">
           <label className={label}>Moneda</label>
           <select className={field} value={currency} onChange={(event) => setCurrency(event.target.value)}>
             <option value="NIO">Córdobas</option>
-            <option value="USD">Dólares</option>
           </select>
-        </div>
-        <div className="space-y-1">
-          <label className={label}>Banco o billetera</label>
-          <input
-            className={field}
-            value={bankName}
-            onChange={(event) => setBankName(event.target.value)}
-            placeholder="BAC, BANPRO, Tigo Money…"
-          />
-        </div>
-        <div className="space-y-1 sm:col-span-2">
-          <label className={label}>Número de cuenta</label>
-          <input
-            className={field}
-            value={accountNumber}
-            onChange={(event) => setAccountNumber(event.target.value)}
-            placeholder="Opcional"
-          />
         </div>
       </div>
       <p className="text-[0.8125rem] text-fog">
-        La moneda de una cuenta con movimientos no se puede cambiar: cambiaría el significado de su
-        historial. El saldo no se escribe acá; se mueve con cobros, gastos y transferencias.
+        Caja fuerte en córdobas. El saldo no se escribe acá; se mueve con cobros, gastos y transferencias.
       </p>
       <Button type="submit" disabled={busy || name.trim().length < 2}>
         <Wallet className="size-4" aria-hidden="true" />
@@ -969,8 +931,6 @@ function MethodForm({
           <label className={label}>Moneda</label>
           <select className={field} value={currency} onChange={(event) => setCurrency(event.target.value)}>
             <option value="NIO">Córdobas</option>
-            <option value="USD">Dólares</option>
-            <option value="BOTH">Las dos</option>
           </select>
         </div>
         <div className="space-y-1">

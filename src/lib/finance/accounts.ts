@@ -547,7 +547,8 @@ export function accountsErrorMessage(code: string | null | undefined): string {
 
 /** Cuentas activas, en el orden en que se muestran. */
 export function activeAccounts(state: AccountsState): FinanceAccount[] {
-  return state.accounts.filter((account) => account.isActive);
+  // Solo cuentas en córdobas: la app no usa ni muestra cuentas en dólares.
+  return state.accounts.filter((account) => account.isActive && account.currency === "NIO");
 }
 
 /** Suma de saldos por moneda, sólo sobre cuentas activas y con saldo visible. */

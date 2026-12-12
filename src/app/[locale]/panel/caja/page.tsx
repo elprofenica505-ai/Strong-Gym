@@ -4,7 +4,7 @@ import { readFinance } from "@/lib/finance/read-result";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CashPanel } from "@/components/admin/cash-panel";
-import { canPrefillExpected } from "@/lib/finance/cash-session";
+import { canApproveCash, canPrefillExpected } from "@/lib/finance/cash-session";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import {
@@ -107,6 +107,8 @@ export default async function CajaPage({
   // «Usar lo esperado» sólo para administración con segundo factor: rellenar
   // el arqueo esconde un faltante. El cajero escribe lo que contó.
   const fillExpected = !isDemo && canPrefillExpected(user?.role) && user?.mfa === "ok";
+  // Aprobación de cierres: sólo administración con segundo factor.
+  const approveCash = !isDemo && canApproveCash(user?.role) && user?.mfa === "ok";
 
   const paymentMethodNames = Object.fromEntries(
     paymentMethods.map((m) => [m.id, m.nameEs]),
@@ -129,6 +131,7 @@ export default async function CajaPage({
       permissions={permissions}
       voids={voids}
       canPrefillExpected={fillExpected}
+      canApprove={approveCash}
     />
   );
 }

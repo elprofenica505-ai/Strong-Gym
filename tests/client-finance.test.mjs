@@ -20,11 +20,12 @@ function show(value=finance(),props={}) {
   return render(React.createElement(ClientFinanceSummary,{detail:detail(value),pending:false,stale:false,disabled:false,retry(){},...props}));
 }
 
-test('ficha: mantiene cuatro valores separados y totales cobrados distintos del saldo',()=>{
+test('ficha: mantiene valores en córdobas y totales cobrados distintos del saldo',()=>{
   show();
-  for(const text of ['Crédito NIO: C$ 100.00','Deuda NIO: C$ 20.00','Crédito USD: US$ 7.00','Deuda USD: US$ 3.00','Córdobas: C$ 453.00 · 46 cobros','Dólares: US$ 2.00 · 1 cobro'])
+  for(const text of ['Crédito NIO: C$ 100.00','Deuda NIO: C$ 20.00','Córdobas: C$ 453.00 · 46 cobros'])
     assert.ok(screen.getByText(text));
   assert.equal(screen.queryByText(/C\$ 80.00/),null);
+  assert.equal(screen.queryByText(/Dólares:/),null);
   assert.ok(screen.getByText(/No es el saldo del cliente ni el dinero disponible en Caja/));
   assert.ok(screen.getByText(/no abonan deudas, crean crédito ni renuevan planes/));
 });
@@ -40,10 +41,10 @@ test('ficha: registro explícito de cuatro ceros sí se distingue de ausencia',(
   assert.ok(screen.getByText('Crédito NIO: C$ 0.00'));
   assert.equal(screen.queryByText(/sin registro de saldo/),null);
 });
-test('ficha: saldo neto legado informa alcance NIO, sin inventar USD ni compensar',()=>{
+test('ficha: saldo neto legado informa alcance en córdobas, sin inventar USD ni compensar',()=>{
   show({...finance(),layout:'repository',balance_nio:-23,balances:null});
   assert.ok(screen.getByText(/Saldo legado de cuenta vinculada: C\$ -23.00/));
-  assert.ok(screen.getByText(/no informa saldos separados en USD/));
+  assert.ok(screen.getByText(/Este modelo sólo registra un saldo neto en córdobas/));
   assert.equal(screen.queryByText(/Crédito USD:/),null);
 });
 for(const bad of [undefined,null,{}, {...finance(),client_id:'another'}, {...finance(),profile_id:'another'},
@@ -79,7 +80,7 @@ test('ficha: esquema desconocido no promete saldo ni totales cero',()=>{
 const payment=()=>({id,amount:12,currency:'USD',status:'pending',concept:'EJEMPLO',occurred_at:'2026-10-18T01:00:00Z'});
 test('historial: muestra estado y fecha Managua sin interpretar pendiente como pagado',()=>{
   render(React.createElement(ClientIncomeHistory,{detail:{...detail(),payments:[payment()]},pending:false,stale:false}));
-  assert.ok(screen.getByText('USD 12.00 · EJEMPLO'));
+  assert.ok(screen.getByText('NIO 12.00 · EJEMPLO'));
   assert.ok(screen.getByText(/17 oct 2026.*Pendiente/));
   assert.ok(screen.getByText(/Incluye estados no completados/));
 });

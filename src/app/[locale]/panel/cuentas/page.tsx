@@ -13,6 +13,7 @@ import {
 } from "@/lib/data/queries";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { formatMoney } from "@/lib/finance/format-money";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 
 export async function generateMetadata({
   params,
@@ -75,8 +76,6 @@ export default async function CuentasPage({
     );
   const rows = result.data;
   const totalOwed = rows.reduce((acc, r) => acc + r.totalOwedNio, 0);
-  const hasSplit = rows.some((r) => r.totalOwedUsd !== undefined);
-  const totalOwedUsd = rows.reduce((acc, r) => acc + (r.totalOwedUsd ?? 0), 0);
   const ages = rows.flatMap((r) =>
     r.daysOverdue === null ? [] : [r.daysOverdue],
   );
@@ -110,20 +109,15 @@ export default async function CuentasPage({
         />
       </div>
 
-      {hasSplit && (
-        <Stat
-          label="Deuda informada USD · sin convertir"
-          value={formatMoney(totalOwedUsd, "USD")}
-        />
-      )}
       <p className="text-sm text-fog">
         Montos informados por la base, sin compensar créditos ni convertir entre
         monedas. Si no hay vencimiento o factura, no se inventan días de mora.
       </p>
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line bg-card py-12 text-center text-[0.875rem] text-fog">
-          No hay deudas informadas en esta consulta.
-        </p>
+        <AdminEmpty
+          text="No hay deudas informadas en esta consulta. Se cargan desde la ficha de cada cliente."
+          cta={{ href: `/${locale}/panel/clientes`, label: "Ir a Clientes" }}
+        />
       ) : (
         <ul className="space-y-2.5">
           {rows.map((r) => (
@@ -163,11 +157,6 @@ export default async function CuentasPage({
                 <p className="font-mono text-[1.0625rem] font-semibold text-brand tabular-nums">
                   {formatMoney(r.totalOwedNio)}
                 </p>
-                {r.totalOwedUsd !== undefined && (
-                  <p className="font-mono text-brand">
-                    {formatMoney(r.totalOwedUsd, "USD")}
-                  </p>
-                )}
                 <p className="mt-0.5 text-[0.6875rem] text-fog">
                   Vence: {r.oldestDue ?? "—"}
                 </p>

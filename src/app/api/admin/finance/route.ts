@@ -62,7 +62,7 @@ const messages: Record<string, string> = {
   CASH_RECEIPT_UNCONFIRMED:
     "El cobro quedó sin confirmar el efectivo. Revisá el historial antes de repetir: no se guardó un comprobante completo.",
   PLAN_NOT_COMBINABLE:
-    "Boxeo se cobra solo, sin productos, porque su tarifa está en dólares. Quitá los productos; no se registró el cobro.",
+    "Boxeo se cobra solo, sin productos, porque es un cobro de servicio. Quitá los productos; no se registró el cobro.",
 };
 function failure(error: { code?: string; message?: string }) {
   const code = /^[A-Z0-9]{5,12}$/.test(error.code ?? "")
