@@ -274,10 +274,8 @@ export interface CashRequest {
   action: CashAction;
   requestId: string;
   openNio?: number;
-  openUsd?: number;
   sessionId?: string;
   countedNio?: number;
-  countedUsd?: number;
   notes?: string;
 }
 
@@ -297,7 +295,6 @@ export const cashRequestSchema = z.discriminatedUnion("action", [
     action: z.literal("open"),
     requestId: z.string().uuid(),
     openNio: amountField.default(0),
-    openUsd: amountField.default(0),
     notes: notesField,
   }),
   z.object({
@@ -305,7 +302,6 @@ export const cashRequestSchema = z.discriminatedUnion("action", [
     requestId: z.string().uuid(),
     sessionId: z.string().uuid(),
     countedNio: amountField,
-    countedUsd: amountField,
     notes: notesField,
   }),
   z.object({
@@ -403,23 +399,13 @@ export const CLOSE_SUCCESS_BALANCED =
   "Operación exitosa, gracias por tus servicios, Bendiciones!";
 
 /** Lo que se muestra cuando se guardó el cierre pero el arqueo no cuadró. */
-export function closeSavedWithDifference(input: {
-  nio: number;
-  usd: number;
-}): string {
+export function closeSavedWithDifference(input: { nio: number }): string {
   const partes: string[] = [];
   if (input.nio !== 0) {
     partes.push(
       input.nio < 0
         ? `faltaron ${formatAmount(Math.abs(input.nio))} en córdobas`
         : `sobraron ${formatAmount(input.nio)} en córdobas`,
-    );
-  }
-  if (input.usd !== 0) {
-    partes.push(
-      input.usd < 0
-        ? `faltaron ${formatAmount(Math.abs(input.usd), "USD")} en dólares`
-        : `sobraron ${formatAmount(input.usd, "USD")} en dólares`,
     );
   }
   return `Arqueo guardado con diferencia: ${partes.join(" y ")}. El motivo quedó escrito y la diferencia se ve en «Últimos cierres».`;
@@ -454,19 +440,18 @@ export type CloseCheck =
     };
 
 export function checkClose(input: {
-  expected: { nio: number; usd: number };
-  counted: { nio: number; usd: number };
+  expected: { nio: number };
+  counted: { nio: number };
   notes: string;
 }): CloseCheck {
   const differenceNio = cashDifference(input.expected.nio, input.counted.nio);
-  const differenceUsd = cashDifference(input.expected.usd, input.counted.usd);
-  const balanced = differenceNio === 0 && differenceUsd === 0;
+  const balanced = differenceNio === 0;
   if (!balanced && input.notes.trim() === "") {
-    return { status: "needs_reason", differenceNio, differenceUsd };
+    return { status: "needs_reason", differenceNio, differenceUsd: 0 };
   }
   const problem = cashNotesProblem(input.notes, !balanced);
   if (problem) return { status: "invalid", message: problem };
-  return { status: "ready", differenceNio, differenceUsd, balanced };
+  return { status: "ready", differenceNio, differenceUsd: 0, balanced };
 }
 
 /** Motivo de cierre: obligatorio cuando el arqueo no cuadra. */

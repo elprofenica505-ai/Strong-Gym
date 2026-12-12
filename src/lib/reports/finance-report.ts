@@ -276,7 +276,6 @@ export interface ExportTotals {
   netNio: number;
   commissionNio: number;
   pendingDebtNio: number;
-  pendingDebtUsd: number;
 }
 
 export function totalsFor(rows: LedgerRow[], pending: PendingClient[], fromDay: string, toDay: string): ExportTotals {
@@ -292,7 +291,6 @@ export function totalsFor(rows: LedgerRow[], pending: PendingClient[], fromDay: 
     netNio: cents(incomeNio - expenseNio),
     commissionNio: cents(done.reduce((a, r) => a + r.commissionNio, 0)),
     pendingDebtNio: cents(pending.reduce((a, p) => a + p.balance.debtNio, 0)),
-    pendingDebtUsd: cents(pending.reduce((a, p) => a + p.balance.debtUsd, 0)),
   };
 }
 

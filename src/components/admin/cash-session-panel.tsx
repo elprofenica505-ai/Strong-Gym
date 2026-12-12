@@ -221,7 +221,6 @@ export function CashSessionPanel({
       action: "open",
       requestId: crypto.randomUUID(),
       openNio: nio.value,
-      openUsd: 0,
       notes: openNotes.trim().slice(0, CASH_NOTES_MAX),
     });
     setBusy(null);
@@ -248,14 +247,14 @@ export function CashSessionPanel({
 
     // Primer paso: ¿cuadra o no? Sólo acá —al tocar «Cerrar caja»— se decide.
     const check = checkClose({
-      expected: { nio: expectedNio, usd: 0 },
-      counted: { nio: countedNioValue.value, usd: 0 },
+      expected: { nio: expectedNio },
+      counted: { nio: countedNioValue.value },
       notes: closeNotes,
     });
     if (check.status === "invalid") return setFormError(check.message);
     if (check.status === "needs_reason") {
       // No cuadró: se abre el panel rojo y el motivo. Todavía no se guardó nada.
-      setCloseBlocked({ nio: check.differenceNio, usd: check.differenceUsd });
+      setCloseBlocked({ nio: check.differenceNio, usd: 0 });
       requestAnimationFrame(() => reasonRef.current?.focus());
       return;
     }
@@ -267,7 +266,6 @@ export function CashSessionPanel({
       requestId: crypto.randomUUID(),
       sessionId: openSession.id,
       countedNio: countedNioValue.value,
-      countedUsd: 0,
       notes: closeNotes.trim().slice(0, CASH_NOTES_MAX),
     });
     setBusy(null);
@@ -279,7 +277,7 @@ export function CashSessionPanel({
       setNotice(CLOSE_SUCCESS_BALANCED);
     } else {
       setNoticeTone("warn");
-      setNotice(closeSavedWithDifference({ nio: check.differenceNio, usd: 0 }));
+      setNotice(closeSavedWithDifference({ nio: check.differenceNio }));
     }
     refresh();
   }

@@ -92,12 +92,14 @@ export async function POST(request: Request) {
   if (!supabase) return reply({ code: "DEMO", message: "La caja solo funciona con Supabase conectado." }, 503);
 
   const data = parsed.data;
+  // USD oculto: la UI no manda ni muestra dólares. Las RPCs conservan su
+  // firma (numeric, numeric), así que se pasa 0 fijo — sin exponer USD.
   const result =
     data.action === "open"
       ? await supabase.rpc("finance_cash_open", {
           p_request: data.requestId,
           p_open_nio: data.openNio ?? 0,
-          p_open_usd: data.openUsd ?? 0,
+          p_open_usd: 0,
           p_notes: data.notes ?? "",
         })
       : data.action === "close"
@@ -105,7 +107,7 @@ export async function POST(request: Request) {
             p_request: data.requestId,
             p_session: data.sessionId,
             p_counted_nio: data.countedNio,
-            p_counted_usd: data.countedUsd,
+            p_counted_usd: 0,
             p_notes: data.notes ?? "",
           })
         : await supabase.rpc("finance_cash_approve", {
