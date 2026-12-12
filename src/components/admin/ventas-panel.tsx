@@ -122,7 +122,10 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
     });
     setAccionId(null);
     if (err) {
-      setError(labels.error);
+      // Mostrar el error real de Supabase (code + message) para diagnosticar
+      // por qué no aplica la confirmación, en vez de un mensaje genérico.
+      console.error("[ventas] confirmar falló", orden.public_id, err);
+      setError(`${labels.error} — ${err.code ?? ""} ${err.message ?? ""}`.trim());
       cargar();
       return;
     }
