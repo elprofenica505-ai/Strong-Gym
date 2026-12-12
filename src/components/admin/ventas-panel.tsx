@@ -67,7 +67,9 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
   const { latest, count, clear } = useOrdenesAlertas();
 
   const cargar = useCallback(async () => {
-    setError(null);
+    // No borrar el error aquí: confirmar/rechazar lo setean y luego recargan
+    // el listado. Si cargar() lo resetea, el error real de la RPC nunca se
+    // muestra. El error se limpia al entrar en confirmar/rechazar.
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setError(labels.error);
