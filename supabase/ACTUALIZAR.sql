@@ -2112,3 +2112,2197 @@ do $$ declare f record; signature text; begin
 end $$;
 notify pgrst, 'reload schema';
 commit;
+
+
+-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00100-00107)
+-- 00100 · Embudo de ventas: leads de captación (portada, asistente, panel).
+--
+-- Objetivo: que «la página venda desde el primer momento» — el formulario de
+-- clase de prueba de la portada, el asistente web y el personal guardan
+-- interesados en UNA tabla con pipeline de estados, sin duplicar por teléfono
+-- y con fecha de seguimiento para el equipo.
+--
+-- Decisiones:
+-- * `embudo_guardar_lead` es **idempotente por teléfono**: dos envíos del
+--   mismo número producen UN solo lead (upsert atómico por índice único). Si
+--   el lead existente estaba «descartado», vuelve a «nuevo» (reapertura).
+-- * El teléfono se guarda **sólo con dígitos** (normaliza el RPC); rechaza
+--   números de menos de 6 o más de 20 dígitos.
+-- * Escritura SÓLO por RPC security definer: ni anon ni authenticated hacen
+--   insert/update directo de la tabla. Lectura por RLS: sólo personal con MFA
+--   (`crm_is_staff()`). El formulario público pasa por la API, que aplica
+--   límite de abuso por IP (00098) antes de llegar acá.
+-- * Defensa extra en el propio RPC: `rate_limit_lead` limita cada teléfono a
+--   3 altas por hora, aunque alguien llame al RPC directo.
+-- * `embudo_marcar` cambia estado/fecha/notas desde el panel, con la misma
+--   guardia de personal.
+-- * `source` admite 'asistente' desde el día uno (el módulo ARM lo usará).
+-- * `next_follow_up` es la base del badge «seguimiento pendiente» del panel.
+--
+-- Reversión:
+--   drop function public.embudo_guardar_lead(text,text,text,text,text,text);
+--   drop function public.embudo_marcar(uuid,text,date,text,boolean);
+--   drop table public.embudo_leads;
+
+begin;
+set local lock_timeout = '5s';
+
+create table if not exists public.embudo_leads (
+  id              uuid primary key default gen_random_uuid(),
+  full_name       text not null check (char_length(full_name) between 2 and 120),
+  phone           text not null check (char_length(phone) between 6 and 20),
+  email           text check (email is null or char_length(email) between 3 and 180),
+  source          text not null default 'landing'
+                    check (source in ('landing', 'whatsapp', 'manual', 'asistente')),
+  interest        text check (interest is null or char_length(interest) <= 120),
+  status          text not null default 'nuevo'
+                    check (status in ('nuevo', 'contactado', 'interesado', 'visitado', 'cliente', 'descartado')),
+  notes           text not null default '',
+  next_follow_up  date,
+  locale          text not null default 'es' check (locale in ('es', 'en')),
+  created_by      uuid references public.profiles (id) on delete set null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+comment on table public.embudo_leads is
+  'Interesados capturados (portada/asistente/manual). Idempotentes por teléfono.';
+comment on column public.embudo_leads.status is
+  'Pipeline: nuevo → contactado → interesado → visitado → cliente (o descartado).';
+comment on column public.embudo_leads.next_follow_up is
+  'Fecha comprometida de seguimiento; NULL = sin pendiente.';
+
+-- Un teléfono = un lead. Además hace que el upsert del RPC sea atómico.
+create unique index if not exists embudo_leads_phone_uniq
+  on public.embudo_leads (phone);
+
+create index if not exists embudo_leads_estado_idx
+  on public.embudo_leads (status, next_follow_up);
+create index if not exists embudo_leads_creado_idx
+  on public.embudo_leads (created_at desc);
+
+-- ------------------------------------------------------------ RLS
+alter table public.embudo_leads enable row level security;
+
+-- Sólo el personal (con MFA) ve los leads. Nadie escribe directo: la
+-- escritura vive en los RPC (definer) que validan por su cuenta.
+drop policy if exists embudo_leads_personal_leer on public.embudo_leads;
+create policy embudo_leads_personal_leer on public.embudo_leads
+  for select to authenticated
+  using (public.crm_is_staff());
+
+revoke all on public.embudo_leads from anon, authenticated;
+grant select on public.embudo_leads to authenticated;
+
+-- ------------------------------------------------------------ RPC pública
+/**
+ * Alta (o reapertura) de un lead. Idempotente por teléfono.
+ * La llama la API del formulario con límite por IP; también puede llamarla
+ * el asistente. `p_source` decide la procedencia del lead.
+ */
+create or replace function public.embudo_guardar_lead(
+  p_full_name text,
+  p_phone     text,
+  p_email     text default null,
+  p_source    text default 'landing',
+  p_interest  text default null,
+  p_locale    text default 'es'
+) returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '3s'
+as $$
+declare
+  v_name    text := nullif(trim(coalesce(p_full_name, '')), '');
+  v_phone   text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  v_email   text := nullif(trim(coalesce(p_email, '')), '');
+  v_source  text := case when p_source in ('landing', 'whatsapp', 'manual', 'asistente')
+                         then p_source else 'landing' end;
+  v_locale  text := case when p_locale in ('es', 'en') then p_locale else 'es' end;
+  v_interest text := nullif(left(trim(coalesce(p_interest, '')), 120), '');
+  v_id      uuid;
+begin
+  if v_name is null or char_length(v_name) < 2 or char_length(v_name) > 120 then
+    raise exception 'CONTACTO_INVALIDO';
+  end if;
+  if char_length(v_phone) < 6 or char_length(v_phone) > 20 then
+    raise exception 'CONTACTO_INVALIDO';
+  end if;
+  if v_email is not null and v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    v_email := null;
+  end if;
+
+  -- Aunque alguien llegue al RPC directo (sin pasar por la API), cada
+  -- teléfono sólo puede dar de alta 3 veces por hora.
+  if (select coalesce(
+        (public.rate_limit_hit(
+           'embudo_lead',
+           md5(v_phone),
+           3, 3600
+        ) ->> 'allowed')::boolean, false)) is not true then
+    raise exception 'RATE_LIMIT';
+  end if;
+
+  insert into public.embudo_leads
+    (full_name, phone, email, source, interest, locale)
+  values
+    (v_name, v_phone, v_email, v_source, v_interest, v_locale)
+  on conflict (phone) do update set
+    full_name       = excluded.full_name,
+    email           = coalesce(excluded.email, public.embudo_leads.email),
+    interest        = coalesce(excluded.interest, public.embudo_leads.interest),
+    locale          = excluded.locale,
+    -- Un descartado que vuelve a escribir reingresa al pipeline.
+    status          = case when public.embudo_leads.status = 'descartado'
+                           then 'nuevo' else public.embudo_leads.status end,
+    updated_at      = now()
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+
+-- ------------------------------------------------------------ RPC de panel
+/**
+ * Cambia el estado (y opcionalmente fecha de seguimiento y notas) de un lead.
+ * Sólo personal con MFA; el validador de estado vive acá, no en el cliente.
+ */
+create or replace function public.embudo_marcar(
+  p_id                uuid,
+  p_status            text,
+  p_next_follow_up    date default null,
+  p_notes             text default null,
+  p_clear_follow_up   boolean default false
+) returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '3s'
+as $$
+begin
+  if not public.crm_is_staff() then
+    raise exception 'AUTH';
+  end if;
+  if p_status not in ('nuevo', 'contactado', 'interesado', 'visitado', 'cliente', 'descartado') then
+    raise exception 'ESTADO_INVALIDO';
+  end if;
+  if not exists (select 1 from public.embudo_leads where id = p_id) then
+    raise exception 'LEAD_NO_ENCONTRADO';
+  end if;
+
+  update public.embudo_leads
+     set status         = p_status,
+         next_follow_up = case
+                            when p_clear_follow_up then null
+                            else coalesce(p_next_follow_up, next_follow_up)
+                          end,
+         notes          = coalesce(p_notes, notes),
+         updated_at     = now()
+   where id = p_id;
+end;
+$$;
+
+-- ------------------------------------------------------------ Grants
+-- El formulario público (anon) sólo puede dar de alta leads vía el RPC; la
+-- lectura de la tabla nunca. `embudo_marcar` es sólo para el panel.
+revoke all on function public.embudo_guardar_lead(text,text,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.embudo_guardar_lead(text,text,text,text,text,text)
+  to anon, authenticated;
+
+revoke all on function public.embudo_marcar(uuid,text,date,text,boolean)
+  from public, anon;
+grant execute on function public.embudo_marcar(uuid,text,date,text,boolean)
+  to authenticated;
+
+notify pgrst, 'reload schema';
+
+commit;
+
+
+-- 00101 · Asistente ARM: canal interno de conversación («empleado virtual»).
+--
+-- Adaptado de la referencia del proyecto derivado, RECREADO para este repo:
+-- numeración propia, sin dependencias ajenas y con base de conocimiento
+-- editable desde el panel (la referencia la tenía en código).
+--
+-- Canales (interruptores en arm_channels):
+--   · 'interno'  → burbuja de chat en la web pública. NACE APAGADO: el dueño
+--                  lo enciende desde el panel cuando quiera.
+--   · 'whatsapp' / 'correo' → apagados, reservados (candado natural: sólo se
+--                  activan tras la firma con Meta).
+-- Nada de esto envía mensajes hacia afuera: sólo conversa con quien escribe
+-- primero y deja el recado en la bandeja del panel.
+--
+-- Seguridad:
+--   · Escritura SÓLO por RPC security definer (nadie inserta directo, ni el
+--     personal: responde por arm_responder_staff).
+--   · Lectura por RLS: personal (crm_is_staff + MFA) ve la bandeja; un socio
+--     únicamente su hilo; el visitante anónimo sólo por RPC con su token
+--     (uuid inadivinable, sin enumeración).
+--   · Canal apagado = GET devuelve enabled:false y el POST de mensajes
+--     responde CANAL_APAGADO.
+--   · Conocimiento/ajustes se leen por RPC anónimo (el bot) y se editan sólo
+--     con rol admin (is_admin + MFA).
+--   · Sin PII en el endpoint público: sólo mensajes y contacto de SU hilo.
+--   · Nunca inventa precios ni horarios: responde del conocimiento
+--     configurado o del texto de reserva («el equipo confirmará»).
+--
+-- Reversión:
+--   drop function public.arm_hilo_visitante(uuid,text);
+--   drop function public.arm_enviar_visitante(uuid,text);
+--   drop function public.arm_responder_asistente(uuid,text);
+--   drop function public.arm_historial(uuid,integer);
+--   drop function public.arm_marcar_leida_visitante(uuid);
+--   drop function public.arm_marcar_leida_staff(uuid);
+--   drop function public.arm_anotar_contacto(uuid,text,text);
+--   drop function public.arm_vincular_contacto(uuid,text,text,text);
+--   drop function public.arm_responder_staff(uuid,text);
+--   drop function public.arm_cerrar_hilo(uuid,boolean);
+--   drop function public.arm_set_channel(boolean,text);
+--   drop function public.arm_save_knowledge(uuid,text,text,text,boolean,integer);
+--   drop function public.arm_delete_knowledge(uuid);
+--   drop function public.arm_save_settings(text,text,text,text,text,text,text);
+--   drop function public.arm_conocimiento();
+--   drop function public.arm_ajustes();
+--   drop table public.arm_messages; drop table public.arm_threads;
+--   drop table public.arm_knowledge; drop table public.arm_settings;
+--   drop table public.arm_channels;
+
+begin;
+set local lock_timeout = '5s';
+
+do $$ begin
+  if to_regclass('public.embudo_leads') is null
+     or to_regprocedure('public.embudo_guardar_lead(text,text,text,text,text,text)') is null
+     or to_regprocedure('public.crm_is_staff()') is null
+     or to_regprocedure('public.is_admin()') is null
+     or to_regprocedure('public.rate_limit_hit(text,text,integer,integer)') is null
+     or to_regclass('public.gym_clients') is null then
+    raise exception 'ARM_00101_PREREQUISITE_MISSING';
+  end if;
+end $$;
+
+-- ------------------------------------------------------------ 1. canales
+create table if not exists public.arm_channels (
+  channel    text primary key check (channel in ('interno', 'whatsapp', 'correo')),
+  enabled    boolean not null default false,
+  note       text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+insert into public.arm_channels (channel, enabled, note) values
+  ('interno',  false, 'Burbuja de chat en la web. Se enciende desde el panel.'),
+  ('whatsapp', false, 'Se activa tras la firma, con la Meta Business del gimnasio.'),
+  ('correo',   false, 'Canal reservado para una fase futura.')
+on conflict (channel) do nothing;
+
+-- ------------------------------------------------------------ 2. hilos
+create table if not exists public.arm_threads (
+  id              uuid primary key default gen_random_uuid(),
+  channel         text not null default 'interno' references public.arm_channels (channel),
+  locale          text not null default 'es' check (locale in ('es', 'en')),
+  status          text not null default 'abierta' check (status in ('abierta', 'cerrada')),
+  visitor_token   uuid,
+  user_id         uuid,
+  full_name       text,
+  phone           text,
+  email           text,
+  lead_id         uuid references public.embudo_leads (id) on delete set null,
+  client_id       uuid references public.gym_clients (id) on delete set null,
+  staff_unread    integer not null default 0,
+  visitor_unread  integer not null default 0,
+  last_message    text,
+  last_message_at timestamptz,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  constraint arm_threads_participante
+    check (visitor_token is not null or user_id is not null)
+);
+
+create index if not exists arm_threads_bandeja_idx
+  on public.arm_threads (status, last_message_at desc nulls last);
+create index if not exists arm_threads_token_idx
+  on public.arm_threads (visitor_token) where visitor_token is not null;
+create index if not exists arm_threads_user_idx
+  on public.arm_threads (user_id) where user_id is not null;
+
+-- ------------------------------------------------------------ 3. mensajes
+create table if not exists public.arm_messages (
+  id         uuid primary key default gen_random_uuid(),
+  thread_id  uuid not null references public.arm_threads (id) on delete cascade,
+  role       text not null check (role in ('visitante', 'asistente', 'staff')),
+  text       text not null check (char_length(text) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists arm_messages_hilo_idx
+  on public.arm_messages (thread_id, created_at);
+
+-- ------------------------------------------- 4. conocimiento y ajustes
+create table if not exists public.arm_knowledge (
+  id         uuid primary key default gen_random_uuid(),
+  locale     text not null default 'es' check (locale in ('es', 'en')),
+  question   text not null check (char_length(question) between 2 and 200),
+  keywords   text not null default '',
+  answer     text not null check (char_length(answer) between 2 and 2000),
+  enabled    boolean not null default true,
+  sort       integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists arm_knowledge_busqueda_idx
+  on public.arm_knowledge (locale, enabled, sort);
+
+create table if not exists public.arm_settings (
+  id            boolean primary key default true check (id),
+  assistant_name text not null default 'ARM',
+  welcome_es    text not null default '¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?',
+  welcome_en    text not null default 'Hi! I am the Strong Fitness Gym assistant. How can I help?',
+  fallback_es   text not null default 'Eso te lo confirma el equipo por WhatsApp — no quiero darte datos imprecisos.',
+  fallback_en   text not null default 'The team will confirm that on WhatsApp — I would rather not give you wrong details.',
+  hours_es      text not null default 'Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.',
+  hours_en      text not null default 'We open 6 days a week; Monday to Friday from 6:00 AM. The team confirms the exact daily schedule on WhatsApp.',
+  updated_at    timestamptz not null default now()
+);
+
+insert into public.arm_settings (id) values (true) on conflict (id) do nothing;
+
+-- Semilla de conocimiento real del sitio (sin precios inventados):
+insert into public.arm_knowledge (locale, question, keywords, answer, sort) values
+  ('es', '¿Dónde están?', 'donde ubicacion direccion mapa kilometro', 'Estamos en el km 28½ de la Carretera Vieja a León, en Los Cedros, Villa El Carmen.', 10),
+  ('es', '¿Qué clases tienen?', 'clases boxeo zumba bailoterapia pesas gimnasio', 'Boxeo (9 clases por semana), bailoterapia, Zumba y pesas libres con máquinas modernas.', 20),
+  ('es', '¿Venden suplementos?', 'suplementos proteina creatina tienda ropa', 'Sí: proteína whey, creatina, pre-entreno, aminoácidos, ganador de masa y ropa deportiva. Precios y disponibilidad por WhatsApp.', 30),
+  ('es', '¿La primera clase es gratis?', 'gratis prueba clase prueba', 'Tu primera clase es gratis: completá el formulario de la portada y te confirmamos tu lugar por WhatsApp.', 40),
+  ('es', '¿A qué hora abren?', 'horario abren hora abre', 'Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.', 50),
+  ('en', 'Where are you?', 'where location address map', 'We are at km 28½ of the Old Road to León, in Los Cedros, Villa El Carmen.', 10),
+  ('en', 'What classes do you have?', 'classes boxing zumba dance weights gym', 'Boxing (9 classes per week), dance cardio, Zumba and free weights with modern machines.', 20),
+  ('en', 'Do you sell supplements?', 'supplements protein shop clothes', 'Yes: whey protein, creatine, pre-workout, amino acids, mass gainer and sportswear. Prices and availability on WhatsApp.', 30),
+  ('en', 'Is the first class free?', 'free trial class', 'Your first class is free: fill in the homepage form and we confirm your spot on WhatsApp.', 40),
+  ('en', 'What are your opening hours?', 'hours open schedule', 'We open 6 days a week; Monday to Friday from 6:00 AM. The team confirms the exact daily schedule on WhatsApp.', 50)
+on conflict do nothing;
+
+-- ------------------------------------------------------------ 5. RLS
+alter table public.arm_channels  enable row level security;
+alter table public.arm_threads   enable row level security;
+alter table public.arm_messages  enable row level security;
+alter table public.arm_knowledge enable row level security;
+alter table public.arm_settings  enable row level security;
+
+-- Canal: el interruptor es público (el widget decide si aparece); el cambio
+-- es sólo para administración.
+drop policy if exists arm_channels_leer on public.arm_channels;
+create policy arm_channels_leer on public.arm_channels
+  for select using (true);
+drop policy if exists arm_channels_admin on public.arm_channels;
+create policy arm_channels_admin on public.arm_channels
+  for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Bandeja: el personal ve todo; un socio sólo su hilo.
+drop policy if exists arm_threads_personal_leer on public.arm_threads;
+create policy arm_threads_personal_leer on public.arm_threads
+  for select to authenticated
+  using (public.crm_is_staff() or user_id = auth.uid());
+
+drop policy if exists arm_messages_personal_leer on public.arm_messages;
+create policy arm_messages_personal_leer on public.arm_messages
+  for select to authenticated
+  using (
+    public.crm_is_staff()
+    or exists (
+      select 1 from public.arm_threads t
+       where t.id = arm_messages.thread_id and t.user_id = auth.uid()
+    )
+  );
+
+-- Conocimiento y ajustes: sólo administración lee por tabla (el bot lee por
+-- RPC anónimo).
+drop policy if exists arm_knowledge_admin on public.arm_knowledge;
+create policy arm_knowledge_admin on public.arm_knowledge
+  for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists arm_settings_admin on public.arm_settings;
+create policy arm_settings_admin on public.arm_settings
+  for select to authenticated
+  using (public.is_admin());
+
+-- Grants (en PGlite no hay defaults de Supabase; en producción son los
+-- mismos que ya aplican. La RLS es la puerta de verdad).
+grant select on public.arm_channels to anon, authenticated;
+grant select, update on public.arm_channels to authenticated;
+grant select on public.arm_threads, public.arm_messages to authenticated;
+grant select on public.arm_knowledge, public.arm_settings to authenticated;
+
+-- ------------------------------------------------------------ 6. RPC visitante
+create or replace function public.arm_hilo_visitante(p_token uuid, p_locale text default 'es')
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_id    uuid;
+  v_locale text := case when p_locale in ('es','en') then p_locale else 'es' end;
+begin
+  if p_token is null then raise exception 'TOKEN_INVALIDO'; end if;
+  if not exists (select 1 from public.arm_channels where channel = 'interno' and enabled) then
+    raise exception 'CANAL_APAGADO';
+  end if;
+
+  if v_uid is not null then
+    update public.arm_threads
+       set user_id = v_uid, updated_at = now()
+     where visitor_token = p_token
+       and user_id is null
+       and not exists (select 1 from public.arm_threads t2 where t2.user_id = v_uid);
+
+    select id into v_id
+      from public.arm_threads
+     where user_id = v_uid
+     order by created_at
+     limit 1;
+    if v_id is null then
+      insert into public.arm_threads (channel, locale, visitor_token, user_id)
+      values ('interno', v_locale, p_token, v_uid)
+      returning id into v_id;
+    end if;
+    return v_id;
+  end if;
+
+  select id into v_id
+    from public.arm_threads
+   where visitor_token = p_token and user_id is null
+   order by created_at
+   limit 1;
+  if v_id is null then
+    insert into public.arm_threads (channel, locale, visitor_token)
+    values ('interno', v_locale, p_token)
+    returning id into v_id;
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.arm_enviar_visitante(p_token uuid, p_text text)
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_thread uuid;
+  v_msg    uuid;
+  v_texto  text := trim(coalesce(p_text, ''));
+begin
+  if char_length(v_texto) < 1 or char_length(v_texto) > 1000 then
+    raise exception 'MENSAJE_INVALIDO';
+  end if;
+  -- Freno por token: aunque alguien llame al RPC directo, no puede martillar.
+  if (select coalesce(
+        (public.rate_limit_hit('arm_msg', md5(p_token::text), 30, 3600) ->> 'allowed')::boolean,
+        false)) is not true then
+    raise exception 'RATE_LIMIT';
+  end if;
+
+  select public.arm_hilo_visitante(p_token) into v_thread;
+
+  insert into public.arm_messages (thread_id, role, text)
+  values (v_thread, 'visitante', v_texto)
+  returning id into v_msg;
+
+  update public.arm_threads
+     set last_message = left(v_texto, 160),
+         last_message_at = now(),
+         staff_unread = staff_unread + 1,
+         status = 'abierta',
+         updated_at = now()
+   where id = v_thread;
+
+  return v_msg;
+end;
+$$;
+
+create or replace function public.arm_responder_asistente(p_token uuid, p_text text)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_thread public.arm_threads;
+  v_texto  text := trim(coalesce(p_text, ''));
+begin
+  if char_length(v_texto) < 1 or char_length(v_texto) > 1000 then
+    raise exception 'MENSAJE_INVALIDO';
+  end if;
+  if not exists (select 1 from public.arm_channels where channel = 'interno' and enabled) then
+    raise exception 'CANAL_APAGADO';
+  end if;
+  select * into v_thread
+    from public.arm_threads
+   where visitor_token = p_token
+   order by created_at
+   limit 1;
+  if not found then raise exception 'HILO_NO_ENCONTRADO'; end if;
+  if v_thread.user_id is not null then return; end if; -- al socio lo atiende el personal
+
+  insert into public.arm_messages (thread_id, role, text)
+  values (v_thread.id, 'asistente', left(v_texto, 1000));
+
+  update public.arm_threads
+     set last_message = left(v_texto, 160),
+         last_message_at = now(),
+         visitor_unread = visitor_unread + 1,
+         updated_at = now()
+   where id = v_thread.id;
+end;
+$$;
+
+create or replace function public.arm_historial(p_token uuid, p_limite integer default 200)
+returns jsonb
+language sql security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'contacto', jsonb_build_object(
+      'full_name', t.full_name,
+      'phone',     t.phone,
+      'socio',     t.user_id is not null,
+      'status',    t.status
+    ),
+    'mensajes', coalesce((
+      select jsonb_agg(row_to_json(x) order by x.created_at)
+      from (
+        select m.role, m.text, m.created_at
+          from public.arm_messages m
+         where m.thread_id = t.id
+         order by m.created_at desc
+         limit greatest(least(coalesce(p_limite, 200), 500), 1)
+      ) x
+    ), '[]'::jsonb)
+  )
+  from public.arm_threads t
+  where t.visitor_token = p_token
+  order by t.created_at
+  limit 1;
+$$;
+
+create or replace function public.arm_marcar_leida_visitante(p_token uuid)
+returns void
+language sql security definer set search_path = public, pg_temp as $$
+  update public.arm_threads
+     set visitor_unread = 0, updated_at = now()
+   where visitor_token = p_token
+      or (auth.uid() is not null and user_id = auth.uid());
+$$;
+
+create or replace function public.arm_anotar_contacto(
+  p_token uuid, p_full_name text, p_phone text
+) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_nombre text := nullif(trim(coalesce(p_full_name, '')), '');
+  v_phone  text := nullif(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), '');
+begin
+  if v_phone is not null and char_length(v_phone) < 6 then v_phone := null; end if;
+  if v_nombre is null and v_phone is null then return; end if;
+  update public.arm_threads
+     set full_name = coalesce(v_nombre, full_name),
+         phone = coalesce(v_phone, phone),
+         updated_at = now()
+   where visitor_token = p_token and user_id is null;
+end;
+$$;
+
+-- Captura completa: anónimo → lead (idempotente por teléfono, source
+-- 'asistente'); socio → se enlaza su ficha si el teléfono coincide.
+create or replace function public.arm_vincular_contacto(
+  p_token uuid, p_full_name text, p_phone text, p_email text default null
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_thread public.arm_threads;
+  v_phone  text;
+  v_nombre text;
+  v_lead   uuid;
+  v_client uuid;
+begin
+  select * into v_thread
+    from public.arm_threads
+   where visitor_token = p_token or (auth.uid() is not null and user_id = auth.uid())
+   order by created_at
+   limit 1;
+  if not found then raise exception 'HILO_NO_ENCONTRADO'; end if;
+
+  v_nombre := nullif(trim(coalesce(p_full_name, '')), '');
+  v_phone  := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if v_nombre is null or char_length(v_nombre) < 2 or char_length(v_phone) < 6 then
+    raise exception 'CONTACTO_INVALIDO';
+  end if;
+
+  update public.arm_threads
+     set full_name = v_nombre, phone = v_phone, updated_at = now()
+   where id = v_thread.id;
+
+  if v_thread.user_id is null then
+    v_lead := public.embudo_guardar_lead(v_nombre, v_phone, p_email, 'asistente', 'Asistente web', v_thread.locale);
+    update public.arm_threads set lead_id = v_lead where id = v_thread.id;
+  else
+    select id into v_client
+      from public.gym_clients
+     where phone = v_phone
+     order by created_at
+     limit 1;
+    if v_client is not null then
+      update public.arm_threads set client_id = v_client where id = v_thread.id;
+    end if;
+  end if;
+
+  return jsonb_build_object('ok', true, 'lead_id', v_lead, 'client_id', v_client);
+end;
+$$;
+
+-- ------------------------------------------------------------ 7. RPC personal
+create or replace function public.arm_responder_staff(p_thread_id uuid, p_text text)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_texto text := trim(coalesce(p_text, ''));
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  if char_length(v_texto) < 1 or char_length(v_texto) > 1000 then
+    raise exception 'MENSAJE_INVALIDO';
+  end if;
+  if not exists (select 1 from public.arm_threads where id = p_thread_id) then
+    raise exception 'HILO_NO_ENCONTRADO';
+  end if;
+
+  insert into public.arm_messages (thread_id, role, text)
+  values (p_thread_id, 'staff', v_texto);
+
+  update public.arm_threads
+     set last_message = left(v_texto, 160),
+         last_message_at = now(),
+         visitor_unread = visitor_unread + 1,
+         staff_unread = 0,
+         status = 'abierta',
+         updated_at = now()
+   where id = p_thread_id;
+end;
+$$;
+
+create or replace function public.arm_cerrar_hilo(p_thread_id uuid, p_abierto boolean)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  if not exists (select 1 from public.arm_threads where id = p_thread_id) then
+    raise exception 'HILO_NO_ENCONTRADO';
+  end if;
+  update public.arm_threads
+     set status = case when p_abierto then 'abierta' else 'cerrada' end,
+         updated_at = now()
+   where id = p_thread_id;
+end;
+$$;
+
+create or replace function public.arm_marcar_leida_staff(p_thread_id uuid)
+returns void
+language sql security definer set search_path = public, pg_temp as $$
+  update public.arm_threads
+     set staff_unread = 0, updated_at = now()
+   where id = p_thread_id
+     and public.crm_is_staff();
+$$;
+
+-- ------------------------------------------- 8. RPC de configuración (admin)
+create or replace function public.arm_set_channel(p_enabled boolean, p_note text default '')
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  update public.arm_channels
+     set enabled = coalesce(p_enabled, enabled),
+         note = left(coalesce(p_note, note), 300),
+         updated_at = now()
+   where channel = 'interno';
+end;
+$$;
+
+create or replace function public.arm_save_knowledge(
+  p_id uuid, p_locale text, p_question text, p_keywords text,
+  p_answer text, p_enabled boolean, p_sort integer
+) returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_id uuid := p_id;
+  v_locale text := case when p_locale in ('es','en') then p_locale else 'es' end;
+  v_question text := nullif(trim(coalesce(p_question, '')), '');
+  v_answer text := nullif(trim(coalesce(p_answer, '')), '');
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  if v_question is null or char_length(v_question) < 2 or char_length(v_question) > 200
+     or v_answer is null or char_length(v_answer) < 2 or char_length(v_answer) > 2000 then
+    raise exception 'CONOCIMIENTO_INVALIDO';
+  end if;
+
+  if v_id is null then
+    insert into public.arm_knowledge (locale, question, keywords, answer, enabled, sort)
+    values (v_locale, v_question, left(coalesce(p_keywords, ''), 400), v_answer,
+            coalesce(p_enabled, true), coalesce(p_sort, 0))
+    returning id into v_id;
+  else
+    update public.arm_knowledge
+       set locale = v_locale,
+           question = v_question,
+           keywords = left(coalesce(p_keywords, keywords), 400),
+           answer = v_answer,
+           enabled = coalesce(p_enabled, enabled),
+           sort = coalesce(p_sort, sort),
+           updated_at = now()
+     where id = v_id;
+    if not found then raise exception 'CONOCIMIENTO_NO_ENCONTRADO'; end if;
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.arm_delete_knowledge(p_id uuid)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  delete from public.arm_knowledge where id = p_id;
+end;
+$$;
+
+create or replace function public.arm_save_settings(
+  p_assistant_name text, p_welcome_es text, p_welcome_en text,
+  p_fallback_es text, p_fallback_en text, p_hours_es text, p_hours_en text
+) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  update public.arm_settings
+     set assistant_name = coalesce(left(nullif(trim(p_assistant_name), ''), 60), assistant_name),
+         welcome_es = coalesce(left(nullif(trim(p_welcome_es), ''), 500), welcome_es),
+         welcome_en = coalesce(left(nullif(trim(p_welcome_en), ''), 500), welcome_en),
+         fallback_es = coalesce(left(nullif(trim(p_fallback_es), ''), 500), fallback_es),
+         fallback_en = coalesce(left(nullif(trim(p_fallback_en), ''), 500), fallback_en),
+         hours_es = coalesce(left(nullif(trim(p_hours_es), ''), 500), hours_es),
+         hours_en = coalesce(left(nullif(trim(p_hours_en), ''), 500), hours_en),
+         updated_at = now()
+   where id = true;
+end;
+$$;
+
+-- Lecturas del bot (anónimas, sin exponer tablas):
+create or replace function public.arm_conocimiento(p_locale text default 'es')
+returns jsonb
+language sql security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'id', id, 'question', question, 'keywords', keywords,
+      'answer', answer, 'sort', sort
+    ) order by sort, updated_at
+  ), '[]'::jsonb)
+  from public.arm_knowledge
+  where enabled
+    and locale = case when p_locale in ('es','en') then p_locale else 'es' end;
+$$;
+
+create or replace function public.arm_ajustes()
+returns jsonb
+language sql security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'assistant_name', assistant_name,
+    'welcome_es', welcome_es, 'welcome_en', welcome_en,
+    'fallback_es', fallback_es, 'fallback_en', fallback_en,
+    'hours_es', hours_es, 'hours_en', hours_en
+  )
+  from public.arm_settings
+  where id = true;
+$$;
+
+-- ------------------------------------------------------------ 9. Grants
+revoke all on function public.arm_hilo_visitante(uuid,text) from public, authenticated;
+revoke all on function public.arm_enviar_visitante(uuid,text) from public, authenticated;
+revoke all on function public.arm_responder_asistente(uuid,text) from public, authenticated;
+revoke all on function public.arm_historial(uuid,integer) from public, authenticated;
+revoke all on function public.arm_marcar_leida_visitante(uuid) from public, authenticated;
+revoke all on function public.arm_anotar_contacto(uuid,text,text) from public, authenticated;
+revoke all on function public.arm_vincular_contacto(uuid,text,text,text) from public, authenticated;
+revoke all on function public.arm_conocimiento(text) from public, authenticated;
+revoke all on function public.arm_ajustes() from public, authenticated;
+
+grant execute on function public.arm_hilo_visitante(uuid,text) to anon, authenticated;
+grant execute on function public.arm_enviar_visitante(uuid,text) to anon, authenticated;
+grant execute on function public.arm_responder_asistente(uuid,text) to anon, authenticated;
+grant execute on function public.arm_historial(uuid,integer) to anon, authenticated;
+grant execute on function public.arm_marcar_leida_visitante(uuid) to anon, authenticated;
+grant execute on function public.arm_anotar_contacto(uuid,text,text) to anon, authenticated;
+grant execute on function public.arm_vincular_contacto(uuid,text,text,text) to anon, authenticated;
+grant execute on function public.arm_conocimiento(text) to anon, authenticated;
+grant execute on function public.arm_ajustes() to anon, authenticated;
+
+revoke all on function public.arm_responder_staff(uuid,text) from public, anon;
+revoke all on function public.arm_cerrar_hilo(uuid,boolean) from public, anon;
+revoke all on function public.arm_marcar_leida_staff(uuid) from public, anon;
+revoke all on function public.arm_set_channel(boolean,text) from public, anon;
+revoke all on function public.arm_save_knowledge(uuid,text,text,text,text,boolean,integer) from public, anon;
+revoke all on function public.arm_delete_knowledge(uuid) from public, anon;
+revoke all on function public.arm_save_settings(text,text,text,text,text,text,text) from public, anon;
+
+grant execute on function public.arm_responder_staff(uuid,text) to authenticated;
+grant execute on function public.arm_cerrar_hilo(uuid,boolean) to authenticated;
+grant execute on function public.arm_marcar_leida_staff(uuid) to authenticated;
+grant execute on function public.arm_set_channel(boolean,text) to authenticated;
+grant execute on function public.arm_save_knowledge(uuid,text,text,text,text,boolean,integer) to authenticated;
+grant execute on function public.arm_delete_knowledge(uuid) to authenticated;
+grant execute on function public.arm_save_settings(text,text,text,text,text,text,text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+commit;
+
+
+-- 00102: catálogo PÚBLICO para el asistente ARM (planes + productos).
+--
+-- `products` es una tabla de personal (RLS: crm_is_staff) y `plans` expone
+-- `price`/`price_nio` autenticados. El visitante anónimo del widget
+-- necesita ver los precios comerciales reales; esta RPC `security definer`
+-- devuelve exclusivamente campos públicos — jamás costos, márgenes,
+-- atributos internos, imágenes ni PII.
+--
+-- Inmutable: no toca datos existentes ni migraciones anteriores.
+
+create or replace function public.arm_datos_publicos()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'planes', (
+      select jsonb_agg(jsonb_build_object(
+        'slug',       p.slug,
+        'name',       coalesce(p.name_es, p.name_en),
+        'price',      coalesce(p.price_nio, p.price),
+        'currency',   case when p.price_nio is not null then 'NIO' else 'USD' end,
+        'period',     p.period,
+        'is_popular', p.is_popular
+      ))
+      from (
+        select slug, name_es, name_en, price, price_nio, period, is_popular
+        from public.plans
+        where is_active = true
+        order by sort_order
+        limit 6
+      ) p
+    ),
+    'productos', (
+      select jsonb_agg(jsonb_build_object(
+        'name',      pr.name,
+        'price',     pr.price,
+        'currency',  'NIO',
+        'category',  pr.category
+      ))
+      from (
+        select name, price, category
+        from public.products
+        where status = 'activo'
+        order by category, name
+        limit 50
+      ) pr
+    )
+  );
+$$;
+
+revoke all on function public.arm_datos_publicos() from public, anon, authenticated;
+grant execute on function public.arm_datos_publicos() to anon, authenticated;
+
+
+-- 00103: amplía el conocimiento del asistente ARM a ~10 preguntas por
+-- idioma. Aditiva e idempotente: no toca datos existentes ni migraciones
+-- anteriores (00101 sigue siendo la fuente histórica). Cada inserción se
+-- guarda si no existe la pregunta, así se puede aplicar sin dobles.
+
+begin;
+set local lock_timeout = '5s';
+
+-- ------------------------------------------------- idioma español (5 nuevas)
+do $$
+begin
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'es' and question = '¿Cómo me anotaro para una clase?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('es', '¿Cómo me anotaro para una clase?',
+            'anotaro registro inscribirse apuntarme como me apunto',
+            'Agenda tu clase por WhatsApp o completá el formulario de la portada. Te confirmamos el día, la hora y el lugar para tu primera clase gratuita.',
+            60);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'es' and question = '¿Qué debo llevar a la clase?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('es', '¿Qué debo llevar a la clase?',
+            'que llevar traje ropa zapatos toalla agua',
+            'Ropa cómoda para moverte, zapatos deportivos, toalla y agua. Para boxeo lleva guantes; si no tienes, te prestamos los primeros días.',
+            70);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'es' and question = '¿Tienen entrenadores o profes?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('es', '¿Tienen entrenadores o profes?',
+            'entrenadores profes trainers coaches instructor',
+            'Sí: un equipo de entrenadores certificados en boxeo, bailoterapia y pesas, que te guían en cada clase y tu rutina.',
+            80);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'es' and question = '¿Cómo puedo pagar?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('es', '¿Cómo puedo pagar?',
+            'pagar pago metodo forma manera paga',
+            'Aceptamos transferencia, efectivo y tarjeta. Te coordinamos el pago por WhatsApp según el plan que elijas.',
+            90);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'es' and question = '¿Cómo contacto por WhatsApp?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('es', '¿Cómo contacto por WhatsApp?',
+            'whatsapp contacto llamar telefono mensaje',
+            'Escríbele por WhatsApp al equipo de Strong Gym: te responden enseguida para aclarar horarios, precios y reservar tu clase.',
+            100);
+  end if;
+end $$;
+
+-- ------------------------------------------------- idioma inglés (5 nuevas)
+do $$
+begin
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'en' and question = 'How do I sign up for a class?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('en', 'How do I sign up for a class?',
+            'sign up register enroll how join book',
+            'Book your class on WhatsApp or fill in the homepage form. We confirm the day, time and place for your free first class.',
+            60);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'en' and question = 'What should I bring to class?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('en', 'What should I bring to class?',
+            'bring what wear clothes shoes towel water',
+            'Comfortable clothes to move in, sports shoes, a towel and water. For boxing, bring gloves; if you do not have any, we lend them for the first days.',
+            70);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'en' and question = 'Do you have trainers?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('en', 'Do you have trainers?',
+            'trainers coaches instructors',
+            'Yes: a team of certified trainers in boxing, dance cardio and weights who guide you in every class and your routine.',
+            80);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'en' and question = 'How can I pay?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('en', 'How can I pay?',
+            'pay payment method',
+            'We accept transfer, cash and card. We arrange the payment on WhatsApp according to the plan you choose.',
+            90);
+  end if;
+  if not exists (
+    select 1 from public.arm_knowledge
+    where locale = 'en' and question = 'How do I contact you on WhatsApp?'
+  ) then
+    insert into public.arm_knowledge (locale, question, keywords, answer, sort)
+    values ('en', 'How do I contact you on WhatsApp?',
+            'whatsapp contact call message',
+            'Message the Strong Gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.',
+            100);
+  end if;
+end $$;
+
+commit;
+
+
+-- 00104 — Tienda pública (carrito/checkout) para Strong Fitness Gym.
+-- Añade las RPC públicas que exponen el catálogo de productos activos con
+-- precio y disponibilidad (stock calculado del ledger) y los métodos de
+-- pago activos, sin exponer datos sensibles (costos internos, notas, IDs
+-- internos de transacción). Las RPC son security definer con search_path
+-- seguro; RLS no se aplica a security definer, pero no devuelven nada
+-- sensible y son la única forma de que el visitante anónimo consuma el
+-- catálogo (la tabla `products` es de personal).
+--
+-- No toca las tablas existentes ni las RPC del embudo. Es aditivo.
+
+-- Stock disponible por producto: la suma del ledger `stock_movements`
+-- (entradas positivas, ventas negativas). No existe columna `stock` en
+-- `products`; el stock real vive en los movimientos.
+CREATE OR REPLACE FUNCTION public.tienda_catalogo()
+RETURNS TABLE(
+  id uuid,
+  name text,
+  category text,
+  price numeric,
+  image_data text,
+  stock integer,
+  stock_min integer,
+  disponible boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO public, pg_temp
+AS $function$
+  select
+    p.id,
+    p.name,
+    p.category,
+    p.price,
+    p.image_data,
+    coalesce((
+      select sum(m.qty)
+        from public.stock_movements m
+       where m.product_id = p.id
+    ), 0)::integer as stock,
+    p.stock_min,
+    (
+      coalesce((
+        select sum(m.qty)
+          from public.stock_movements m
+         where m.product_id = p.id
+      ), 0) >= p.stock_min
+    ) as disponible
+  from public.products p
+ where p.status = 'activo'
+ order by p.category, p.name;
+$function$;
+
+-- Métodos de pago activos, en el orden de despliegue (SINPE primero).
+CREATE OR REPLACE FUNCTION public.tienda_metodos_pago()
+RETURNS TABLE(id text, name text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO public, pg_temp
+AS $function$
+  select pm.id, pm.name
+    from public.payment_methods pm
+   where pm.is_active
+   order by coalesce(pm.display_order, 999), pm.id;
+$function$;
+
+-- Acceso para visitante anónimo y autenticado (la tienda es pública sin
+-- login). No se grant a nada más; security definer ya protege el body.
+REVOKE ALL ON FUNCTION public.tienda_catalogo() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tienda_metodos_pago() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.tienda_catalogo() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.tienda_metodos_pago() TO anon, authenticated;
+
+-- Índice de apoio para calcular el stock por producto sin recorrer todo
+-- el ledger (sólo aditivo; si ya existe, no se duplica).
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product_created
+  ON public.stock_movements (product_id, created_at);
+
+
+-- 00105 — Validación de stock en el embudo de ventas (checkout público).
+-- Reemplaza `embudo_crear_orden` y `embudo_confirmar_orden` para rechazar
+-- con `STOCK_INSUFICIENTE` cuando el stock disponible del ledger
+-- (`stock_movements`) no alcanza la cantidad pedida.
+--
+-- Mantenimiento de la seguridad ya vigente:
+--  - Ambas funciones son SECURITY DEFINER con search_path seguro.
+--  - `embudo_crear_orden` toma precio/nombre/stock desde la base (nunca del
+--    navegador). `embudo_confirmar_orden` sigue siendo idempotente (SELECT
+--    FOR UPDATE + request derivado por ítem) y valida que el cobro/stock
+--    sólo se descuenta al confirmar aprobada.
+--  - El stock NO se descuenta al agregar al carrito; sólo al confirmar.
+--
+-- Este archivo es aditivo respecto al modelo existente: no crea tablas
+-- paralelas ni inventa contabilidad.
+
+CREATE OR REPLACE FUNCTION public.embudo_crear_orden(p_payload jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_full_name text;
+  v_phone     text;
+  v_email     text;
+  v_plan_id   text;
+  v_pay       text;
+  v_plan      public.plans;
+  v_terms     jsonb;
+  v_items     jsonb;
+  v_item      jsonb;
+  v_prod      public.products;
+  v_qty       integer;
+  v_stock     integer;
+  v_total     numeric(12,2) := 0;
+  v_pid       text;
+  v_member    uuid;
+  v_out       public.embudo_orders;
+begin
+  if p_payload is null then raise exception 'PAYLOAD_INVALID'; end if;
+  v_full_name := nullif(trim(coalesce(p_payload->>'full_name','')),'');
+  v_phone     := nullif(regexp_replace(coalesce(p_payload->>'phone',''), '\D', '', 'g'),'');
+  v_email     := nullif(trim(coalesce(p_payload->>'email','')),'');
+  v_plan_id   := nullif(trim(coalesce(p_payload->>'plan_id','')),'');
+  v_pay       := nullif(trim(coalesce(p_payload->>'pay_method','')),'');
+
+  if v_full_name is null or length(v_full_name) < 2 then
+    raise exception 'NOMBRE_INVALIDO';
+  end if;
+  if v_phone is null or length(v_phone) < 6 then
+    raise exception 'TELEFONO_INVALIDO';
+  end if;
+
+  -- Plan: precio y nombre SIEMPRE desde la base. Sólo planes con precio
+  -- NIO publicado (el pase y las membresías de pesas). Boxeo se cobra en
+  -- USD por recepción; no entra al checkout online en esta fase.
+  if v_plan_id is not null then
+    select * into v_plan from public.plans where id = v_plan_id and is_active;
+    if not found then raise exception 'PLAN_NO_DISPONIBLE'; end if;
+    v_terms := public.plan_validity_terms(v_plan.id);
+    if v_terms is null or (v_terms->>'currency') is distinct from 'NIO'
+       or (v_terms->>'amount') is null or (v_terms->>'amount')::numeric <= 0 then
+      raise exception 'PLAN_NO_DISPONIBLE';
+    end if;
+    v_total := v_total + (v_terms->>'amount')::numeric;
+  end if;
+
+  -- Productos: cantidades, precios y STOCK desde la base (qty 1..10).
+  v_items := '[]'::jsonb;
+  if jsonb_typeof(coalesce(p_payload->'items','[]'::jsonb)) = 'array' then
+    for v_item, v_qty in select it, coalesce((it->>'qty')::integer, 0)
+                          from jsonb_array_elements(p_payload->'items') it loop
+      if v_qty between 1 and 10 then
+        select * into v_prod from public.products
+         where id = (v_item->>'product_id')::uuid and status = 'activo';
+        if found then
+          -- 00105: rechazar si no hay stock suficiente en el ledger.
+          select coalesce((
+            select sum(m.qty)
+              from public.stock_movements m
+             where m.product_id = v_prod.id
+          ), 0)::integer into v_stock;
+          if v_stock < v_qty then
+            raise exception 'STOCK_INSUFICIENTE';
+          end if;
+          v_items := v_items || jsonb_build_object(
+            'product_id', v_prod.id, 'name', v_prod.name,
+            'qty', v_qty, 'unit_price', v_prod.price,
+            'total', round(v_prod.price * v_qty, 2));
+          v_total := v_total + round(v_prod.price * v_qty, 2);
+        end if;
+      end if;
+    end loop;
+  end if;
+
+  if v_plan_id is null and v_items = '[]'::jsonb then
+    raise exception 'ORDEN_VACIA';
+  end if;
+
+  -- Método de pago: debe existir y estar activo (SINPE/transferencias).
+  -- Sin id válido NO se asume 'pm_sinpe' a ciegas: se elige el mejor método
+  -- activo disponible y sólo falla si no hay ninguno.
+  if v_pay is null or not exists (
+    select 1 from public.payment_methods where id = v_pay and is_active) then
+    select id into v_pay
+      from public.payment_methods
+     where is_active
+     order by (id like '%sinpe%') desc,
+              coalesce(display_order, 999),
+              id
+     limit 1;
+  end if;
+  if v_pay is null then
+    raise exception 'SIN_METODO_PAGO';
+  end if;
+
+  -- Si el visitante ya tiene cuenta en la app, enlazamos la orden.
+  if v_email is not null then
+    select p.id into v_member
+      from public.profiles p
+     where lower(p.email) = lower(v_email)
+     limit 1;
+  end if;
+
+  insert into public.embudo_orders (
+    public_id, full_name, phone, email, member_id,
+    plan_id, plan_name, plan_amount, plan_currency,
+    items, total, currency, pay_method
+  ) values (
+    'PB' || upper(substr(replace(gen_random_uuid()::text,'-',''), 1, 8)),
+    v_full_name, v_phone, v_email, v_member,
+    v_plan_id, v_plan.name_es, coalesce((v_terms->>'amount')::numeric, null),
+    coalesce(v_terms->>'currency', null),
+    v_items, round(v_total, 2), 'NIO', v_pay
+  ) returning * into v_out;
+
+  -- El lead nace con la orden: comprador en potencia, nunca se pierde.
+  insert into public.embudo_leads (full_name, phone, email, source, interest, stage, order_id)
+  values (v_full_name, v_phone, v_email, 'checkout', v_plan.name_es, 'nuevo', v_out.id)
+  on conflict (phone) do update set
+    full_name = excluded.full_name,
+    email     = coalesce(excluded.email, embudo_leads.email),
+    order_id  = excluded.order_id,
+    stage     = case when embudo_leads.stage = 'nuevo' then 'nuevo' else embudo_leads.stage end,
+    last_touch = now(),
+    updated_at = now();
+
+  return jsonb_build_object(
+    'public_id', v_out.public_id, 'total', v_out.total,
+    'currency', v_out.currency, 'plan_name', v_out.plan_name,
+    'items', v_out.items,
+    'instrucciones', (select value from public.embudo_config where key = 'instrucciones'));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.embudo_confirmar_orden(p_order_id uuid, p_cuenta text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  o public.embudo_orders;
+  v_uid uuid := auth.uid();
+  v_client uuid;
+  v_tx uuid;
+  v_producto jsonb;
+  v_idx integer;
+  v_cuenta text;
+  v_request uuid;
+  v_stock integer;
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  select * into o from public.embudo_orders
+   where id = p_order_id for update;
+  if not found then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
+  if o.status = 'pagada' then
+    -- Idempotente: devolver el estado actual sin duplicar nada.
+    return jsonb_build_object('id', o.id, 'status', 'pagada', 'client_id', o.client_id);
+  end if;
+  if o.status <> 'por_verificar' and o.status <> 'pendiente' then
+    raise exception 'ORDEN_NO_CONFIRMABLE';
+  end if;
+
+  -- Cliente: enlazar por teléfono; si no existe, crearlo.
+  select c.id into v_client from public.gym_clients c
+   where c.phone = o.phone or (o.email is not null and lower(c.email) = lower(o.email))
+   order by c.client_number limit 1;
+  if v_client is null then
+    insert into public.gym_clients (full_name, phone, email, profile_id)
+    values (o.full_name, o.phone, o.email, o.member_id)
+    returning id into v_client;
+  elsif o.member_id is not null then
+    update public.gym_clients set profile_id = coalesce(profile_id, o.member_id)
+     where id = v_client and profile_id is null;
+  end if;
+
+  -- Sin cuenta explícita NO se asume 'cta_caja_nio' a ciegas: se elige la
+  -- mejor caja NIO activa y sólo falla si no hay ninguna cuenta activa.
+  v_cuenta := nullif(trim(coalesce(p_cuenta, '')), '');
+  if v_cuenta is null then
+    select id into v_cuenta
+      from public.bank_accounts
+     where is_active and currency = 'NIO'
+     order by (account_type = 'caja_fuerte') desc, coalesce(display_order, 999), id
+     limit 1;
+    if v_cuenta is null then raise exception 'SIN_CUENTA_NIO'; end if;
+  end if;
+
+  -- 1) La membresía por el cauce canónico: cobro con finance_record_movement
+  --    y la membresía con plan_register_segment. El request hace de idempotencia.
+  if o.plan_id is not null then
+    v_tx := public.finance_record_movement(
+      o.id, 'service_income', v_client, o.plan_amount, o.plan_currency,
+      o.pay_method, v_cuenta, 'Venta online ' || o.public_id, 1);
+    perform public.plan_register_segment(
+      v_client, o.plan_id, o.plan_amount, o.plan_currency, o.id, v_tx, 'crm');
+  end if;
+
+  -- 2) Los productos: cobro con request DERIVADO por ítem (idempotencia por
+  --    ítem), chequeo de STOCK y salida de stock como en la ficha CRM.
+  for v_idx, v_producto in
+    select t.ord, t.val from jsonb_array_elements(o.items) with ordinality as t(val, ord)
+  loop
+    -- 00105: rechazar si el stock disponible no alcanza la cantidad pedida.
+    select coalesce((
+      select sum(m.qty)
+        from public.stock_movements m
+       where m.product_id = (v_producto->>'product_id')::uuid
+    ), 0)::integer into v_stock;
+    if v_stock < (v_producto->>'qty')::integer then
+      raise exception 'STOCK_INSUFICIENTE';
+    end if;
+
+    v_request := substr(md5(o.id::text || ':item:' || v_idx::text), 1, 32)::uuid;
+    perform public.finance_record_movement(
+      v_request, 'service_income', v_client, (v_producto->>'total')::numeric, 'NIO',
+      o.pay_method, v_cuenta,
+      'Venta online ' || o.public_id || ' · ' || (v_producto->>'name'), 1);
+    insert into public.stock_movements (product_id, kind, qty, unit_price, client_id)
+    values ((v_producto->>'product_id')::uuid, 'venta', -((v_producto->>'qty')::integer),
+            (v_producto->>'unit_price')::numeric, v_client);
+  end loop;
+
+  update public.embudo_orders
+     set status = 'pagada', client_id = v_client,
+         confirmed_by = v_uid, confirmed_at = now(), updated_at = now()
+   where id = o.id;
+
+  -- El lead que compró se cierra solo.
+  update public.embudo_leads
+     set stage = 'comprador', client_id = v_client, order_id = o.id,
+         last_touch = now(), updated_at = now()
+   where phone = o.phone and stage <> 'comprador';
+
+  return jsonb_build_object('id', o.id, 'status', 'pagada', 'client_id', v_client);
+end $function$;
+
+-- Mantener los permisos de las funciones del embudo (security definer ya
+-- protege; sólo aseguramos que no se revoque execute a personal).
+GRANT EXECUTE ON FUNCTION public.embudo_crear_orden(jsonb) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.embudo_confirmar_orden(uuid, text) TO authenticated;
+
+
+-- 00106_caja_aprobacion_y_cuentas_principales.sql
+--
+-- Punto 4: cerrar caja -> pendiente de aprobación del admin -> al aprobar,
+-- la plata se suma automaticamente a la cuenta principal (Caja fuerte C$
+-- / Caja fuerte US$). Las cuentas Caja fuerte son visibles y administradas
+-- SOLO por administrador y superadministrador.
+--
+-- Flujo:
+--   1. Al cerrar caja (finance_cash_close), la caja queda cerrada pero con
+--      approval_status = 'pending': la plata NO se mueve a la cuenta aún.
+--   2. El admin/superadmin aprueba (finance_cash_approve): la plata del
+--      cierre se suma a la cuenta Caja fuerte correspondiente (NIO -> acc_cash_nio,
+--      USD -> acc_cash_usd) y se registra un movimiento de ingreso.
+--   3. Las cuentas Caja fuerte quedan restringidas: nadie menos admin/superadmin
+--      puede verlas (politica restrictiva en bank_accounts).
+
+begin;
+set local lock_timeout = '5s';
+
+do $$
+begin
+  if to_regclass('public.cash_sessions') is null
+     or to_regclass('public.bank_accounts') is null
+     or to_regclass('public.transactions') is null
+     or to_regprocedure('public.is_admin()') is null
+     or to_regprocedure('public.finance_cash_close(uuid, uuid, numeric, numeric, text)') is null then
+    raise exception 'CASH_APPROVAL_PREREQUISITE_MISSING';
+  end if;
+end $$;
+
+-- 1) Columnas de aprobación en cash_sessions (todas opcionales; las cajas
+--    viejas sin aprobación quedan como históricas).
+alter table public.cash_sessions
+  add column if not exists approval_status text,
+  add column if not exists approved_by uuid references public.profiles (id) on delete set null,
+  add column if not exists approved_at timestamptz;
+
+alter table public.cash_sessions
+  add constraint cash_approval_status_chk
+    check (approval_status is null or approval_status in ('pending', 'approved', 'rejected'));
+
+-- 2) Al cerrar caja, queda 'pending' (la plata NO se mueve hasta la aprobación).
+create or replace function public.finance_cash_close(
+  p_request uuid,
+  p_session uuid,
+  p_counted_nio numeric,
+  p_counted_usd numeric,
+  p_notes text default ''
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '5s'
+as $$
+declare
+  v_session public.cash_sessions;
+  v_existing uuid;
+  v_movements jsonb;
+  v_expected_nio numeric;
+  v_expected_usd numeric;
+  v_difference_nio numeric;
+  v_difference_usd numeric;
+  v_notes text := nullif(btrim(coalesce(p_notes, '')), '');
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  if p_request is null or p_session is null then raise exception 'INVALID_REQUEST'; end if;
+  if v_notes is not null and char_length(v_notes) > 500 then
+    raise exception 'INVALID_NOTES';
+  end if;
+  if p_counted_nio is null or p_counted_usd is null
+     or p_counted_nio < 0 or p_counted_usd < 0
+     or p_counted_nio > 99999999 or p_counted_usd > 99999999
+     or p_counted_nio <> round(p_counted_nio, 2)
+     or p_counted_usd <> round(p_counted_usd, 2) then
+    raise exception 'INVALID_AMOUNT';
+  end if;
+
+  select id into v_existing
+  from public.cash_sessions
+  where close_request_id = p_request;
+  if found then return public.finance_cash_row_json(v_existing); end if;
+
+  select * into v_session from public.cash_sessions where id = p_session for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if v_session.closed_at is not null then raise exception 'CASH_ALREADY_CLOSED'; end if;
+  if v_session.opened_by <> auth.uid() and not public.is_admin() then
+    raise exception 'CASH_NOT_YOURS';
+  end if;
+
+  v_movements := public.finance_cash_movements(v_session.opened_at, now());
+  v_expected_nio := v_session.opening_balance_nio
+    + coalesce((v_movements ->> 'incomeNio')::numeric, 0)
+    - coalesce((v_movements ->> 'expenseNio')::numeric, 0)
+    + coalesce((v_movements ->> 'transferInNio')::numeric, 0)
+    - coalesce((v_movements ->> 'transferOutNio')::numeric, 0);
+  v_expected_usd := v_session.opening_balance_usd
+    + coalesce((v_movements ->> 'incomeUsd')::numeric, 0)
+    - coalesce((v_movements ->> 'expenseUsd')::numeric, 0)
+    + coalesce((v_movements ->> 'transferInUsd')::numeric, 0)
+    - coalesce((v_movements ->> 'transferOutUsd')::numeric, 0);
+
+  if abs(v_expected_nio) > 999999999.99 or abs(v_expected_usd) > 999999999.99 then
+    raise exception 'INVALID_AMOUNT';
+  end if;
+
+  v_difference_nio := round(p_counted_nio - v_expected_nio, 2);
+  v_difference_usd := round(p_counted_usd - v_expected_usd, 2);
+
+  if v_notes is null and (v_difference_nio <> 0 or v_difference_usd <> 0) then
+    raise exception 'CASH_DIFFERENCE_REASON_REQUIRED';
+  end if;
+
+  update public.cash_sessions set
+    closed_by = auth.uid(),
+    closed_at = now(),
+    closing_balance_nio = p_counted_nio,
+    closing_balance_usd = p_counted_usd,
+    expected_balance_nio = v_expected_nio,
+    expected_balance_usd = v_expected_usd,
+    difference_nio = v_difference_nio,
+    difference_usd = v_difference_usd,
+    close_notes = v_notes,
+    close_request_id = p_request,
+    -- La caja se cierra en estado 'pending': la plata se mueve a la cuenta
+    -- principal solo cuando el admin aprueba (finance_cash_approve).
+    approval_status = 'pending'
+  where id = v_session.id;
+
+  return public.finance_cash_row_json(v_session.id);
+end $$;
+
+revoke all on function public.finance_cash_close(uuid, uuid, numeric, numeric, text)
+  from public, anon;
+grant execute on function public.finance_cash_close(uuid, uuid, numeric, numeric, text)
+  to authenticated;
+
+-- 3) Aprobación del admin: mueve la plata del cierre a la cuenta Caja fuerte.
+create or replace function public.finance_cash_approve(p_session uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '5s'
+as $$
+declare
+  v_session public.cash_sessions;
+  v_nio numeric;
+  v_usd numeric;
+  v_request uuid := gen_random_uuid();
+  v_acc_nio public.bank_accounts;
+  v_acc_usd public.bank_accounts;
+  v_tx_nio uuid;
+  v_tx_usd uuid;
+  v_at timestamptz := clock_timestamp();
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  if p_session is null then raise exception 'INVALID_REQUEST'; end if;
+
+  select * into v_session from public.cash_sessions where id = p_session for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if v_session.closed_at is null then raise exception 'CASH_NOT_CLOSED'; end if;
+  if coalesce(v_session.approval_status, '') = 'approved' then
+    -- Idempotente: si ya se aprobó, devolver el estado actual.
+    return jsonb_build_object('sessionId', v_session.id, 'approvalStatus', 'approved');
+  end if;
+  if coalesce(v_session.approval_status, '') <> 'pending' then
+    raise exception 'CASH_NOT_PENDING';
+  end if;
+
+  v_nio := coalesce(v_session.closing_balance_nio, 0);
+  v_usd := coalesce(v_session.closing_balance_usd, 0);
+
+  -- Cuenta Caja fuerte NIO.
+  if v_nio > 0 then
+    select * into v_acc_nio from public.bank_accounts
+      where id = 'acc_cash_nio' and is_active and currency = 'NIO' for update;
+    if not found then raise exception 'SIN_CUENTA_NIO'; end if;
+    insert into public.transactions(
+      type, status, occurred_at, account_id, method_id, category_id,
+      member_id, client_id, crm_request_id, amount, currency,
+      amount_nio, amount_usd, fx_used, concept, created_by, created_at, updated_at
+    ) values (
+      'income', 'completed', v_at, 'acc_cash_nio', 'pm_cash_nio', null,
+      null, null, v_request, v_nio, 'NIO',
+      v_nio, 0, 1.0, 'Caja cerrada - aprobación admin', auth.uid(), v_at, v_at
+    ) returning id into v_tx_nio;
+    update public.bank_accounts
+       set balance = balance + v_nio
+     where id = 'acc_cash_nio';
+  end if;
+
+  -- Cuenta Caja fuerte USD.
+  if v_usd > 0 then
+    select * into v_acc_usd from public.bank_accounts
+      where id = 'acc_cash_usd' and is_active and currency = 'USD' for update;
+    if not found then raise exception 'SIN_CUENTA_USD'; end if;
+    insert into public.transactions(
+      type, status, occurred_at, account_id, method_id, category_id,
+      member_id, client_id, crm_request_id, amount, currency,
+      amount_nio, amount_usd, fx_used, concept, created_by, created_at, updated_at
+    ) values (
+      'income', 'completed', v_at, 'acc_cash_usd', 'pm_cash_usd', null,
+      null, null, v_request, v_usd, 'USD',
+      0, v_usd, 1.0, 'Caja cerrada - aprobación admin', auth.uid(), v_at, v_at
+    ) returning id into v_tx_usd;
+    update public.bank_accounts
+       set balance = balance + v_usd
+     where id = 'acc_cash_usd';
+  end if;
+
+  update public.cash_sessions
+     set approval_status = 'approved',
+         approved_by = auth.uid(),
+         approved_at = now()
+   where id = v_session.id;
+
+  return jsonb_build_object(
+    'sessionId', v_session.id,
+    'approvalStatus', 'approved',
+    'approvedAt', now(),
+    'summedNio', v_nio,
+    'summedUsd', v_usd
+  );
+end $$;
+
+revoke all on function public.finance_cash_approve(uuid) from public, anon, authenticated;
+grant execute on function public.finance_cash_approve(uuid) to authenticated;
+
+-- 4) Lista de cajas pendientes de aprobación (para el panel del admin).
+create or replace function public.finance_cash_pending_approvals()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v jsonb;
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'id', s.id,
+      'closedAt', s.closed_at,
+      'closedByName', (select full_name from public.profiles p where p.id = s.closed_by),
+      'closingNio', s.closing_balance_nio,
+      'closingUsd', s.closing_balance_usd,
+      'differenceNio', s.difference_nio,
+      'differenceUsd', s.difference_usd,
+      'approvalStatus', s.approval_status
+    ) order by s.closed_at desc
+  ), '[]'::jsonb) into v
+  from public.cash_sessions s
+  where s.closed_at is not null
+    and s.approval_status = 'pending'
+  order by s.closed_at desc
+  limit 50;
+  return v;
+end $$;
+
+revoke all on function public.finance_cash_pending_approvals() from public, anon;
+grant execute on function public.finance_cash_pending_approvals() to authenticated;
+
+-- 5) El estado de la caja incluye el estado de aprobación.
+create or replace function public.finance_cash_row_json(p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_session public.cash_sessions;
+  v_movements jsonb;
+  v_expected_nio numeric;
+  v_expected_usd numeric;
+begin
+  select * into v_session from public.cash_sessions where id = p_id;
+  if not found then return null; end if;
+
+  v_movements := public.finance_cash_movements(
+    v_session.opened_at,
+    coalesce(v_session.closed_at, now())
+  );
+  v_expected_nio := v_session.opening_balance_nio
+    + coalesce((v_movements ->> 'incomeNio')::numeric, 0)
+    - coalesce((v_movements ->> 'expenseNio')::numeric, 0)
+    + coalesce((v_movements ->> 'transferInNio')::numeric, 0)
+    - coalesce((v_movements ->> 'transferOutNio')::numeric, 0);
+  v_expected_usd := v_session.opening_balance_usd
+    + coalesce((v_movements ->> 'incomeUsd')::numeric, 0)
+    - coalesce((v_movements ->> 'expenseUsd')::numeric, 0)
+    + coalesce((v_movements ->> 'transferInUsd')::numeric, 0)
+    - coalesce((v_movements ->> 'transferOutUsd')::numeric, 0);
+
+  return jsonb_build_object(
+    'id', v_session.id,
+    'open', v_session.closed_at is null,
+    'openedAt', v_session.opened_at,
+    'openedById', v_session.opened_by,
+    'openedByName', (select full_name from public.profiles where id = v_session.opened_by),
+    'openingNio', v_session.opening_balance_nio,
+    'openingUsd', v_session.opening_balance_usd,
+    'closedAt', v_session.closed_at,
+    'closedByName', (select full_name from public.profiles where id = v_session.closed_by),
+    'closingNio', v_session.closing_balance_nio,
+    'closingUsd', v_session.closing_balance_usd,
+    'expectedNio', v_expected_nio,
+    'expectedUsd', v_expected_usd,
+    'differenceNio', v_session.difference_nio,
+    'differenceUsd', v_session.difference_usd,
+    'closeNotes', v_session.close_notes,
+    'approvalStatus', v_session.approval_status,
+    'approvedByName', (select full_name from public.profiles where id = v_session.approved_by),
+    'approvedAt', v_session.approved_at
+  );
+end $$;
+
+-- 6) Las cuentas Caja fuerte son visibles SOLO para admin/superadmin
+--    (politica restrictiva: nadie menos admin/superadmin puede verlas).
+--    is_admin() ya incluye a superadmin.
+drop policy if exists caja_fuerte_admin_only_restrictive on public.bank_accounts;
+create policy caja_fuerte_admin_only_restrictive on public.bank_accounts
+  as restrictive
+  for select
+  to authenticated
+  using (
+    public.is_admin()
+    or account_type <> 'caja_fuerte'
+  );
+
+-- 7) `finance_accounts_state` es security definer: la politica restrictiva de
+--    arriba NO se aplica dentro de la funcion. Un cajero (no admin) podria
+--    leer cuentas Caja fuerte si llama la RPC directamente. Se reescribe la
+--    funcion para filtrar las cuentas Caja fuerte cuando el usuario no es
+--    administrador, matching la politica restrictiva.
+create or replace function public.finance_accounts_state(p_limit integer default 20)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);
+  v_can_manage boolean := public.is_admin();
+  v_balances boolean := public.is_admin()
+    or public.finance_permission_enabled('cashier_can_view_account_balances');
+  v_accounts jsonb;
+  v_methods jsonb;
+  v_categories jsonb;
+  v_transfers jsonb;
+  v_audit jsonb;
+begin
+  if not public.crm_is_staff() then
+    raise exception 'AUTH';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'accountType', a.account_type,
+      'currency', a.currency,
+      'bankName', a.bank_name,
+      'accountNumber', a.account_number,
+      'isActive', a.is_active,
+      'displayOrder', a.display_order,
+      'balance', case when v_balances then a.balance else null end,
+      'movements', (
+        select count(*)
+        from public.transactions t
+        where t.account_id = a.id or t.destination_account_id = a.id
+      ),
+      'cashOpen', case
+        when a.account_type = 'caja_fuerte'
+          then exists(select 1 from public.cash_sessions c where c.closed_at is null)
+        else false
+      end
+    ) order by a.display_order, a.name, a.id), '[]'::jsonb)
+  into v_accounts
+  from public.bank_accounts a
+  -- Cuentas Caja fuerte: solo admin/superadmin las ve (matching la politica
+  -- restrictiva `caja_fuerte_admin_only_restrictive`).
+  where v_can_manage or a.account_type <> 'caja_fuerte';
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', m.id,
+      'name', m.name,
+      'currency', m.currency,
+      'feePct', m.fee_pct,
+      'isActive', m.is_active,
+      'displayOrder', m.display_order,
+      'movements', (select count(*) from public.transactions t where t.method_id = m.id)
+    ) order by m.display_order, m.name, m.id), '[]'::jsonb)
+  into v_methods
+  from public.payment_methods m;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id,
+      'name', c.name,
+      'color', c.color,
+      'budgetMonthly', c.budget_monthly,
+      'isActive', c.is_active,
+      'displayOrder', c.display_order,
+      'movements', (select count(*) from public.transactions t where t.category_id = c.id)
+    ) order by c.display_order, c.name, c.id), '[]'::jsonb)
+  into v_categories
+  from public.expense_categories c;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', t.id,
+      'occurredAt', t.occurred_at,
+      'status', t.status,
+      'fromId', t.account_id,
+      'fromName', f.name,
+      'toId', t.destination_account_id,
+      'toName', d.name,
+      'amountOut', t.amount,
+      'currencyOut', t.currency,
+      'amountIn', case
+        when coalesce(d.currency, t.currency) = 'NIO' then round(t.amount_nio, 2)
+        else round(t.amount_usd, 2)
+      end,
+      'currencyIn', coalesce(d.currency, t.currency),
+      'fx', t.fx_used,
+      'amountNio', t.amount_nio,
+      'concept', t.concept,
+      'createdByName', (select p.full_name from public.profiles p where p.id = t.created_by),
+      'voided', exists(select 1 from public.finance_voids v where v.original_id = t.id),
+      'voidReason', (select v.reason from public.finance_voids v where v.original_id = t.id)
+    ) order by t.occurred_at desc, t.id desc), '[]'::jsonb)
+  into v_transfers
+  from (
+    select *
+    from public.transactions
+    where type = 'transfer'
+    order by occurred_at desc, id desc
+    limit v_limit
+  ) t
+  join public.bank_accounts f on f.id = t.account_id
+  left join public.bank_accounts d on d.id = t.destination_account_id;
+
+  -- La bitácora sólo la ve quien puede cambiar la configuración.
+  if v_can_manage then
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'id', x.id,
+        'at', x.at,
+        'action', x.action,
+        'target', x.target,
+        'actorName', (select p.full_name from public.profiles p where p.id = x.actor_id),
+        'details', x.details
+      ) order by x.at desc), '[]'::jsonb)
+    into v_audit
+    from (
+      select * from public.finance_settings_audit order by at desc limit 20
+    ) x;
+  end if;
+
+  return jsonb_build_object(
+    'accounts', v_accounts,
+    'methods', v_methods,
+    'categories', v_categories,
+    'transfers', v_transfers,
+    'audit', coalesce(v_audit, '[]'::jsonb),
+    'canManage', v_can_manage,
+    'balancesVisible', v_balances,
+    'rules', jsonb_build_object(
+      'accountTypes', jsonb_build_array('caja_fuerte'),
+      'currencies', jsonb_build_array('NIO', 'USD'),
+      'transferRule', 'Una transferencia mueve plata entre dos cuentas: no es ingreso ni gasto. Se guarda la tasa NIO/USD usada.'
+    )
+  );
+end $$;
+
+commit;
+
+
+-- 00107 — Solo Córdobas en todo el sistema + alertas de ventas por Realtime.
+--
+-- Contexto legal: Ley Monetaria (Dec. 304/1988 art. 3), Ley 1232 (2024)
+-- art. 106 y Ley 842 (Protección de Consumidores) art. 10 inciso 5 prohíben
+-- exponer precios y cobrar/pagar en divisas extranjeras dentro del país.
+-- El BCN dispuso que desde 2025 todos los precios y pagos se expresan y
+-- liquidan en Córdoba (C$). Por eso el gimnasio opera SOLO en Córdobas.
+--
+-- Qué hace esta migración (aditiva, nada se borra):
+--  1) Métodos de pago: apaga (is_active=false) todo método con moneda USD
+--     o BOTH. Solo quedan activos los métodos en NIO. El historial de
+--     transacciones que usaron métodos USD queda intacto (no se borra).
+--  2) `tienda_metodos_pago` (público) devuelve solo métodos NIO activos.
+--  3) Cuentas (`bank_accounts`): apaga las cuentas en USD. Solo se
+--     muestran cuentas NIO.
+--  4) `finance_accounts_state` (panel) excluye cuentas y métodos USD, y
+--     devolvemos `currencies: ['NIO']` para que la UI no ofrezca dólares.
+--  5) `embudo_crear_orden`: por defecto usa un método NIO activo; el
+--     `source` de la orden/lead se acepta ('whatsapp'/'web').
+--  6) Realtime: añade `embudo_orders` a la publicación `supabase_realtime`
+--     para que el panel de ventas y de caja reciban alertas al instante.
+--
+-- Reversión: reactivar métodos/cuentas USD, restaurar las funciones previas
+-- y quitar la tabla de la publicación Realtime.
+
+begin;
+set local lock_timeout = '10s';
+
+-- 1) Métodos de pago: solo Córdobas activos.
+update public.payment_methods
+   set is_active = false
+ where currency in ('USD', 'BOTH');
+
+-- Garantizar que el efectivo Córdobas queda activo y primero.
+update public.payment_methods
+   set is_active = true, display_order = 1
+ where id = 'efectivo_nio';
+
+-- Reordenar los NIO activos después del efectivo (o sea, mantener orden).
+update public.payment_methods
+   set display_order = display_order + 10
+ where currency = 'NIO' and is_active and id <> 'efectivo_nio';
+
+-- 2) RPC pública de métodos: solo NIO activos.
+create or replace function public.tienda_metodos_pago()
+returns table(id text, name text)
+language sql
+stable
+security definer
+set search_path to public, pg_temp
+as $function$
+  select pm.id, pm.name
+    from public.payment_methods pm
+   where pm.is_active
+     and pm.currency = 'NIO'
+   order by coalesce(pm.display_order, 999), pm.id;
+$function$;
+
+revoke all on function public.tienda_metodos_pago() from public;
+grant execute on function public.tienda_metodos_pago() to anon, authenticated;
+
+-- 3) Cuentas: apagar las cuentas en dólares.
+update public.bank_accounts
+   set is_active = false
+ where currency = 'USD';
+
+-- 4) Panel de cuentas: excluir cuentas y métodos USD.
+create or replace function public.finance_accounts_state(p_limit integer default 20)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);
+  v_can_manage boolean := public.is_admin();
+  v_balances boolean := public.is_admin()
+    or public.finance_permission_enabled('cashier_can_view_account_balances');
+  v_accounts jsonb;
+  v_methods jsonb;
+  v_categories jsonb;
+  v_transfers jsonb;
+  v_audit jsonb;
+begin
+  if not public.crm_is_staff() then
+    raise exception 'AUTH';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'accountType', a.account_type,
+      'currency', a.currency,
+      'bankName', a.bank_name,
+      'accountNumber', a.account_number,
+      'isActive', a.is_active,
+      'displayOrder', a.display_order,
+      'balance', case when v_balances then a.balance else null end,
+      'movements', (
+        select count(*)
+        from public.transactions t
+        where t.account_id = a.id or t.destination_account_id = a.id
+      ),
+      'cashOpen', case
+        when a.account_type = 'caja_fuerte'
+          then exists(select 1 from public.cash_sessions c where c.closed_at is null)
+        else false
+      end
+    ) order by a.display_order, a.name, a.id), '[]'::jsonb)
+  into v_accounts
+  from public.bank_accounts a
+  -- Solo cuentas en Córdobas; caja fuerte solo para admin (politica restrictiva).
+  where a.currency = 'NIO'
+    and (v_can_manage or a.account_type <> 'caja_fuerte');
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', m.id,
+      'name', m.name,
+      'currency', m.currency,
+      'feePct', m.fee_pct,
+      'isActive', m.is_active,
+      'displayOrder', m.display_order,
+      'movements', (select count(*) from public.transactions t where t.method_id = m.id)
+    ) order by m.display_order, m.name, m.id), '[]'::jsonb)
+  into v_methods
+  from public.payment_methods m
+  where m.currency = 'NIO';
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id,
+      'name', c.name,
+      'color', c.color,
+      'budgetMonthly', c.budget_monthly,
+      'isActive', c.is_active,
+      'displayOrder', c.display_order,
+      'movements', (select count(*) from public.transactions t where t.category_id = c.id)
+    ) order by c.display_order, c.name, c.id), '[]'::jsonb)
+  into v_categories
+  from public.expense_categories c;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', t.id,
+      'occurredAt', t.occurred_at,
+      'status', t.status,
+      'fromId', t.account_id,
+      'fromName', f.name,
+      'toId', t.destination_account_id,
+      'toName', d.name,
+      'amountOut', t.amount,
+      'currencyOut', t.currency,
+      'amountIn', case
+        when coalesce(d.currency, t.currency) = 'NIO' then round(t.amount_nio, 2)
+        else round(t.amount_usd, 2)
+      end,
+      'currencyIn', coalesce(d.currency, t.currency),
+      'fx', t.fx_used,
+      'amountNio', t.amount_nio,
+      'concept', t.concept,
+      'createdByName', (select p.full_name from public.profiles p where p.id = t.created_by),
+      'voided', exists(select 1 from public.finance_voids v where v.original_id = t.id),
+      'voidReason', (select v.reason from public.finance_voids v where v.original_id = t.id)
+    ) order by t.occurred_at desc, t.id desc), '[]'::jsonb)
+  into v_transfers
+  from (
+    select *
+    from public.transactions
+    where type = 'transfer'
+    order by occurred_at desc, id desc
+    limit v_limit
+  ) t
+  join public.bank_accounts f on f.id = t.account_id
+  left join public.bank_accounts d on d.id = t.destination_account_id;
+
+  if v_can_manage then
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'id', x.id,
+        'at', x.at,
+        'action', x.action,
+        'target', x.target,
+        'actorName', (select p.full_name from public.profiles p where p.id = x.actor_id),
+        'details', x.details
+      ) order by x.at desc), '[]'::jsonb)
+    into v_audit
+    from (
+      select * from public.finance_settings_audit order by at desc limit 20
+    ) x;
+  end if;
+
+  return jsonb_build_object(
+    'accounts', v_accounts,
+    'methods', v_methods,
+    'categories', v_categories,
+    'transfers', v_transfers,
+    'audit', coalesce(v_audit, '[]'::jsonb),
+    'canManage', v_can_manage,
+    'balancesVisible', v_balances,
+    'rules', jsonb_build_object(
+      'accountTypes', jsonb_build_array('caja_fuerte'),
+      'currencies', jsonb_build_array('NIO'),
+      'transferRule', 'Una transferencia mueve plata entre dos cuentas: no es ingreso ni gasto. Se guarda la tasa NIO/USD usada.'
+    )
+  );
+end $$;
+
+revoke all on function public.finance_accounts_state(integer) from public, anon;
+grant execute on function public.finance_accounts_state(integer) to authenticated;
+
+-- 5) embudo_crear_orden: por defecto método NIO activo; source se acepta.
+create or replace function public.embudo_crear_orden(p_payload jsonb)
+ returns jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_full_name text;
+  v_phone     text;
+  v_email     text;
+  v_plan_id   text;
+  v_pay       text;
+  v_source    text;
+  v_plan      public.plans;
+  v_terms     jsonb;
+  v_items     jsonb;
+  v_item      jsonb;
+  v_prod      public.products;
+  v_qty       integer;
+  v_stock     integer;
+  v_total     numeric(12,2) := 0;
+  v_pid       text;
+  v_member    uuid;
+  v_out       public.embudo_orders;
+begin
+  if p_payload is null then raise exception 'PAYLOAD_INVALID'; end if;
+  v_full_name := nullif(trim(coalesce(p_payload->>'full_name','')),'');
+  v_phone     := nullif(regexp_replace(coalesce(p_payload->>'phone',''), '\D', '', 'g'),'');
+  v_email     := nullif(trim(coalesce(p_payload->>'email','')),'');
+  v_plan_id   := nullif(trim(coalesce(p_payload->>'plan_id','')),'');
+  v_pay       := nullif(trim(coalesce(p_payload->>'pay_method','')),'');
+  v_source    := coalesce(nullif(trim(coalesce(p_payload->>'source','')),''), 'web');
+
+  if v_full_name is null or length(v_full_name) < 2 then
+    raise exception 'NOMBRE_INVALIDO';
+  end if;
+  if v_phone is null or length(v_phone) < 6 then
+    raise exception 'TELEFONO_INVALIDO';
+  end if;
+
+  if v_plan_id is not null then
+    select * into v_plan from public.plans where id = v_plan_id and is_active;
+    if not found then raise exception 'PLAN_NO_DISPONIBLE'; end if;
+    v_terms := public.plan_validity_terms(v_plan.id);
+    if v_terms is null or (v_terms->>'currency') is distinct from 'NIO'
+       or (v_terms->>'amount') is null or (v_terms->>'amount')::numeric <= 0 then
+      raise exception 'PLAN_NO_DISPONIBLE';
+    end if;
+    v_total := v_total + (v_terms->>'amount')::numeric;
+  end if;
+
+  v_items := '[]'::jsonb;
+  if jsonb_typeof(coalesce(p_payload->'items','[]'::jsonb)) = 'array' then
+    for v_item, v_qty in select it, coalesce((it->>'qty')::integer, 0)
+                          from jsonb_array_elements(p_payload->'items') it loop
+      if v_qty between 1 and 10 then
+        select * into v_prod from public.products
+         where id = (v_item->>'product_id')::uuid and status = 'activo';
+        if found then
+          select coalesce((
+            select sum(m.qty)
+              from public.stock_movements m
+             where m.product_id = v_prod.id
+          ), 0)::integer into v_stock;
+          if v_stock < v_qty then
+            raise exception 'STOCK_INSUFICIENTE';
+          end if;
+          v_items := v_items || jsonb_build_object(
+            'product_id', v_prod.id, 'name', v_prod.name,
+            'qty', v_qty, 'unit_price', v_prod.price,
+            'total', round(v_prod.price * v_qty, 2));
+          v_total := v_total + round(v_prod.price * v_qty, 2);
+        end if;
+      end if;
+    end loop;
+  end if;
+
+  if v_plan_id is null and v_items = '[]'::jsonb then
+    raise exception 'ORDEN_VACIA';
+  end if;
+
+  -- Método de pago: solo métodos NIO activos (Córdobas).
+  if v_pay is null or not exists (
+    select 1 from public.payment_methods
+     where id = v_pay and is_active and currency = 'NIO') then
+    select id into v_pay
+      from public.payment_methods
+     where is_active and currency = 'NIO'
+     order by coalesce(display_order, 999), id
+     limit 1;
+  end if;
+  if v_pay is null then
+    raise exception 'SIN_METODO_PAGO';
+  end if;
+
+  if v_email is not null then
+    select p.id into v_member
+      from public.profiles p
+     where lower(p.email) = lower(v_email)
+     limit 1;
+  end if;
+
+  insert into public.embudo_orders (
+    public_id, full_name, phone, email, member_id,
+    plan_id, plan_name, plan_amount, plan_currency,
+    items, total, currency, pay_method, source
+  ) values (
+    'PB' || upper(substr(replace(gen_random_uuid()::text,'-',''), 1, 8)),
+    v_full_name, v_phone, v_email, v_member,
+    v_plan_id, v_plan.name_es, coalesce((v_terms->>'amount')::numeric, null),
+    coalesce(v_terms->>'currency', null),
+    v_items, round(v_total, 2), 'NIO', v_pay, v_source
+  ) returning * into v_out;
+
+  insert into public.embudo_leads (full_name, phone, email, source, interest, stage, order_id)
+  values (v_full_name, v_phone, v_email, v_source, v_plan.name_es, 'nuevo', v_out.id)
+  on conflict (phone) do update set
+    full_name = excluded.full_name,
+    email     = coalesce(excluded.email, embudo_leads.email),
+    order_id  = excluded.order_id,
+    stage     = case when embudo_leads.stage = 'nuevo' then 'nuevo' else embudo_leads.stage end,
+    last_touch = now(),
+    updated_at = now();
+
+  return jsonb_build_object(
+    'public_id', v_out.public_id, 'total', v_out.total,
+    'currency', v_out.currency, 'plan_name', v_out.plan_name,
+    'items', v_out.items,
+    'instrucciones', (select value from public.embudo_config where key = 'instrucciones'));
+end $function$;
+
+-- 6) Realtime: incluir embudo_orders en la publicación para alertas.
+alter publication supabase_realtime add table public.embudo_orders;
+
+-- Notifica a los suscriptores para que recarguen la schema.
+notify pgrst, 'reload schema';
+
+commit;
