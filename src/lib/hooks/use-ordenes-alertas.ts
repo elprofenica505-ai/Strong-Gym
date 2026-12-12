@@ -129,7 +129,7 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
       if (pollTimer) clearInterval(pollTimer);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [intervalMs, register]);
+  }, [intervalMs, register, channelName]);
 
   const clear = useCallback(() => {
     setLatest(null);
