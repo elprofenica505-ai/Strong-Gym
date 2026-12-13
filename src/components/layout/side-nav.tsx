@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   CalendarDays,
+  ChevronRight,
   Dumbbell,
   Home,
   LayoutDashboard,
@@ -18,8 +19,12 @@ import {
 import { useApp } from "@/components/providers/app-provider";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ButtonLink } from "@/components/ui/button";
+import { LinkPending } from "@/components/ui/link-pending";
 import { canAccessPanel } from "@/lib/auth/current-user";
 import { cn, initials } from "@/lib/utils";
+import { activeModuleId, PANEL_NAV_GROUPS, visibleModules } from "@/lib/admin/modules";
+import { PANEL_ICONS } from "@/components/admin/panel-nav";
+import { DEMO_MODE } from "@/lib/supabase/env";
 import { Logo } from "./logo";
 
 type NavId = "home" | "schedule" | "classes" | "plans" | "team" | "contact" | "account";
@@ -37,15 +42,30 @@ const SECTION_TO_NAV: { id: string; nav: NavId }[] = [
 
 export function SideNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { dict, locale } = useDictionary();
+  const localePrefix = `/${locale}`;
   const { user, signOut, hydrated } = useApp();
-  const pathname = usePathname();
-  /* Sección del inicio marcada, junto con la pantalla donde se marcó.
-     Si la pantalla cambia, la sección vuelve a "home" sin un efecto:
-     el valor se deduce durante el render. */
+  const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
+  /* Sección del inicio marcada, junto con la pantalla donde se marcó. */
   const [spy, setSpy] = useState<{ path: string; nav: NavId }>({ path: pathname, nav: "home" });
   const sectionNav: NavId = spy.path === pathname ? spy.nav : "home";
-
   const isHome = pathname === `/${locale}`;
+  const inPanel = pathname.startsWith(`/${locale}/panel`);
+  const panelModules = visibleModules(user?.role, DEMO_MODE);
+  const relativePanelPath = pathname.startsWith(`/${locale}`)
+    ? pathname.slice(locale.length + 1) || "/"
+    : pathname;
+  const activePanelModule = activeModuleId(
+    `${relativePanelPath}?${searchParams.toString()}`,
+    panelModules,
+  );
+  const panelRoute = `${pathname}?${searchParams.toString()}`;
+  const [expandedPanel, setExpandedPanel] = useState<{ route: string; moduleId: string | null }>({
+    route: panelRoute,
+    moduleId: activePanelModule,
+  });
+  const expandedPanelModule = expandedPanel.route === panelRoute ? expandedPanel.moduleId : activePanelModule;
+  const isPanel = inPanel;
 
   /* Al cambiar de pantalla se cierra el panel (en el celular). */
   useEffect(() => {
@@ -115,47 +135,131 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
         </button>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4" aria-label={dict.nav.menu}>
-        {links.map(({ id, href, label, Icon }) => {
-          const isActive = active === id;
-          return (
-            <Link
-              key={id}
-              href={href}
-              onClick={onClose}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium transition-colors",
-                isActive
-                  ? "bg-brand/10 text-brand-300"
-                  : "text-mist hover:bg-cloud hover:text-ink",
-              )}
-            >
-              <Icon className="size-5 shrink-0" aria-hidden="true" />
-              {label}
-              {isActive ? (
-                <span className="ml-auto h-5 w-1 rounded-full bg-brand" aria-hidden="true" />
-              ) : null}
-            </Link>
-          );
-        })}
-
-        {canAccessPanel(user) ? <Link href={`/${locale}/panel/clientes`} onClick={onClose} className="flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium text-mist hover:bg-cloud hover:text-ink"><Users className="size-5" aria-hidden="true" />Clientes y recepción</Link> : null}
-        {canAccessPanel(user) ? (
-          <Link
-            href={`/${locale}/panel`}
-            onClick={onClose}
-            className={cn(
-              "flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium transition-colors",
-              pathname.startsWith(`/${locale}/panel`)
-                ? "bg-brand/10 text-brand-300"
-                : "text-mist hover:bg-cloud hover:text-ink",
-            )}
-          >
-            <LayoutDashboard className="size-5 shrink-0" aria-hidden="true" />
-            {dict.nav.admin}
-          </Link>
-        ) : null}
+      <nav
+        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4"
+        aria-label={isPanel ? "Módulos de gestión" : dict.nav.menu}
+      >
+        {isPanel ? (
+          <>
+            <div className="px-4 pb-2 pt-1">
+              <p className="text-[0.65rem] font-bold tracking-[0.16em] text-fog uppercase">Panel de gestión</p>
+              <p className="mt-1 text-xs text-fog">Elegí un área; sus tareas aparecen debajo.</p>
+            </div>
+            {PANEL_NAV_GROUPS.map((group) => {
+              const groupModules = panelModules.filter((module) => module.navGroup === group.id);
+              if (!groupModules.length) return null;
+              return (
+                <section key={group.id} className="mb-2">
+                  <h2 className="px-4 pb-1 text-[0.625rem] font-bold tracking-[0.13em] text-fog uppercase">
+                    {group.label}
+                  </h2>
+                  <div className="space-y-1">
+                    {groupModules.map((module) => {
+                      const Icon = PANEL_ICONS[module.id];
+                      const selectedModule = module.id === activePanelModule;
+                      const expanded = expandedPanelModule === module.id;
+                      return (
+                        <div key={module.id} className="rounded-2xl">
+                          <div className={cn(
+                            "flex items-center gap-1 rounded-xl transition-colors",
+                            selectedModule ? "bg-brand/10 text-brand-300" : "text-mist hover:bg-cloud hover:text-ink",
+                          )}>
+                            <Link
+                              href={`${localePrefix}${module.href}`}
+                              onClick={onClose}
+                              aria-current={relativePanelPath === module.href ? "page" : undefined}
+                              className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-[0.875rem] font-semibold"
+                            >
+                              <Icon className="size-4.5 shrink-0" aria-hidden="true" />
+                              <span className="min-w-0 flex-1">{module.label}</span>
+                              <LinkPending label={`Abriendo ${module.label}…`} />
+                            </Link>
+                            {module.children.length > 0 ? (
+                              <button
+                                type="button"
+                                aria-expanded={expanded}
+                                aria-label={`${expanded ? "Ocultar" : "Mostrar"} tareas de ${module.label}`}
+                                onClick={() => setExpandedPanel({ route: panelRoute, moduleId: expanded ? null : module.id })}
+                                className="mr-1 grid size-9 shrink-0 place-items-center rounded-lg hover:bg-paper/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                              >
+                                <ChevronRight className={cn("size-4 transition-transform", expanded && "rotate-90")} aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </div>
+                          {expanded && module.children.length > 0 ? (
+                            <ul className="ml-5 mt-1 space-y-0.5 border-l border-line pl-3">
+                              {module.children.map((child) => {
+                                const [childPath, childQuery] = child.href.split("?", 2);
+                                const childActive =
+                                  (relativePanelPath === childPath && (!childQuery || childQuery === searchParams.toString())) ||
+                                  relativePanelPath.startsWith(childPath + "/");
+                                return (
+                                  <li key={child.id}>
+                                    <Link
+                                      href={`${localePrefix}${child.href}`}
+                                      onClick={onClose}
+                                      aria-current={childActive ? "page" : undefined}
+                                      className={cn(
+                                        "flex min-h-9 items-center rounded-lg px-3 text-[0.8rem] transition-colors",
+                                        childActive ? "bg-brand/10 font-semibold text-brand-300" : "text-fog hover:bg-cloud hover:text-ink",
+                                      )}
+                                    >
+                                      {child.label}
+                                      <LinkPending label={`Abriendo ${child.label}…`} />
+                                    </Link>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </>
+        ) : (
+          <>
+            {links.map(({ id, href, label, Icon }) => {
+              const isActive = active === id;
+              return (
+                <Link
+                  key={id}
+                  href={href}
+                  onClick={onClose}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium transition-colors",
+                    isActive ? "bg-brand/10 text-brand-300" : "text-mist hover:bg-cloud hover:text-ink",
+                  )}
+                >
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
+                  {label}
+                </Link>
+              );
+            })}
+            {canAccessPanel(user) ? (
+              <Link href={`${localePrefix}/panel/clientes`} onClick={onClose} className="flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium text-mist hover:bg-cloud hover:text-ink">
+                <Users className="size-5" aria-hidden="true" />Clientes y recepción
+              </Link>
+            ) : null}
+            {canAccessPanel(user) ? (
+              <Link
+                href={`${localePrefix}/panel`}
+                onClick={onClose}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium transition-colors",
+                  pathname.startsWith(`${localePrefix}/panel`) ? "bg-brand/10 text-brand-300" : "text-mist hover:bg-cloud hover:text-ink",
+                )}
+              >
+                <LayoutDashboard className="size-5 shrink-0" aria-hidden="true" />
+                {dict.nav.admin}
+              </Link>
+            ) : null}
+          </>
+        )}
       </nav>
 
       {/* Usuario / ingreso, al pie del panel */}

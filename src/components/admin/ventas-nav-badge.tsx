@@ -22,7 +22,7 @@ export function VentasNavBadge() {
 
   return (
     <Link
-      href={`/${locale}/panel/ventas`}
+      href={`/${locale}/panel/ventas/online`}
       aria-label="Ventas online pendientes"
       className={cn(
         "inline-flex items-center gap-1 rounded-full bg-warn px-2 py-0.5 text-[0.65rem] font-bold text-onwarn animate-pulse",

@@ -623,20 +623,18 @@ export function CashPanel({
       )}
 
       <a
-        href={`/${locale}/panel/clientes`}
-        className="group flex items-center gap-4 rounded-2xl bg-brand p-5 text-onbrand shadow-[0_16px_38px_-16px_rgba(216,26,34,0.85)] transition hover:bg-brand-600 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+        href={`/${locale}/panel/ventas/presencial`}
+        className="group flex items-center gap-4 rounded-2xl border border-brand/30 bg-card p-5 text-ink shadow-[0_12px_30px_-24px_rgba(0,0,0,0.8)] transition hover:border-brand hover:bg-paper active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
       >
         <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-          <Banknote className="size-6" aria-hidden="true" />
+          <Banknote className="size-6 text-brand-300" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[1rem] font-bold leading-snug">
-            Cobrar o registrar entrada · buscar cliente
+            ¿Atención presencial? Abrir ventas
           </span>
-          <span className="mt-1 block text-sm leading-relaxed text-white/85">
-            Buscás o creás la ficha, cobrás el pase del día u otro servicio,
-            agregás productos con stock si los lleva y, si corresponde,
-            registrás la entrada. Sin celular obligatorio.
+          <span className="mt-1 block text-sm leading-relaxed text-fog">
+            La venta se inicia en Recepción y ventas; esta Caja sigue dedicada a turnos, arqueos y movimientos financieros.
           </span>
         </span>
         <ChevronRight

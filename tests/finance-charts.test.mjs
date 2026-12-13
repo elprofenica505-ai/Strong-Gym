@@ -121,11 +121,13 @@ test("contenedores de gráficos permiten encoger el grid sin trasladar el ancho 
       isDemo: false,
     }),
   );
-  const clientChargeLink = [...container.querySelectorAll("a")].find((link) =>
-    link.textContent.includes("Cobrar o registrar entrada"),
+  const inPersonSalesLink = [...container.querySelectorAll("a")].find((link) =>
+    link.textContent.includes("¿Atención presencial? Abrir ventas"),
   );
-  assert.ok(clientChargeLink.classList.contains("bg-brand"));
-  assert.ok(clientChargeLink.querySelector("svg"));
+  assert.ok(inPersonSalesLink);
+  assert.equal(inPersonSalesLink.getAttribute("href"), "/es/panel/ventas/presencial");
+  assert.ok(inPersonSalesLink.classList.contains("border-brand/30"));
+  assert.ok(inPersonSalesLink.querySelector("svg"));
   fireEvent.click(screen.getByRole("button", { name: /^Gráficos/ }));
   const charts = [...container.querySelectorAll("section[aria-label]")].filter(
     (section) =>

@@ -68,7 +68,7 @@ const blankForm = {
   image: null as string | null,
 };
 
-export function ProductManager() {
+export function ProductManager({ initialAction = null }: { initialAction?: "sale" | "purchase" | null }) {
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(null);
@@ -506,20 +506,26 @@ export function ProductManager() {
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className={primary} onClick={() => open("form")} disabled={busy}>
-              Nuevo producto
-            </button>
+            {!initialAction ? (
+              <button type="button" className={primary} onClick={() => open("form")} disabled={busy}>
+                Nuevo producto
+              </button>
+            ) : null}
             {data.products.length > 0 && (
               <p className="text-sm text-fog">
                 {visibleProducts.length === data.products.length
                   ? `${data.products.length} ${data.products.length === 1 ? "producto" : "productos"}`
                   : `${visibleProducts.length} de ${data.products.length} productos`}{" "}
-                · tocá uno para ver su ficha completa.
+                · {initialAction ? "elegí uno disponible para cobrar" : "tocá uno para ver su ficha completa"}.
               </p>
             )}
           </div>
           {data.products.length === 0 ? (
-            <p className="text-fog">Todavía no hay productos. Creá el primero con &quot;Nuevo producto&quot;.</p>
+            <p className="text-fog">
+              {initialAction
+                ? "No hay productos con stock disponibles para vender."
+                : "Todavía no hay productos. Creá el primero con ‘Nuevo producto’."}
+            </p>
           ) : (
             <div className="space-y-4">
               <ProductCatalogTabs
@@ -586,8 +592,12 @@ export function ProductManager() {
                           <li key={p.id} className="min-w-0">
                             <button
                               type="button"
-                              disabled={busy}
+                              disabled={busy || (!!initialAction && (p.status !== "activo" || p.stock <= 0))}
                               onClick={() => {
+                                if (initialAction) {
+                                  open(initialAction, p);
+                                  return;
+                                }
                                 setDetailId(p.id);
                                 setMessage(null);
                               }}
