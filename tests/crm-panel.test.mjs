@@ -415,14 +415,14 @@ test("cobro con respuesta perdida conserva referencia; reintento usa exactamente
   assert.deepEqual(bodies, [pending, pending]);
 });
 
-test("estructura bank_accounts abre ficha y muestra monedas separadas, sin habilitar cobros", async () => {
+test("estructura bank_accounts muestra saldos NIO y mantiene cobros bloqueados", async () => {
   const legacy = {
     ...detail(),
     finance_layout: "bank_accounts_split",
-    balances: { credit_nio: 100, credit_usd: 7, debt_nio: 20, debt_usd: 3 },
+    balances: { credit_nio: 100, credit_usd: 0, debt_nio: 20, debt_usd: 0 },
     client: { ...client(), profile_id: other },
     finance: { ...detail().finance, profile_id:other, layout:"bank_accounts_split", balance_status:"ready",
-      balances:{credit_nio:100,credit_usd:7,debt_nio:20,debt_usd:3} },
+      balances:{credit_nio:100,credit_usd:0,debt_nio:20,debt_usd:0} },
   };
   const calls = setup(
     () => json(legacy),
@@ -439,8 +439,6 @@ test("estructura bank_accounts abre ficha y muestra monedas separadas, sin habil
   await openModule("Saldo e historial");
   assert.ok(screen.getByText("Crédito NIO: C$ 100.00"));
   assert.ok(screen.getByText("Deuda NIO: C$ 20.00"));
-  assert.ok(screen.getByText("Crédito USD: US$ 7.00"));
-  assert.ok(screen.getByText("Deuda USD: US$ 3.00"));
   assert.equal(screen.queryByText(/Saldo de cuenta vinculada:/), null);
   await openModule("Cobrar un servicio");
   assert.ok(screen.getByRole("button", { name: "Confirmar cobro" }).disabled);
@@ -659,8 +657,8 @@ const quickTariffPlans = [
     class_id: "cls_boxeo",
     class_name: "Boxeo",
     duration_days: 30,
-    validity_currency: "USD",
-    validity_amount: 20,
+    validity_currency: "NIO",
+    validity_amount: 750,
   },
   {
     id: "pln_dia",
@@ -711,7 +709,7 @@ const quickTariffPlans = [
     validity_amount: 560,
   },
 ];
-function setupQuickTariffs(checkIn, plans = quickTariffPlans, usd = false) {
+function setupQuickTariffs(checkIn, plans = quickTariffPlans) {
   window.confirm = () => true;
   window.requestAnimationFrame = (callback) => {
     callback(0);
@@ -723,23 +721,6 @@ function setupQuickTariffs(checkIn, plans = quickTariffPlans, usd = false) {
     finance_layout: "bank_accounts_split",
     payments_enabled: false,
     plans,
-    ...(usd
-      ? {
-          methods: [
-            ...options.methods,
-            {
-              id: "cash_usd",
-              name_es: "Efectivo dólares",
-              accepts_nio: false,
-              accepts_usd: true,
-            },
-          ],
-          accounts: [
-            ...options.accounts,
-            { id: "cash_usd", name: "Caja USD", currency: "USD" },
-          ],
-        }
-      : {}),
   };
   return setup(
     (url, init) => {
@@ -1041,61 +1022,59 @@ test("mes sin registrar entrada cobra C$560 una vez y no llama check-in", async 
   assert.equal(calls.filter((call) => call.body?.action).length, 0);
 });
 
-test("Boxeo se cobra aparte en dólares y no registra entrada de gimnasio", async () => {
-  const calls = setupQuickTariffs(
-    () => json({ data: { already: false, id: token } }),
-    quickTariffPlans,
-    true,
+test("Boxeo usa solo córdobas y confirma un único cobro sin entrada de gimnasio", async () => {
+  const calls = setupQuickTariffs(() =>
+    json({ data: { already: false, id: token } }),
   );
   await open();
   await heading();
-  await openModule("Cobrar un servicio");
+  await screen.findByText("Vigencias");
   fireEvent.click(
-    await screen.findByRole("button", { name: /Cobrar Boxeo · USD\s*20/ }),
-  );
-  await screen.findByText(/Boxeo se cobra solo, sin productos/);
-  assert.equal(
-    screen.queryByRole("checkbox", { name: /Registrar entrada ahora/ }),
-    null,
+    screen.getByRole("button", { name: /Cobrar Boxeo · C\$750/ }),
   );
   const submit = screen.getByRole("button", {
     name: "Confirmar cobro por servicio",
   });
   await waitFor(() => assert.equal(submit.disabled, false));
-  assert.equal(screen.getByLabelText("Monto").value, "20");
+  assert.equal(screen.getByLabelText("Monto").value, "750");
   assert.equal(screen.getByLabelText("Concepto").value, "Boxeo mensual");
-  assert.equal(screen.getByLabelText("Moneda").value, "USD");
+  const currency = screen.getByLabelText("Moneda");
+  assert.equal(currency.value, "NIO");
+  assert.deepEqual(
+    [...currency.options].map((option) => option.value),
+    ["NIO"],
+  );
   fireEvent.change(screen.getByLabelText("Método"), {
-    target: { value: "cash_usd" },
+    target: { value: "cash" },
   });
   fireEvent.change(screen.getByLabelText("Cuenta"), {
-    target: { value: "cash_usd" },
+    target: { value: "cash_nio" },
   });
   fireEvent.change(screen.getByLabelText("Tasa NIO por 1 USD"), {
     target: { value: "36.7244" },
   });
   fireEvent.click(submit);
   await screen.findByRole("link", { name: /Abrir comprobante interno/ });
-  assert.equal(quickTariffCharges(calls).length, 1);
-  const body = quickTariffCharges(calls)[0].body;
-  assert.equal(body.amount, 20);
-  assert.equal(body.currency, "USD");
-  assert.equal(body.planId, "pln_boxeo");
+  const charges = quickTariffCharges(calls);
+  assert.equal(charges.length, 1);
+  assert.equal(charges[0].body.amount, 750);
+  assert.equal(charges[0].body.currency, "NIO");
+  assert.equal(charges[0].body.planId, "pln_boxeo");
+  assert.equal(charges[0].body.concept, "Boxeo mensual");
+  assert.deepEqual(charges[0].body.items, []);
   assert.equal(quickTariffCheckIns(calls).length, 0);
   assert.equal(calls.filter((call) => call.body?.action).length, 0);
 });
 
-test("la ficha muestra Gimnasio y Boxeo con su propio botón de cobro", async () => {
-  setupQuickTariffs(
-    () => json({ data: { already: false, id: token } }),
-    quickTariffPlans,
-    true,
+test("la ficha muestra las tarifas del gimnasio y Boxeo exclusivamente en córdobas", async () => {
+  setupQuickTariffs(() =>
+    json({ data: { already: false, id: token } }),
   );
   await open();
   await heading();
   await screen.findByText("Vigencias");
   assert.ok(screen.getByRole("button", { name: /Cobrar Gimnasio · C\$560/ }));
-  assert.ok(screen.getByRole("button", { name: /Cobrar Boxeo · USD\s*20/ }));
+  assert.ok(screen.getByRole("button", { name: /Cobrar Boxeo · C\$750/ }));
 });
 
 test("un plan sin duración definida cobra sin crear vigencia", async () => {

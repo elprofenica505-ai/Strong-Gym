@@ -194,10 +194,12 @@ const clientFinanceSql = readFileSync(join(ROOT, "supabase/migrations/00027_clie
 const accessHardeningSql = readFileSync(join(ROOT, "supabase/migrations/00030_access_hardening.sql"), "utf8");
 const crmSql = readFileSync(join(ROOT, "supabase/migrations/00020_clients_crm.sql"), "utf8") + "\n\n" + crmCompat + "\n\n" + financeRead + "\n\n" + accountPlanSql + "\n\n" + bookingReadSql + "\n\n" + clientFinanceSql + "\n\n" + accessHardeningSql;
 
-/* Migraciones de ventas online, tienda, ARM, caja con aprobación y solo
-   córdobas (00100-00107). Se concatenan en orden numérico para que SETUP
-   y ACTUALIZAR quedén completos: 00107 depende de 00105/00106 aplicadas. */
+/* Rate limit y migraciones de ventas online, tienda, ARM, caja con
+   aprobación y sólo córdobas. 00101 valida rate_limit_hit al instalarse,
+   por eso 00098 debe viajar en los archivos completos aunque no sea parte
+   de la migración 00020 del CRM. */
 const embudoSql = [
+  "00098_limites_de_abuso.sql",
   "00100_ventas_embudo.sql",
   "00101_asistente_interno.sql",
   "00102_arm_datos_publicos.sql",
@@ -264,7 +266,7 @@ const setupNuevo =
   "\n\n" +
   financeSeedNuevo.trimStart() +
   "\n\n-- Corrección de lectura del perfil propio (00012_profiles_self_read.sql)\n" +
-  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00100-00107)\n" + embudoSql;
+  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart();
 
 /* --- 3c. ACTUALIZAR.sql: para una base que ya está en uso --- */
 const actualizarNuevo =
@@ -302,7 +304,7 @@ const actualizarNuevo =
   "\n\n" +
   financeSeedNuevo.trimStart() +
   "\n\n-- Corrección de lectura del perfil propio (00012_profiles_self_read.sql)\n" +
-  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00100-00107)\n" + embudoSql;
+  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00098-00108)\n" + embudoSql;
 
 function sincronizarGenerado(archivo, contenido) {
   let anterior = "";

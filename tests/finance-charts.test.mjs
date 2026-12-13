@@ -284,10 +284,11 @@ test("Caja por módulos: el historial se busca y se pagina en el servidor", asyn
     assert.ok(screen.getAllByText("Saldo informado").length > 0);
     assert.match(document.body.textContent, /12[,.]345/);
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    fireEvent.click(screen.getByRole("button", { name: "USD" }));
+    assert.equal(screen.queryByRole("button", { name: "USD" }), null);
+    fireEvent.click(screen.getByRole("button", { name: "NIO" }));
     fireEvent.click(screen.getByRole("button", { name: "Ver cuentas" }));
-    assert.ok(screen.getByText("Banco Dólares"));
-    assert.equal(screen.queryByText("Caja principal"), null);
+    assert.ok(screen.getByText("Caja principal"));
+    assert.equal(screen.queryByText("Banco Dólares"), null);
   } finally {
     globalThis.fetch = previousFetch;
   }

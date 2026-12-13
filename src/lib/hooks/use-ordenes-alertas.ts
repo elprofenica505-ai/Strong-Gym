@@ -65,7 +65,16 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
 
   useEffect(() => {
     mounted.current = true;
-    const supabase = getSupabaseBrowserClient();
+    // Las alertas son accesorias: en instalaciones sin Supabase o con una
+    // configuración que falla cerrada, no deben derribar toda la pantalla del
+    // panel. Las operaciones reales siguen fallando cerradas en sus propias
+    // rutas; aquí sencillamente no hay canal de alertas que iniciar.
+    let supabase: ReturnType<typeof getSupabaseBrowserClient>;
+    try {
+      supabase = getSupabaseBrowserClient();
+    } catch {
+      return;
+    }
     if (!supabase) return;
 
     let channel: ReturnType<typeof supabase.channel> | null = null;

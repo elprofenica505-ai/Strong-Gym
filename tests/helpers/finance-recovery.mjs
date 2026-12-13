@@ -85,15 +85,13 @@ export async function testFinanceRecovery({ control, connect, actor, client, che
     await control.query("update profiles set role='admin' where id=$1", [actor]);
     await control.query(`
       insert into bank_accounts(id,name,account_type,currency,balance) values
-        ('recovery-nio','EJEMPLO recuperación NIO','caja_fuerte','NIO',10),
-        ('recovery-usd','EJEMPLO recuperación USD','caja_fuerte','USD',0);
+        ('recovery-nio','EJEMPLO recuperación NIO','caja_fuerte','NIO',10);
       insert into payment_methods(id,name,currency) values
-        ('recovery-nio','EJEMPLO NIO','NIO'),('recovery-usd','EJEMPLO USD','USD');
+        ('recovery-nio','EJEMPLO NIO','NIO');
       insert into expense_categories(id,name) values('recovery','EJEMPLO recuperación');
     `);
     const state = async () => (await control.query(`select
       (select balance::text from bank_accounts where id='recovery-nio') as nio,
-      (select balance::text from bank_accounts where id='recovery-usd') as usd,
       (select count(*)::int from transactions where account_id like 'recovery-%') as transactions,
       (select count(*)::int from finance_entries where receipt->>'accountId' like 'recovery-%') as receipts,
       (select count(*)::int from client_events e join transactions t on t.id=(e.details->>'transaction_id')::uuid where t.account_id like 'recovery-%' and e.action='payment') as events
@@ -146,7 +144,7 @@ export async function testFinanceRecovery({ control, connect, actor, client, che
     window.confirm = () => true;
     const cases = [
       { kind: "expense", currency: "NIO", amount: 4, account: "recovery-nio", label: "Confirmar gasto", concept: "EJEMPLO gasto con respuesta perdida" },
-      { kind: "service_income", currency: "USD", amount: 1, account: "recovery-usd", label: "Confirmar cobro por servicio", concept: "EJEMPLO cobro USD con respuesta perdida" },
+      { kind: "service_income", currency: "NIO", amount: 1, account: "recovery-nio", label: "Confirmar cobro por servicio", concept: "EJEMPLO cobro NIO con respuesta perdida" },
     ];
     for (const [index, item] of cases.entries()) {
       const props = { kind: item.kind, locale: "es", ...(item.kind === "service_income" ? { clientId: client } : {}) };
@@ -167,8 +165,7 @@ export async function testFinanceRecovery({ control, connect, actor, client, che
       assert.equal(screen.queryByRole("link", { name: /Abrir comprobante interno/ }), null);
       assert.equal(screen.queryByText(/Movimiento confirmado/), null);
       const persisted = await state();
-      assert.equal(Number(persisted.nio), 6);
-      assert.equal(Number(persisted.usd), index);
+      assert.equal(Number(persisted.nio), 6 + index);
       assert.equal(persisted.transactions, index + 1);
       assert.equal(persisted.receipts, index + 1);
       assert.equal(persisted.events, index);
@@ -192,10 +189,10 @@ export async function testFinanceRecovery({ control, connect, actor, client, che
       assert.equal(read.status, 200);
       const receipt = await read.json();
       assert.equal(receipt.requestId, intent.requestId);
-      assert.equal(receipt.accountBefore, item.kind === "expense" ? 10 : 0);
-      assert.equal(receipt.accountAfter, item.kind === "expense" ? 6 : 1);
-      assert.equal(receipt.amountNio, item.kind === "expense" ? 4 : 40);
-      assert.equal(receipt.amountUsd, item.kind === "expense" ? 0.1 : 1);
+      assert.equal(receipt.accountBefore, item.kind === "expense" ? 10 : 6);
+      assert.equal(receipt.accountAfter, item.kind === "expense" ? 6 : 7);
+      assert.equal(receipt.currency, "NIO");
+      assert.equal(receipt.amountNio, item.kind === "expense" ? 4 : 1);
       check(`${item.kind}: API recupera snapshot y equivalentes correctos tras reintento`, true);
       await ui(() => second.unmount());
     }
