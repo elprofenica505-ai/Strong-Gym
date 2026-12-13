@@ -12,8 +12,13 @@
 //   Discord:    https://discord.com/api/webhooks/XXX/YYY
 //   Telegram:   https://api.telegram.org/bot<TOKEN>/sendMessage
 
+const testMode = process.env.ALERT_TEST_MODE === "true";
 const url = process.env.ALERT_WEBHOOK_URL;
 if (!url) {
+  if (testMode) {
+    console.error("ALERT_WEBHOOK_URL no configurado: no se puede enviar la prueba manual.");
+    process.exit(1);
+  }
   console.log("ALERT_WEBHOOK_URL no configurado: omitiendo alerta (el CI ya queda marcado en rojo).");
   process.exit(0);
 }
@@ -27,13 +32,21 @@ const ref = process.env.GITHUB_REF_NAME || (process.env.GITHUB_REF || "n/d");
 const actor = process.env.GITHUB_ACTOR || "unknown";
 const job = process.env.ALERT_JOB || "CI";
 
-const msg = [
-  `🚨 Strong-Gym — CI FALLIDO`,
-  `Job: ${job}`,
-  `Rama: ${ref}`,
-  `Autor: ${actor}`,
-  `Ver: ${runUrl}`,
-].join("\n");
+const msg = testMode
+  ? [
+      `🧪 Strong-Gym — PRUEBA DE ALERTA`,
+      `Este mensaje confirma la conexión; no representa un fallo del CI.`,
+      `Job: ${job}`,
+      `Rama: ${ref}`,
+      `Ver: ${runUrl}`,
+    ].join("\n")
+  : [
+      `🚨 Strong-Gym — CI FALLIDO`,
+      `Job: ${job}`,
+      `Rama: ${ref}`,
+      `Autor: ${actor}`,
+      `Ver: ${runUrl}`,
+    ].join("\n");
 
 let body;
 if (channel === "telegram") {
