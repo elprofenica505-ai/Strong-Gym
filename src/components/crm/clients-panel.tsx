@@ -122,7 +122,9 @@ function findClassTariffs(plans: CrmOptions["plans"]): QuickTariff[] {
     if (plan.access !== "class" || !plan.class_id || !plan.duration_days) continue;
     const amount = Number(plan.validity_amount);
     const currency = plan.validity_currency;
-    if (!currency || !Number.isFinite(amount) || amount <= 0) continue;
+    // El panel oculta cobros en USD; no convertir una tarifa USD a córdobas
+    // ni mostrar, por ejemplo, «C$20» cuando el catálogo dice «US$20».
+    if (currency !== "NIO" || !Number.isFinite(amount) || amount <= 0) continue;
     tariffs.push({
       plan,
       amount,

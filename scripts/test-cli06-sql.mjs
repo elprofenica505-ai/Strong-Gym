@@ -118,8 +118,9 @@ const denied = async (label, promise, pattern) => {
   ok(label, true);
 };
 
-await db.exec(`insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000),('caja-usd','Caja USD EJEMPLO','caja_fuerte','USD',500);
-  insert into payment_methods(id,name,currency) values('efectivo-nio','Efectivo EJEMPLO','NIO'),('efectivo-usd','Efectivo USD EJEMPLO','USD');`);
+await db.exec(`update public.plans set price=750,price_nio=750,validity_currency='NIO',validity_amount=750 where id='pln_boxeo';
+  insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000);
+  insert into payment_methods(id,name,currency) values('efectivo-nio','Efectivo EJEMPLO','NIO');`);
 
 const ana = (await row("select id from gym_clients where profile_id=$1", [member]))?.id ??
   (await row("insert into gym_clients(full_name, status, profile_id) values ('ANA EJEMPLO','active',$1) returning id", [member])).id;
@@ -130,8 +131,8 @@ const luis = (await row("select id from gym_clients where profile_id=$1", [membe
 const termsDia = await rpc("plan_validity_terms", ["pln_dia"]);
 ok("Día quedó como gimnasio de 1 día", termsDia.access === "gym" && termsDia.days === 1 && Number(termsDia.amount) === 40);
 const termsBoxeo = await rpc("plan_validity_terms", ["pln_boxeo"]);
-ok("Boxeo quedó como disciplina de 30 días en USD",
-  termsBoxeo.access === "class" && termsBoxeo.class_id === "cls_boxeo" && termsBoxeo.currency === "USD" && Number(termsBoxeo.amount) === 20);
+ok("Boxeo queda como disciplina de 30 días con tarifa NIO",
+  termsBoxeo.access === "class" && termsBoxeo.class_id === "cls_boxeo" && termsBoxeo.currency === "NIO" && Number(termsBoxeo.amount) === 750);
 ok("La tarifa NIO de los 4 planes no cambió",
   (await row("select price_nio from public.plans where id='pln_gimnasio'")).price_nio == 560);
 

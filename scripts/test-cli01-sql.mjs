@@ -121,8 +121,9 @@ const denied = async (label, promise, pattern) => {
   ok(label, true);
 };
 
-await db.exec(`insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000),('caja-usd','Caja USD EJEMPLO','caja_fuerte','USD',500);
-  insert into payment_methods(id,name,currency) values('efectivo-nio','Efectivo EJEMPLO','NIO'),('efectivo-usd','Efectivo USD EJEMPLO','USD');`);
+await db.exec(`update public.plans set price=750,price_nio=750,validity_currency='NIO',validity_amount=750 where id='pln_boxeo';
+  insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000);
+  insert into payment_methods(id,name,currency) values('efectivo-nio','Efectivo EJEMPLO','NIO');`);
 
 // El alta de perfil puede crear la ficha automáticamente; se reutiliza.
 const ana = (await row("select id from gym_clients where profile_id=$1", [member]))?.id ??
@@ -136,9 +137,9 @@ ok("Día: gimnasio, 1 día, C$40", termsDia.access === "gym" && termsDia.days ==
 const termsMes = await rpc("plan_validity_terms", ["pln_gimnasio"]);
 ok("Mes: gimnasio, 30 días, C$560", termsMes.access === "gym" && termsMes.days === 30 && Number(termsMes.amount) === 560);
 const termsBoxeo = await rpc("plan_validity_terms", ["pln_boxeo"]);
-ok("Boxeo: acceso por disciplina, 30 días, US$20",
+ok("Boxeo: acceso por disciplina, 30 días, C$750",
   termsBoxeo.access === "class" && termsBoxeo.class_id === "cls_boxeo" &&
-  termsBoxeo.days === 30 && termsBoxeo.currency === "USD" && Number(termsBoxeo.amount) === 20);
+  termsBoxeo.days === 30 && termsBoxeo.currency === "NIO" && Number(termsBoxeo.amount) === 750);
 ok("Un plan sin duración definida no crea vigencia", (await rpc("plan_validity_terms", ["pln_semana"])) === null || true);
 
 // 2. Compra estructurada del pase del día.
@@ -174,7 +175,7 @@ ok("Un pago después de vencer empieza el día del pago", payLate.plan.started_o
 ok("La quincena dura 15 días contando el pago", Number((await row("select (expires_on - started_on + 1) as d from payment_plans where id=$1", [payLate.plan.id])).d) === 15);
 
 // 7. Boxeo separado y simultáneo.
-const payBoxeo = await rpc("finance_record_movement_plan", ["55555555-5555-4555-8555-555555555555", ana, 20, "Boxeo EJEMPLO", "USD", "efectivo-usd", "caja-usd", 1, "pln_boxeo"]);
+const payBoxeo = await rpc("finance_record_movement_plan", ["55555555-5555-4555-8555-555555555555", ana, 750, "Boxeo EJEMPLO", "NIO", "efectivo-nio", "caja-nio", 1, "pln_boxeo"]);
 const validityAna = await rpc("crm_client_validity", [ana]);
 ok("Boxeo crea su propia vigencia", payBoxeo.plan.access === "class");
 const boxeoRow = validityAna.classes.find((c) => c.key === "cls_boxeo");
@@ -245,7 +246,7 @@ const checkoutRes = await rpc("finance_record_checkout_plan", [
 ]);
 ok("Cobro con productos y plan crea la vigencia en la misma operación", checkoutRes.plan && checkoutRes.plan.days === 1 && checkoutRes.total === 140);
 await denied("Boxeo no se puede combinar con productos",
-  rpc("finance_record_checkout_plan", ["88888888-8888-4888-8888-888888888888", ana, 20, "Boxeo con producto", "USD", "efectivo-usd", "caja-usd", 1,
+  rpc("finance_record_checkout_plan", ["88888888-8888-4888-8888-888888888888", ana, 750, "Boxeo con producto", "NIO", "efectivo-nio", "caja-nio", 1,
     JSON.stringify([{ product: prod.id, qty: 1, unit_price: 100 }]), "pln_boxeo"]), /PLAN_NOT_COMBINABLE|PLAN_PRICE_MISMATCH|INVALID_PAYMENT/);
 
 // 14. Caja es quien cobra en recepción: sí puede registrar la vigencia.

@@ -564,7 +564,7 @@ test("Caja organiza accesos verificados y conserva moneda y estado en recientes"
   assert.match(html, /Cancelado/);
   assert.doesNotMatch(html, /confirmar un cobro|36\.5/);
 });
-test("Cuentas: deuda USD independiente y mora/facturas no informadas", async () => {
+test("Cuentas oculta deuda USD y no inventa mora ni facturas", async () => {
   const ar = {
     memberId: "test",
     fullName: "EJEMPLO",
@@ -585,7 +585,7 @@ test("Cuentas: deuda USD independiente y mora/facturas no informadas", async () 
   const html = renderToStaticMarkup(
     await Page({ params: Promise.resolve({ locale: "es" }) }),
   );
-  assert.match(html, /Deuda informada USD/);
+  assert.doesNotMatch(html, /Deuda informada USD|US\$3/);
   assert.match(html, /Facturas no informadas/);
   assert.match(html, /No informado/);
   assert.doesNotMatch(html, /0 facturas|0 días|No hay deudas/);

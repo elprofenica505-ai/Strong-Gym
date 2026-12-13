@@ -5,6 +5,10 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { playAlert } from "@/lib/sound";
 
 /** Una orden nueva que llega al sistema (pendiente o por_verificar). */
+// Varios componentes pueden montar el hook a la vez (badge, caja y ventas).
+// Comparten el sonido para no reproducirlo varias veces por la misma orden.
+const soundedOrderIds = new Set<string>();
+
 export interface NuevaOrden {
   id: string;
   public_id: string;
@@ -13,6 +17,7 @@ export interface NuevaOrden {
   total: number;
   currency: string;
   created_at: string;
+  status?: string;
   plan_name?: string | null;
 }
 
@@ -53,7 +58,12 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
     seen.current.add(orden.id);
     setLatest(orden);
     setCount((c) => c + 1);
-    if (mounted.current) {
+    if (mounted.current && !soundedOrderIds.has(orden.id)) {
+      soundedOrderIds.add(orden.id);
+      // Evita que la memoria crezca sin límite durante una sesión larga.
+      if (soundedOrderIds.size > 1_000) {
+        soundedOrderIds.delete(soundedOrderIds.values().next().value!);
+      }
       // Defer un tick para que el AudioContext se remueva de un gesto
       // previo si lo hubiere (los navegadores bloquean audio sin gesto).
       window.setTimeout(() => playAlert(), 60);
@@ -65,15 +75,28 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
 
   useEffect(() => {
     mounted.current = true;
-    const supabase = getSupabaseBrowserClient();
+    // Las alertas son accesorias: en instalaciones sin Supabase o con una
+    // configuración que falla cerrada, no deben derribar toda la pantalla del
+    // panel. Las operaciones reales siguen fallando cerradas en sus propias
+    // rutas; aquí sencillamente no hay canal de alertas que iniciar.
+    let supabase: ReturnType<typeof getSupabaseBrowserClient>;
+    try {
+      supabase = getSupabaseBrowserClient();
+    } catch {
+      return;
+    }
     if (!supabase) return;
 
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let cancelled = false;
+    let initialPollDone = false;
+    const startedAt = Date.now();
 
     // --- Realtime ---
-    const statusFilter = "status=in.(pendiente,por_verificar)";
+    // No usar un filtro `in.(...)` del lado de Realtime: según la versión del
+    // servidor puede rechazarse y dejar sólo el polling. Filtramos el estado
+    // aquí, con el payload ya recibido.
     channel = supabase
       .channel(channelName)
       .on(
@@ -82,12 +105,14 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
           event: "INSERT",
           schema: "public",
           table: "embudo_orders",
-          filter: statusFilter,
         },
         (payload) => {
           if (cancelled) return;
           const row = payload.new as Partial<NuevaOrden>;
-          if (!row?.id) return;
+          if (
+            !row?.id ||
+            (row.status !== "pendiente" && row.status !== "por_verificar")
+          ) return;
           register({
             id: row.id,
             public_id: row.public_id ?? "",
@@ -96,6 +121,7 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
             total: Number(row.total ?? 0),
             currency: row.currency ?? "NIO",
             created_at: row.created_at ?? new Date().toISOString(),
+            status: row.status,
             plan_name: row.plan_name ?? null,
           });
         },
@@ -108,20 +134,42 @@ export function useOrdenesAlertas(opts?: { intervalMs?: number }) {
       const { data, error } = await supabase
         .from("embudo_orders")
         .select(
-          "id, public_id, full_name, phone, total, currency, created_at, plan_name",
+          "id, public_id, full_name, phone, total, currency, created_at, status, plan_name",
         )
         .lte("created_at", new Date(Date.now() + 60_000).toISOString())
         .in("status", ["pendiente", "por_verificar"])
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(50);
       if (cancelled) return;
       if (error) return;
       const rows = (data ?? []) as NuevaOrden[];
-      // Sólo las que no habíamos visto (las nuevas desde el último poll).
-      const fresh = rows.filter((r) => !seen.current.has(r.id));
-      fresh.forEach((r) => register(r));
+
+      if (!initialPollDone) {
+        // La primera lectura arma una línea base: órdenes pendientes desde
+        // antes de abrir el panel no son alertas nuevas ni hacen sonar el
+        // dispositivo. Si una inserción ocurrió después de montar, sí cuenta.
+        for (const row of rows) {
+          const createdAt = Date.parse(row.created_at);
+          if (Number.isFinite(createdAt) && createdAt <= startedAt) {
+            seen.current.add(row.id);
+            if (row.created_at > lastTs.current) lastTs.current = row.created_at;
+          } else {
+            register(row);
+          }
+        }
+        initialPollDone = true;
+        return;
+      }
+
+      // El polling también detecta órdenes recientes si Realtime se interrumpe.
+      rows
+        .filter((row) => !seen.current.has(row.id))
+        .forEach((row) => register(row));
     };
 
+    // Consultar al montar, no esperar al primer intervalo para rescatar una
+    // inserción que pudo ocurrir antes de que Realtime terminara de conectar.
+    void poll();
     pollTimer = setInterval(() => void poll(), intervalMs);
 
     return () => {
