@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, type RateRule } from "@/lib/security/rate-limit";
+import { captureBusinessFailure } from "@/lib/monitoring/business-failure";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,15 @@ const schema = z.object({
 });
 
 const CHECKOUT_RULE: RateRule = { limit: 8, windowMs: 60_000 };
+const EXPECTED_ORDER_CODES = new Set([
+  "PAYLOAD_INVALID",
+  "NOMBRE_INVALIDO",
+  "TELEFONO_INVALIDO",
+  "PLAN_NO_DISPONIBLE",
+  "STOCK_INSUFICIENTE",
+  "ORDEN_VACIA",
+  "SIN_METODO_PAGO",
+]);
 
 function clientIp(request: Request): string {
   const xff = request.headers.get("x-forwarded-for");
@@ -95,6 +105,9 @@ export async function POST(request: Request) {
     // SIN_METODO_PAGO, TELEFONO_INVALIDO, etc. Se devuelve el código, no
     // el mensaje interno.
     const code = String(error.message ?? "ERROR").split(" ").pop() ?? "ERROR";
+    if (!EXPECTED_ORDER_CODES.has(code)) {
+      captureBusinessFailure("checkout", "create_order", "unexpected_rpc_failure");
+    }
     return NextResponse.json({ error: code }, { status: 400 });
   }
 
