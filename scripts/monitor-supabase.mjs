@@ -13,13 +13,13 @@ import { createClient } from "@supabase/supabase-js";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const defaultStateFile = resolve(root, ".monitor-state", "supabase.json");
 
-async function checkHttp(name, path, baseUrl, anonKey, fetchImpl, timeoutMs) {
+async function checkHttp(name, path, baseUrl, serviceRoleKey, fetchImpl, timeoutMs) {
   try {
     const response = await fetchImpl(new URL(path, `${baseUrl.replace(/\/$/, "")}/`), {
       method: "GET",
       headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(timeoutMs),
@@ -34,11 +34,11 @@ async function checkHttp(name, path, baseUrl, anonKey, fetchImpl, timeoutMs) {
   }
 }
 
-async function checkRealtime(baseUrl, anonKey, clientFactory, timeoutMs) {
+async function checkRealtime(baseUrl, serviceRoleKey, clientFactory, timeoutMs) {
   let client;
   let channel;
   try {
-    client = clientFactory(baseUrl, anonKey, {
+    client = clientFactory(baseUrl, serviceRoleKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -88,18 +88,18 @@ async function checkRealtime(baseUrl, anonKey, clientFactory, timeoutMs) {
 
 export async function checkSupabase({
   url,
-  anonKey,
+  serviceRoleKey,
   fetchImpl = globalThis.fetch,
   clientFactory = createClient,
   timeoutMs = 10_000,
 }) {
-  if (!url || !anonKey) {
+  if (!url || !serviceRoleKey) {
     return {
       healthy: false,
       checks: [{
         name: "Configuración",
         ok: false,
-        detail: "Falta SUPABASE_URL o SUPABASE_ANON_KEY en los secretos de Actions",
+        detail: "Falta SUPABASE_URL o SUPABASE_SERVICE_ROLE en los secretos de Actions",
       }],
     };
   }
@@ -115,9 +115,9 @@ export async function checkSupabase({
   }
 
   const [auth, rest, realtime] = await Promise.all([
-    checkHttp("Auth", "auth/v1/health", baseUrl, anonKey, fetchImpl, timeoutMs),
-    checkHttp("REST/DB", "rest/v1/", baseUrl, anonKey, fetchImpl, timeoutMs),
-    checkRealtime(baseUrl, anonKey, clientFactory, timeoutMs),
+    checkHttp("Auth", "auth/v1/health", baseUrl, serviceRoleKey, fetchImpl, timeoutMs),
+    checkHttp("REST/DB", "rest/v1/", baseUrl, serviceRoleKey, fetchImpl, timeoutMs),
+    checkRealtime(baseUrl, serviceRoleKey, clientFactory, timeoutMs),
   ]);
   const checks = [auth, rest, realtime];
   return { healthy: checks.every((check) => check.ok), checks };
@@ -169,7 +169,7 @@ export async function monitorOnce({
   stateFile = defaultStateFile,
   check = () => checkSupabase({
     url: process.env.SUPABASE_URL,
-    anonKey: process.env.SUPABASE_ANON_KEY,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE,
   }),
   notify = sendTelegramAlert,
 }) {

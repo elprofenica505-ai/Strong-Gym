@@ -27,7 +27,7 @@ test("el chequeo consulta Auth, REST/DB y Realtime", async () => {
   const requests = [];
   const result = await checkSupabase({
     url: "https://gym.example.test",
-    anonKey: "public-test-key",
+    serviceRoleKey: "service-role-test-key",
     fetchImpl: async (url, init) => {
       requests.push({ url: String(url), headers: init.headers });
       return new Response("{}", { status: 200 });
@@ -41,13 +41,14 @@ test("el chequeo consulta Auth, REST/DB y Realtime", async () => {
     "/auth/v1/health",
     "/rest/v1/",
   ]);
-  assert.equal(requests[0].headers.apikey, "public-test-key");
+  assert.equal(requests[0].headers.apikey, "service-role-test-key");
+  assert.equal(requests[0].headers.Authorization, "Bearer service-role-test-key");
 });
 
 test("marca caído REST/DB y falla si Realtime no llega a suscribirse", async () => {
   const result = await checkSupabase({
     url: "https://gym.example.test",
-    anonKey: "public-test-key",
+    serviceRoleKey: "service-role-test-key",
     fetchImpl: async (url) => new Response("{}", {
       status: new URL(url).pathname === "/rest/v1/" ? 503 : 200,
     }),
@@ -60,10 +61,10 @@ test("marca caído REST/DB y falla si Realtime no llega a suscribirse", async ()
   assert.equal(result.checks.find((check) => check.name === "Realtime").ok, false);
 });
 
-test("sin URL o llave pública reporta configuración incompleta", async () => {
-  const result = await checkSupabase({ url: "", anonKey: "" });
+test("sin URL o service role reporta configuración incompleta", async () => {
+  const result = await checkSupabase({ url: "", serviceRoleKey: "" });
   assert.equal(result.healthy, false);
-  assert.match(result.checks[0].detail, /SUPABASE_URL o SUPABASE_ANON_KEY/);
+  assert.match(result.checks[0].detail, /SUPABASE_URL o SUPABASE_SERVICE_ROLE/);
 });
 
 test("sólo alerta una vez al caer y otra al recuperarse", async () => {

@@ -11,7 +11,7 @@ El repositorio cuenta con tres tipos de aviso:
 En GitHub, abre **Settings → Secrets and variables → Actions → Repository secrets**. El monitor de Supabase requiere:
 
 - `SUPABASE_URL`: URL del proyecto Supabase.
-- `SUPABASE_ANON_KEY`: clave pública anon/publishable del proyecto. No uses la clave `service_role` ni una clave secreta.
+- `SUPABASE_SERVICE_ROLE`: clave service role del mismo proyecto. El monitor la utiliza únicamente para las solicitudes de salud. Esta clave tiene privilegios elevados y puede omitir RLS: guárdala sólo como Repository Secret, no la registres ni la imprimas, y no la uses en el navegador.
 
 Los tres flujos de notificación usan también los secretos ya configurados para Telegram:
 

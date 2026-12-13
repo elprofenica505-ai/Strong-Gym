@@ -43,7 +43,7 @@ jobs:
       - name: Comprobar Auth, REST/DB y Realtime
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
           MONITOR_STATE_FILE: .monitor-state/supabase.json
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
