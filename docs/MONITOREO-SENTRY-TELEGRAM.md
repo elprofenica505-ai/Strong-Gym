@@ -42,18 +42,20 @@ Después de integrar el PR en producción, la dirección receptora será:
 
 `https://TU-DOMINIO/api/alerts/sentry`
 
-En Sentry abre los ajustes de la organización y busca **Developer Settings / Integrations / Internal Integration** (el nombre del menú puede variar). Crea una integración interna con una suscripción de webhook para eventos de **issues** y configura la URL anterior. Sentry genera un **Client Secret**: copia ese valor como `SENTRY_WEBHOOK_SECRET` en Vercel. El endpoint verifica la firma HMAC de Sentry y rechaza mensajes sin firma válida o con más de cinco minutos de antigüedad.
+En Sentry abre **Organization Settings → Integrations → Custom Integrations** (el nombre del menú puede variar) y crea una **Internal Integration**. Configura la URL anterior y suscríbela a **issue webhooks**. La documentación oficial de Sentry describe los webhooks de issues como parte de la plataforma de integración; los webhooks de errores por evento sí son una función separada con planes superiores, pero no necesitamos activar esa opción. Al guardar, copia el **Client Secret** de la integración como `SENTRY_WEBHOOK_SECRET` en Vercel. El endpoint valida la firma HMAC del cuerpo original y el timestamp de Sentry.
 
-Si Sentry permite elegir eventos, activa `issue` y deja que la ruta notifique sólo acciones de issue nuevo, regresión o reapertura. Resoluciones y cambios normales se ignoran para evitar ruido.
+Elige el recurso `issue`, que avisa de errores nuevos y cambios de estado. La ruta notifica acciones `created` y `unresolved` (incluye regresiones/reaperturas); ignora resoluciones y asignaciones para reducir ruido. No selecciones `error`: produciría eventos por cada ocurrencia y no hace falta para este flujo.
 
-Si tu plan de Sentry no permite crear integraciones/webhooks, detente ahí y dime qué opciones aparecen. No pagues ni pegues el secreto en una herramienta externa: te propongo un fallback con comprobaciones programadas, aclarando que sería cada varios minutos y no en tiempo real.
+Si no aparece **Custom Integrations / Internal Integration** o Sentry no te permite guardar la suscripción de `issue`, detente y dime exactamente qué opciones ves. No pagues ni pegues secretos en una herramienta externa. La disponibilidad de esa función en tu organización se comprueba en el propio panel, no se puede inferir sólo por el aviso de un plan distinto.
 
 ## Paso 4: probarlo
 
-1. Agrega/guarda las variables de Vercel y vuelve a desplegar para que estén disponibles.
-2. Usa la opción **Test webhook** de Sentry, si está disponible. Si no, genera un error de prueba sólo en una Preview y comprueba que aparezca en **Sentry → Issues**.
-3. Verifica que llegue a Telegram un mensaje con el título y enlace al issue.
-4. Si el issue llega a Sentry pero no a Telegram, revisa el deployment y las variables de Vercel. No compartas valores secretos ni el cuerpo completo del evento.
+Sentry no ofrece un botón general para enviar una entrega de prueba de webhook. Después de que el cambio de código esté desplegado y la integración esté guardada:
+
+1. Comprueba que las variables de Vercel estén configuradas y que el deploy haya terminado.
+2. En una Preview, genera un error de prueba nuevo para que llegue a **Sentry → Issues**. Evita probar con datos reales o información privada.
+3. Verifica que llegue a Telegram un mensaje con el título, ID y enlace al issue.
+4. Si el issue aparece en Sentry pero no llega a Telegram, revisa el deploy, la suscripción de `issue` y que las tres variables nuevas estén guardadas en el entorno correcto de Vercel. No compartas valores secretos ni el cuerpo completo del evento.
 
 ## Importante: límite del monitoreo de lógica de negocio
 
