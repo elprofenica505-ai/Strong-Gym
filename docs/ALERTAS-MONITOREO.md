@@ -3,7 +3,7 @@
 El repositorio cuenta con tres tipos de aviso:
 
 1. **Fallo del CI:** se conserva el aviso de compilación y pruebas fallidas.
-2. **Vercel:** avisa si falla un despliegue de **Producción** y añade el enlace del deployment cuando GitHub lo proporciona. Los errores de preview siguen visibles como checks del PR y no mandan Telegram.
+2. **Vercel:** avisa si un deployment de **Producción** termina en error o fallo y añade el enlace cuando GitHub lo proporciona, sin importar si se inició desde Git o desde el panel. Los errores de Preview siguen visibles como checks del PR y no mandan Telegram.
 3. **Supabase:** cada 10 minutos revisa los servicios de Auth, REST/base de datos y Realtime. Envía un aviso al detectar una caída y otro cuando se recuperan; no repite el mismo aviso durante cada revisión de una caída continua.
 
 ## Secretos de GitHub Actions
