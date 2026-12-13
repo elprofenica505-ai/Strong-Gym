@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { usePathname } from "next/navigation";
 import { RotateCcw } from "lucide-react";
 
@@ -21,9 +22,9 @@ export default function PanelError({
   const es = !pathname?.startsWith("/en");
 
   useEffect(() => {
-    // Queda en la consola del navegador para poder diagnosticar sin exponer
-    // datos personales en pantalla.
-    console.error("Panel error", error.digest ?? error.message);
+    Sentry.captureException(error, {
+      tags: { error_boundary: "admin_panel" },
+    });
   }, [error]);
 
   return (

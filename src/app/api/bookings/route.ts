@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, WRITE_RULES } from "@/lib/security/rate-limit";
+import { captureBusinessFailure } from "@/lib/monitoring/business-failure";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,13 @@ export async function GET() {
     );
 
   const result = await readData(() => getMyBookings(user.id));
-  if (!result.ok)
+  if (!result.ok) {
+    captureBusinessFailure("bookings", "list", "data_unavailable");
     return NextResponse.json(
       { error: "DATA_UNAVAILABLE", code: result.code },
       { status: 503, headers: { "Cache-Control": "private, no-store" } },
     );
+  }
   return NextResponse.json(
     { bookings: result.data, mode: "supabase" },
     { headers: { "Cache-Control": "private, no-store" } },
@@ -97,13 +100,16 @@ export async function POST(request: Request) {
     if (message.includes("PLAN_REQUIRED")) return fail("PLAN_REQUIRED", 409);
     if (message.includes("CANCELLED")) return fail("CANCELLED", 409);
     if (message.includes("NOT_FOUND")) return fail("NOT_FOUND", 404);
+    captureBusinessFailure("bookings", "create", "unexpected_rpc_failure");
     return fail("UNKNOWN", 500);
   }
 
   // Un HTTP 200 con resultado vacío no demuestra una reserva guardada.
   if (!data || typeof data.id !== "string" || !data.id ||
-      data.session_id !== sessionId || data.status !== "confirmed")
+      data.session_id !== sessionId || data.status !== "confirmed") {
+    captureBusinessFailure("bookings", "create", "unconfirmed_result");
     return fail("UNCONFIRMED", 503);
+  }
   return NextResponse.json({ ok: true, booking: data }, {
     headers: { "Cache-Control": "private, no-store" },
   });
@@ -135,6 +141,7 @@ export async function DELETE(request: Request) {
     const message = `${error.message} ${error.details ?? ""}`.toUpperCase();
     if (message.includes("NOT_FOUND")) return fail("NOT_FOUND", 404);
     if (message.includes("TOO_LATE")) return fail("TOO_LATE", 409);
+    captureBusinessFailure("bookings", "cancel", "unexpected_rpc_failure");
     return fail("UNKNOWN", 500);
   }
 
