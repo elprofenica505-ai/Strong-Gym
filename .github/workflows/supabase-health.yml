@@ -1,0 +1,62 @@
+name: Monitor de Supabase
+
+# Revisa Auth, REST/DB y Realtime cada 10 minutos. El estado se conserva en
+# Actions Cache para avisar una vez al caer y otra al recuperarse, no en cada
+# chequeo mientras el servicio siga caído.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-health-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    name: Verificar Supabase y notificar cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias del cliente Realtime
+        run: npm ci
+
+      - name: Recuperar el último estado del monitor
+        uses: actions/cache/restore@v4
+        with:
+          path: .monitor-state/supabase.json
+          key: supabase-health-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: supabase-health-
+
+      - name: Comprobar Auth, REST/DB y Realtime
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          MONITOR_STATE_FILE: .monitor-state/supabase.json
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: node scripts/monitor-supabase.mjs
+
+      - name: Guardar el estado para el siguiente chequeo
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .monitor-state/supabase.json
+          key: supabase-health-${{ github.run_id }}-${{ github.run_attempt }}

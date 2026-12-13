@@ -1,0 +1,32 @@
+# Alertas de Vercel y Supabase por Telegram
+
+El repositorio cuenta con tres tipos de aviso:
+
+1. **Fallo del CI:** se conserva el aviso de compilación y pruebas fallidas.
+2. **Vercel:** avisa si falla un despliegue de **Producción** y añade el enlace del deployment cuando GitHub lo proporciona. Los errores de preview siguen visibles como checks del PR y no mandan Telegram.
+3. **Supabase:** cada 10 minutos revisa los servicios de Auth, REST/base de datos y Realtime. Envía un aviso al detectar una caída y otro cuando se recuperan; no repite el mismo aviso durante cada revisión de una caída continua.
+
+## Secretos de GitHub Actions
+
+En GitHub, abre **Settings → Secrets and variables → Actions → Repository secrets**. El monitor de Supabase requiere:
+
+- `SUPABASE_URL`: URL del proyecto Supabase.
+- `SUPABASE_ANON_KEY`: clave pública anon/publishable del proyecto. No uses la clave `service_role` ni una clave secreta.
+
+Los tres flujos de notificación usan también los secretos ya configurados para Telegram:
+
+- `ALERT_WEBHOOK_URL`
+- `ALERT_CHANNEL` con valor `telegram`
+- `TELEGRAM_CHAT_ID`
+
+No pegues los valores en código, issues ni conversaciones. Si una variable existe solamente en las Variables de Actions, pero el workflow la lee desde `secrets`, no será visible para el monitor.
+
+## Probar el monitor
+
+Después de integrar el workflow en `main`, ve a **Actions → Monitor de Supabase → Run workflow**. Ejecutarlo comprueba el estado actual. Si todo está bien, no envía un mensaje de prueba; sólo avisa ante un cambio de estado.
+
+El aviso manual del bot sigue estando en **Actions → CI → Run workflow → probar_alerta**.
+
+## Alcance y límites
+
+Estas comprobaciones detectan indisponibilidad de los servicios indicados y despliegues fallidos de Producción. No inspeccionan el contenido de datos, no ejecutan cobros ni prueban cada ruta del sitio. Tampoco sustituyen la observabilidad de excepciones de runtime, consultas lentas o errores puntuales de una función; para eso hace falta integrar una plataforma de observabilidad o un log drain.
