@@ -1,59 +1,60 @@
-# Errores de producción con Sentry y avisos por Telegram
+# Monitoreo Sentry → Vercel → Telegram sin n8n
+
+## Costos y qué se instala
+
+No se necesita n8n, Make, otro servidor ni software en tu computadora. El SDK de Sentry está instalado en este repositorio y una pequeña ruta protegida de la app, alojada junto con Strong Gym en Vercel, recibe el aviso y lo reenvía al Bot API oficial de Telegram. Telegram Bot API no cobra por enviar estos mensajes.
+
+La ruta usa el Vercel donde la aplicación ya corre, así que no agrega otro proveedor ni suscripción. Aun así, no puedo prometer costo cero para siempre: Sentry y Vercel mantienen límites y condiciones de uso que pueden cambiar; el uso debe mantenerse dentro del plan que ya tienes. Sentry también limita cuánto puede registrar su plan gratuito.
 
 ## Qué queda instalado en el código
 
-El SDK oficial `@sentry/nextjs` captura errores de navegador y servidor que llegan sin manejar, errores de renderizado del panel y fallos de petición que Next.js reporta. La captura de datos personales y la grabación de sesiones están desactivadas. El muestreo de rendimiento queda al 5%; los errores no se muestrean.
+El SDK oficial `@sentry/nextjs` captura errores no manejados del navegador/servidor, errores de renderizado y algunos fallos operativos explícitos de reservas y creación de pedidos. Las reservas con cupo lleno, entradas inválidas, falta de stock y otros resultados esperados no generan alertas.
 
-Sentry puede informar excepciones inesperadas; no puede deducir que una operación de negocio salió mal si el código devuelve una respuesta normal como `{ ok: false }`. Este cambio también registra fallos inesperados de lectura/creación/cancelación de reservas y errores inesperados al crear pedidos. Los casos esperados (por ejemplo, cupo lleno, datos inválidos, plan no disponible, falta de stock o cancelación voluntaria) no generan incidentes. Otros flujos deben marcarse explícitamente en el punto donde se detecta el fallo; no se deben enviar validaciones normales, credenciales incorrectas ni cancelaciones como incidentes.
-
-## Herramientas y dónde se instalan
-
-- **Sentry Cloud**: cuenta y proyecto web en `sentry.io`; no se instala en la computadora. El SDK se instala en este repositorio y se ejecuta con la aplicación Next.js en Vercel.
-- **n8n Cloud**: flujo visual en `n8n.io`; no hace falta instalar un servidor. Recibe una notificación de Sentry y la convierte al formato que acepta el bot de Telegram.
-- **Telegram**: se reutiliza el bot y chat existentes. El token del bot se guarda como credencial privada en n8n; no va en el código ni en el navegador.
+Para proteger los datos, no se graban sesiones y se desactiva la recolección automática de cookies, encabezados, cuerpos de petición/respuesta, parámetros URL, datos de consultas y variables locales. El puente a Telegram transmite sólo título, ID, ocurrencias y enlace de Sentry; nunca manda la petición ni los datos del socio.
 
 ## Paso 1: crear el proyecto Sentry
 
 1. Entra a `sentry.io` y crea/inicia sesión en una organización.
 2. Crea un proyecto seleccionando **Next.js**.
-3. En la página de configuración del proyecto copia el **DSN**. Es una dirección pública de ingestión, no es una contraseña.
-4. Anota el slug de la organización y el slug del proyecto. No compartas tokens de autenticación.
+3. Copia el **DSN** y anota el slug de organización y de proyecto.
+4. Crea un token de autenticación de organización con permisos mínimos para subir source maps. No compartas el token.
 
-## Paso 2: añadir la configuración en Vercel
+## Paso 2: configurar las variables de la aplicación en Vercel
 
-En Vercel abre el proyecto Strong Gym → **Settings → Environment Variables**. Agrega estas variables, como mínimo en **Production** (y también en Preview si quieres observar las previsualizaciones):
+En Vercel abre el proyecto Strong Gym → **Settings → Environment Variables**. Conserva las cuatro variables de Sentry que ya configuraste:
 
-- `NEXT_PUBLIC_SENTRY_DSN`: el DSN del paso anterior.
+- `NEXT_PUBLIC_SENTRY_DSN`: DSN del proyecto (público, no es contraseña).
 - `SENTRY_ORG`: slug de la organización.
 - `SENTRY_PROJECT`: slug del proyecto.
-- `SENTRY_AUTH_TOKEN`: token de organización de Sentry con permisos mínimos para crear releases y subir source maps. Guárdalo como secreto; sólo se usa al compilar.
+- `SENTRY_AUTH_TOKEN`: token secreto usado durante el build para subir source maps y mostrar trazas legibles.
 
-No pongas `SENTRY_AUTH_TOKEN` con prefijo `NEXT_PUBLIC_`. No pegues el token en el repositorio ni en Telegram. Cuando agregues/cambies variables en Vercel, hace falta un nuevo deployment para que la aplicación las lea.
+Agrega además estas tres variables para el puente de alertas; aplícalas a **Production**:
 
-El DSN permite enviar eventos. El token de autenticación permite a la compilación asociar source maps para que las trazas apunten a archivos legibles. Si falta el token, puede haber eventos pero será más difícil entender las líneas del stack trace.
+- `TELEGRAM_BOT_TOKEN`: token del bot que ya usas.
+- `TELEGRAM_CHAT_ID`: chat que ya recibe los avisos.
+- `SENTRY_WEBHOOK_SECRET`: Client Secret que Sentry muestra al crear la integración del paso 3.
 
-## Paso 3: preparar n8n para Telegram
+Los tres valores nuevos son secretos: no uses prefijo `NEXT_PUBLIC_`, no los pongas en el repo y no los envíes por chat. Si no conservas el token de Telegram, recupéralo de tu registro seguro o renueva el token del bot desde BotFather; si lo renuevas, actualiza también el secreto de GitHub que ya usa la alerta manual.
 
-1. Crea un espacio en n8n Cloud y un workflow nuevo.
-2. Añade un nodo **Webhook** con método `POST`; guarda el workflow y copia su **Production URL**. Mantén esa dirección privada.
-3. Añade un nodo **Telegram → Send Message** después del Webhook. Crea una credencial de Telegram en n8n con el token del bot y define el chat ID al que ya llegan las alertas.
-4. En el texto del mensaje usa los campos del evento para mostrar título del issue, entorno, versión, enlace a Sentry y número de veces que ocurrió. No envíes el cuerpo completo de peticiones, cookies ni datos de socios.
-5. Activa el workflow. La URL de prueba de n8n no sirve para alertas continuas; usa la **Production URL**.
+## Paso 3: enlazar Sentry con el endpoint protegido
 
-## Paso 4: enviar alertas Sentry a n8n
+Después de integrar el PR en producción, la dirección receptora será:
 
-En Sentry crea una regla de alertas del proyecto para **un issue nuevo** y selecciona una acción de webhook/notificación HTTP. Usa la Production URL de n8n. Si la pantalla de tu plan no ofrece la acción directamente, configura una integración de webhooks de Sentry con eventos de issues y usa la misma URL. Limita el flujo a eventos nuevos o escalados para que un mismo error repetido no inunde Telegram.
+`https://TU-DOMINIO/api/alerts/sentry`
 
-El nombre exacto de los menús y la disponibilidad de webhooks pueden variar por plan. Si no aparece una acción de webhook, no cambies secretos ni pegues tokens en otra pantalla: indícame qué opciones muestra Sentry y te guío con esa pantalla.
+En Sentry abre los ajustes de la organización y busca **Developer Settings / Integrations / Internal Integration** (el nombre del menú puede variar). Crea una integración interna con una suscripción de webhook para eventos de **issues** y configura la URL anterior. Sentry genera un **Client Secret**: copia ese valor como `SENTRY_WEBHOOK_SECRET` en Vercel. El endpoint verifica la firma HMAC de Sentry y rechaza mensajes sin firma válida o con más de cinco minutos de antigüedad.
 
-## Paso 5: verificar sin romper producción
+Si Sentry permite elegir eventos, activa `issue` y deja que la ruta notifique sólo acciones de issue nuevo, regresión o reapertura. Resoluciones y cambios normales se ignoran para evitar ruido.
 
-1. Espera a que termine el deployment con las variables de Sentry.
-2. Usa el botón de prueba de la integración de Sentry, si aparece, o provoca una excepción sólo en una preview/staging controlada; no generes un fallo deliberado en producción.
-3. Confirma que el evento aparece en **Sentry → Issues** con entorno `production` o `preview` según corresponda.
-4. Confirma que n8n ejecutó el workflow y que Telegram recibió título y enlace.
-5. Si llega a Sentry pero no a Telegram, revisa la ejecución del workflow de n8n; si no llega a Sentry, revisa DSN, configuración de Vercel y el estado del deployment.
+Si tu plan de Sentry no permite crear integraciones/webhooks, detente ahí y dime qué opciones aparecen. No pagues ni pegues el secreto en una herramienta externa: te propongo un fallback con comprobaciones programadas, aclarando que sería cada varios minutos y no en tiempo real.
 
-## Privacidad y ruido
+## Paso 4: probarlo
 
-No se capturan sesiones/replays ni datos personales por defecto. Antes de registrar un error de lógica de negocio, elimina del contexto nombres, teléfonos, correos, tokens, datos de pago y el contenido de formularios. Sentry debe recibir el tipo de operación, un código de error no sensible y una etiqueta de área (por ejemplo `checkout`, `booking` o `admin`), no los datos del cliente.
+1. Agrega/guarda las variables de Vercel y vuelve a desplegar para que estén disponibles.
+2. Usa la opción **Test webhook** de Sentry, si está disponible. Si no, genera un error de prueba sólo en una Preview y comprueba que aparezca en **Sentry → Issues**.
+3. Verifica que llegue a Telegram un mensaje con el título y enlace al issue.
+4. Si el issue llega a Sentry pero no a Telegram, revisa el deployment y las variables de Vercel. No compartas valores secretos ni el cuerpo completo del evento.
+
+## Importante: límite del monitoreo de lógica de negocio
+
+Sentry captura errores no manejados. Una operación que devuelve `{ ok: false }` sin lanzar una excepción no se detecta automáticamente; los flujos de negocio deben instrumentarse en el punto donde aparece el fallo inesperado. En esta primera integración ya se vigilan fallos inesperados de lectura/creación/cancelación de reservas y de creación de pedidos. Otros módulos se pueden incorporar después, uno por uno, sin mandar PII.

@@ -67,8 +67,10 @@ function routeFiles(directory) {
   return found;
 }
 
-// Única excepción: el endpoint retirado responde 410 y no escribe nada.
-const allowlist = new Set(["admin/reset/route.ts"]);
+// Excepciones protegidas por un mecanismo distinto al origen del navegador:
+// - admin/reset es un endpoint retirado que responde 410.
+// - alerts/sentry valida firma HMAC de Sentry y no acepta sesiones del navegador.
+const allowlist = new Set(["admin/reset/route.ts", "alerts/sentry/route.ts"]);
 
 test("rutas: toda ruta que escribe usa el guardia de origen compartido", () => {
   const writes = /export async function (POST|PUT|PATCH|DELETE)\b/;
