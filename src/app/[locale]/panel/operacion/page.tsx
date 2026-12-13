@@ -47,10 +47,16 @@ export async function generateMetadata({
 
 export default async function OperacionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams?: Promise<{ tab?: string }>;
 }) {
-  const { locale: rawLocale } = await params;
+  const [{ locale: rawLocale }, query] = await Promise.all([params, searchParams ?? Promise.resolve({} as { tab?: string })]);
+  const requestedTab = query.tab;
+  const initialTab = requestedTab === "leads" || requestedTab === "messages" || requestedTab === "bookings"
+    ? requestedTab
+    : "overview";
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "es";
   const dict = getDictionary(locale);
   const demo = DEMO_MODE;
@@ -164,12 +170,14 @@ export default async function OperacionPage({
       <section className="py-8 sm:py-10">
         <div className="container-x">
           <AdminPanel
+            key={initialTab}
             bookings={bookings}
             messages={messages}
             classes={classes}
             memberCount={memberCount}
             isDemo={demo}
             canManageClasses={canManageClasses}
+            initialTab={initialTab}
           />
         </div>
       </section>

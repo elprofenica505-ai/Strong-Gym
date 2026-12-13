@@ -67,11 +67,14 @@ function context(user) {
   };
 }
 
-test("render real admin: inicio con módulos, Finanzas, Operación y Administración", async () => {
+test("render real admin: inicio ofrece los módulos reorganizados y conserva rutas existentes", async () => {
   const load = loader(context({ ...baseUser, role: "admin" }));
   const { default: Page } = await load("app/[locale]/panel/page.tsx");
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
   assert.ok(html.includes("Resumen del gimnasio"));
+  assert.ok(html.includes('href="/es/panel/ventas/resumen"'));
+  assert.ok(html.includes('href="/es/panel/configuracion"'));
+  assert.ok(html.includes('href="/es/panel/productos"'));
   assert.ok(html.includes('href="/es/panel/finanzas"'));
   assert.ok(html.includes('href="/es/panel/caja"'));
   assert.ok(html.includes('href="/es/panel/operacion"'));

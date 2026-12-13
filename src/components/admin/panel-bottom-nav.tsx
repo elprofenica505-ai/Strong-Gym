@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, MoreHorizontal, X } from "lucide-react";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { PANEL_ICONS } from "@/components/admin/panel-nav";
 import { LinkPending } from "@/components/ui/link-pending";
 import {
-  ADMIN_CHILD_GROUPS,
   activeModuleId,
   bottomNavRest,
   bottomNavTabs,
@@ -18,8 +17,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Barra inferior del panel en el celular: las secciones diarias a un toque
- * del pulgar y un cajón «Más» con el resto agrupado (Equipo, Catálogo,
- * Sistema). Sustituye a la grilla superior en pantallas chicas; en sm o
+ * del pulgar y un cajón «Más» para Finanzas, Clases, Inventario, Equipo,
+ * Configuración y Ayuda. Sustituye a la grilla superior en pantallas chicas; en sm o
  * mayor vive el menú lateral fijo y la grilla del PanelNav.
  */
 interface PanelBadges {
@@ -31,6 +30,7 @@ interface PanelBadges {
 export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
   const { locale } = useDictionary();
   const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
   const [abierto, setAbierto] = useState(false);
   const [badges, setBadges] = useState<PanelBadges | null>(null);
   const localePrefix = `/${locale}`;
@@ -79,7 +79,8 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
   // Sólo el panel con varias secciones: el entrenador ve un módulo solo.
   if (tabs.length < 3) return null;
 
-  const activeId = activeModuleId(relative, modules);
+  const currentRoute = `${relative}?${searchParams.toString()}`;
+  const activeId = activeModuleId(currentRoute, modules);
   const columnas = rest.length > 0 ? tabs.length + 1 : tabs.length;
   const enMas = rest.some((m) => m.id === activeId);
 
@@ -88,7 +89,7 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
   const badgeFor = (id: string): string | null =>
     id === "finanzas"
       ? badgeNumber(badges?.receivables)
-      : id === "operacion"
+      : id === "ventas"
         ? badgeNumber(badges?.unreadMessages)
         : null;
   const masBadge = badgeNumber(badges?.trainerRequests);
@@ -104,10 +105,12 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
           {tabs.map((m) => {
             const Icon = PANEL_ICONS[m.id];
             const isActive = m.id === activeId;
+            const tabLabel = m.id === "clientes" ? "Clientes" : m.label;
             return (
               <li key={m.id}>
                 <Link
                   href={`${localePrefix}${m.href}`}
+                  aria-label={m.label}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "relative flex flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[0.625rem] leading-tight font-semibold transition-colors",
@@ -115,7 +118,7 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                   )}
                 >
                   <Icon className="size-5" aria-hidden="true" />
-                  <span className="max-w-full truncate">{m.label}</span>
+                  <span className="max-w-full truncate">{tabLabel}</span>
                   {badgeFor(m.id) ? (
                     <span
                       className="absolute top-1 right-2 min-w-4 rounded-full bg-alert px-1 text-center text-[0.5625rem] leading-4 font-bold text-white"
@@ -193,43 +196,32 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                     <LinkPending label={`Abriendo ${m.label}…`} />
                   </Link>
                   {m.children.length > 0 ? (
-                    <div className="space-y-4">
-                      {ADMIN_CHILD_GROUPS.map((group) => {
-                        const kids = m.children.filter((c) => c.group === group.id);
-                        if (kids.length === 0) return null;
+                    <ul className="grid grid-cols-2 gap-2">
+                      {m.children.map((c) => {
+                        const [childPath, childQuery] = c.href.split("?", 2);
+                        const isActive =
+                          (relative === childPath || relative.startsWith(childPath + "/")) &&
+                          (!childQuery || childQuery === searchParams.toString());
                         return (
-                          <div key={group.id}>
-                            <p className="px-2 pb-1 text-[0.6875rem] font-semibold tracking-[0.12em] text-fog uppercase">
-                              {group.label}
-                            </p>
-                            <ul className="grid grid-cols-2 gap-2">
-                              {kids.map((c) => {
-                                const isActive =
-                                  relative === c.href || relative.startsWith(c.href + "/");
-                                return (
-                                  <li key={c.id}>
-                                    <Link
-                                      href={`${localePrefix}${c.href}`}
-                                      onClick={() => setAbierto(false)}
-                                      aria-current={isActive ? "page" : undefined}
-                                      className={cn(
-                                        "block rounded-xl border px-3 py-2.5 text-[0.8125rem] font-medium transition-colors",
-                                        isActive
-                                          ? "border-brand bg-brand/10 text-brand-300"
-                                          : "border-line text-mist hover:border-brand/40 hover:text-ink",
-                                      )}
-                                    >
-                                      {c.label}
-                                      <LinkPending label={`Abriendo ${c.label}…`} />
-                                    </Link>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
+                          <li key={c.id}>
+                            <Link
+                              href={`${localePrefix}${c.href}`}
+                              onClick={() => setAbierto(false)}
+                              aria-current={isActive ? "page" : undefined}
+                              className={cn(
+                                "block rounded-xl border px-3 py-2.5 text-[0.8125rem] font-medium transition-colors",
+                                isActive
+                                  ? "border-brand bg-brand/10 text-brand-300"
+                                  : "border-line text-mist hover:border-brand/40 hover:text-ink",
+                              )}
+                            >
+                              {c.label}
+                              <LinkPending label={`Abriendo ${c.label}…`} />
+                            </Link>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   ) : null}
                 </div>
               ))}

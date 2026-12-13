@@ -1,32 +1,25 @@
 /**
- * Mapa de módulos del panel de gestión. Fuente única para el menú del panel,
- * las tarjetas del inicio y las pruebas. Sólo define rutas y permisos de
- * visibilidad; la seguridad real vive en la base (RLS y funciones) y en cada página.
+ * Mapa único de módulos del panel: navegación, accesos rápidos y búsqueda.
+ * Define destinos visibles, no sustituye las comprobaciones de acceso de cada página.
  */
 
 export type PanelRole = "admin" | "superadmin" | "cashier" | "trainer" | "member" | "staff" | null | undefined;
-
-/** "trainer": sólo el módulo del entrenador. "none": sin módulos. */
 export type PanelAccessLevel = "all" | "finance" | "trainer" | "none";
 
 export interface PanelChild {
   id: string;
   label: string;
   href: string;
-  /** Sólo administrador. */
+  /** Sólo administración. */
   adminOnly?: boolean;
-  /** Agrupación visual dentro de Administración (landing y cajón «Más»). */
-  group?: "equipo" | "catalogo" | "sistema";
 }
 
 export interface PanelModule {
-  id: "inicio" | "clientes" | "finanzas" | "operacion" | "administracion" | "entrenador";
+  id: "inicio" | "clientes" | "ventas" | "caja" | "finanzas" | "clases" | "inventario" | "equipo" | "configuracion" | "ayuda" | "entrenador";
   label: string;
   description: string;
   href: string;
-  /** Sólo administrador. */
   adminOnly?: boolean;
-  /** Sólo entrenador (no lo ven administrador ni caja). */
   trainerOnly?: boolean;
   children: PanelChild[];
 }
@@ -40,87 +33,105 @@ export const PANEL_MODULES: PanelModule[] = [
     trainerOnly: true,
     children: [],
   },
-  {
-    id: "inicio",
-    label: "Inicio",
-    description: "Resumen del día, cifras clave y accesos a cada módulo.",
-    href: "/panel",
-    children: [],
-  },
+  { id: "inicio", label: "Inicio", description: "Resumen del día, pendientes y accesos rápidos.", href: "/panel", children: [] },
   {
     id: "clientes",
-    label: "Clientes",
-    description: "Fichas, búsqueda, recepción con QR, asistencias y etiquetas.",
+    label: "Clientes y recepción",
+    description: "Buscá o creá fichas, registrá entradas al gimnasio con QR y revisá asistencia e historial.",
     href: "/panel/clientes",
-    children: [{ id: "progreso", label: "Progreso y medidas", href: "/panel/progreso" }],
+    children: [
+      { id: "progreso", label: "Asistencia e historial", href: "/panel/clientes" },
+      { id: "medidas", label: "Progreso y medidas", href: "/panel/progreso" },
+      { id: "importar", label: "Importar clientes", href: "/panel/importar", adminOnly: true },
+    ],
+  },
+  {
+    id: "ventas",
+    label: "Ventas",
+    description: "Registrá ventas presenciales, atendé pedidos online y da seguimiento a prospectos.",
+    href: "/panel/ventas/resumen",
+    children: [
+      { id: "presencial", label: "Nueva venta presencial", href: "/panel/caja" },
+      { id: "producto-particular", label: "Venta de producto sin ficha", href: "/panel/productos" },
+      { id: "online", label: "Pedidos online", href: "/panel/ventas" },
+      { id: "prospectos", label: "Prospectos", href: "/panel/operacion?tab=leads" },
+      { id: "mensajes", label: "Mensajes de contacto", href: "/panel/operacion?tab=messages" },
+    ],
+  },
+  {
+    id: "caja",
+    label: "Caja",
+    description: "Apertura y cierre, cobros, entradas y movimientos del turno.",
+    href: "/panel/caja",
+    children: [],
   },
   {
     id: "finanzas",
     label: "Finanzas",
-    description: "Caja, cuentas por cobrar, gastos y reportes del gimnasio.",
+    description: "Cuentas por cobrar, gastos, cuentas, transferencias e informes.",
     href: "/panel/finanzas",
     children: [
-      { id: "caja", label: "Caja", href: "/panel/caja" },
-      { id: "ventas", label: "Ventas online", href: "/panel/ventas" },
       { id: "cuentas", label: "Cuentas por cobrar", href: "/panel/cuentas" },
       { id: "gastos", label: "Gastos", href: "/panel/gastos" },
-      { id: "productos", label: "Productos y stock", href: "/panel/productos" },
-      { id: "reportes", label: "Reportes", href: "/panel/reportes" },
+      { id: "dinero", label: "Cuentas y transferencias", href: "/panel/administracion/dinero", adminOnly: true },
+      { id: "reportes", label: "Informes", href: "/panel/reportes" },
     ],
   },
   {
-    id: "operacion",
+    id: "clases",
     label: "Clases",
-    description: "Reservas, asistencia, mensajes y estado de las clases.",
+    description: "Reservas y asistencia a clases; distinto de las entradas de clientes al gimnasio.",
     href: "/panel/operacion",
-    children: [],
+    children: [
+      { id: "reservas", label: "Reservas y asistencia", href: "/panel/operacion?tab=bookings" },
+      { id: "horarios", label: "Horarios y configuración de clases", href: "/panel/administracion/horarios", adminOnly: true },
+    ],
   },
   {
-    id: "administracion",
-    label: "Administración",
-    description: "Personal y roles, tarifas, importación, herramientas y guía de uso.",
+    id: "inventario",
+    label: "Inventario",
+    description: "Productos, compras y existencias del gimnasio.",
+    href: "/panel/productos",
+    children: [{ id: "productos", label: "Productos y existencias", href: "/panel/productos" }],
+  },
+  {
+    id: "equipo",
+    label: "Equipo",
+    description: "Personal, roles, entrenadores, asignaciones y accesos.",
     href: "/panel/administracion",
     adminOnly: true,
     children: [
-      { id: "roles", label: "Personal y roles", href: "/panel/administracion/roles", adminOnly: true, group: "equipo" },
-      { id: "entrenadores", label: "Entrenadores y accesos", href: "/panel/administracion/entrenadores", adminOnly: true, group: "equipo" },
-      {
-        id: "equipo",
-        label: "Equipo de entrenadores",
-        href: "/panel/administracion/equipo",
-        adminOnly: true,
-        group: "equipo",
-      },
-      { id: "disciplinas", label: "Disciplinas", href: "/panel/administracion/disciplinas", adminOnly: true, group: "catalogo" },
-      { id: "planes", label: "Planes y modalidades", href: "/panel/administracion/planes", adminOnly: true, group: "catalogo" },
-      { id: "horarios", label: "Horarios y clases", href: "/panel/administracion/horarios", adminOnly: true, group: "catalogo" },
-      { id: "categorias", label: "Categorías", href: "/panel/administracion/categorias", adminOnly: true, group: "catalogo" },
-      { id: "tarifas", label: "Tarifas", href: "/panel/administracion/tarifas", adminOnly: true, group: "catalogo" },
-      {
-        id: "dinero",
-        label: "Cuentas y transferencias",
-        href: "/panel/administracion/dinero",
-        adminOnly: true,
-        group: "sistema",
-      },
-      { id: "importar", label: "Importar clientes", href: "/panel/importar", adminOnly: true, group: "sistema" },
-      { id: "herramientas", label: "Herramientas", href: "/panel/herramientas", adminOnly: true, group: "sistema" },
-      { id: "ayuda", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true, group: "sistema" },
+      { id: "roles", label: "Personal y roles", href: "/panel/administracion/roles", adminOnly: true },
+      { id: "entrenadores", label: "Entrenadores y accesos", href: "/panel/administracion/entrenadores", adminOnly: true },
+      { id: "asignaciones", label: "Equipo y asignaciones", href: "/panel/administracion/equipo", adminOnly: true },
+    ],
+  },
+  {
+    id: "configuracion",
+    label: "Configuración",
+    description: "Planes, disciplinas, tarifas y categorías del gimnasio.",
+    href: "/panel/configuracion",
+    adminOnly: true,
+    children: [
+      { id: "disciplinas", label: "Disciplinas", href: "/panel/administracion/disciplinas", adminOnly: true },
+      { id: "planes", label: "Planes y modalidades", href: "/panel/administracion/planes", adminOnly: true },
+      { id: "tarifas", label: "Tarifas", href: "/panel/administracion/tarifas", adminOnly: true },
+      { id: "categorias", label: "Categorías", href: "/panel/administracion/categorias", adminOnly: true },
+    ],
+  },
+  {
+    id: "ayuda",
+    label: "Ayuda y herramientas",
+    description: "Guía de uso y herramientas especiales para preparar y administrar el sistema.",
+    href: "/panel/ayuda",
+    adminOnly: true,
+    children: [
+      { id: "herramientas", label: "Herramientas especiales", href: "/panel/herramientas", adminOnly: true },
+      { id: "guia", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true },
     ],
   },
 ];
 
-/**
- * Secciones de la landing de Administración y del cajón «Más» de la barra
- * inferior. El orden define cómo se agrupan los hijos con `group`.
- */
-export const ADMIN_CHILD_GROUPS = [
-  { id: "equipo", label: "Equipo", hint: "Quién entra, con qué rol y a quién ve." },
-  { id: "catalogo", label: "Catálogo", hint: "Lo que se ofrece: clases, planes y precios." },
-  { id: "sistema", label: "Sistema y cuentas", hint: "Cuentas, importación, permisos y guía." },
-] as const;
-
-/** Caja y administración ven el panel; el entrenador sólo ve su módulo "Mis clientes". */
 export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   if (demo) return "all";
   if (role === "admin" || role === "superadmin") return "all";
@@ -129,7 +140,6 @@ export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   return "none";
 }
 
-/** Módulos y sub-opciones que puede ver ese rol. */
 export function visibleModules(role: PanelRole, demo = false): PanelModule[] {
   const access = panelAccess(role, demo);
   if (access === "none") return [];
@@ -141,28 +151,29 @@ export function visibleModules(role: PanelRole, demo = false): PanelModule[] {
   }));
 }
 
-/** Módulos con pestaña propia en la barra inferior del celular. */
-export const BOTTOM_NAV_IDS = ["inicio", "clientes", "finanzas", "operacion"] as const;
-
-/** Pestañas de la barra inferior. El entrenador no la tiene: ve sólo su módulo. */
+/** Cuatro destinos frecuentes, accesibles directamente desde la barra móvil. */
+export const BOTTOM_NAV_IDS = ["inicio", "clientes", "ventas", "caja"] as const;
 export function bottomNavTabs(modules: PanelModule[]): PanelModule[] {
   return modules.filter((m) => (BOTTOM_NAV_IDS as readonly string[]).includes(m.id));
 }
-
-/** Lo que queda fuera de la barra inferior: se muestra en el cajón «Más». */
 export function bottomNavRest(modules: PanelModule[]): PanelModule[] {
   return modules.filter((m) => !(BOTTOM_NAV_IDS as readonly string[]).includes(m.id));
 }
 
 /** Módulo activo según la ruta (la ruta más específica gana). */
 export function activeModuleId(pathname: string, modules: PanelModule[]): string | null {
-  let best: { id: string; length: number } | null = null;
+  const [path, query = ""] = pathname.split("?", 2);
+  let best: { id: string; length: number; isModuleRoot: boolean } | null = null;
   for (const m of modules) {
     const candidates = [m.href, ...m.children.map((c) => c.href)];
-    for (const href of candidates) {
-      const matches = href === "/panel" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
-      if (matches && (!best || href.length > best.length)) {
-        best = { id: m.id, length: href.length };
+    for (let index = 0; index < candidates.length; index += 1) {
+      const [href, hrefQuery] = candidates[index].split("?", 2);
+      const pathMatches = href === "/panel" ? path === href : path === href || path.startsWith(href + "/");
+      const queryMatches = !hrefQuery || hrefQuery === query;
+      const isModuleRoot = index === 0;
+      const specificity = href.length + (hrefQuery && queryMatches ? hrefQuery.length : 0);
+      if (pathMatches && queryMatches && (!best || specificity > best.length || (specificity === best.length && isModuleRoot && !best.isModuleRoot))) {
+        best = { id: m.id, length: specificity, isModuleRoot };
       }
     }
   }

@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
-  CalendarCheck,
+  Banknote,
+  CircleHelp,
+  ClipboardList,
   Dumbbell,
   LayoutDashboard,
-  Settings2,
+  Package,
+  ShoppingCart,
+  SlidersHorizontal,
   Users,
   Wallet,
 } from "lucide-react";
@@ -20,9 +24,14 @@ import { cn } from "@/lib/utils";
 export const PANEL_ICONS = {
   inicio: LayoutDashboard,
   clientes: Users,
+  ventas: ShoppingCart,
+  caja: Banknote,
   finanzas: Wallet,
-  operacion: CalendarCheck,
-  administracion: Settings2,
+  clases: ClipboardList,
+  inventario: Package,
+  equipo: Users,
+  configuracion: SlidersHorizontal,
+  ayuda: CircleHelp,
   entrenador: Dumbbell,
 } as const;
 
@@ -35,6 +44,7 @@ export const PANEL_ICONS = {
 export function PanelNav({ modules }: { modules: PanelModule[] }) {
   const { locale } = useDictionary();
   const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
   const localePrefix = `/${locale}`;
   const relative = pathname.startsWith(localePrefix)
     ? pathname.slice(localePrefix.length) || "/"
@@ -42,7 +52,7 @@ export function PanelNav({ modules }: { modules: PanelModule[] }) {
 
   if (modules.length === 0) return null;
 
-  const activeId = activeModuleId(relative, modules);
+  const activeId = activeModuleId(`${relative}?${searchParams.toString()}`, modules);
   const active = modules.find((m) => m.id === activeId) ?? null;
 
   return (

@@ -33,24 +33,29 @@ test("el índice respeta los permisos por rol", () => {
   const adminIds = buildSearchIndex("admin").map((e) => e.id);
   assert.ok(adminIds.includes("clientes"), "admin ve Clientes");
   assert.ok(adminIds.includes("finanzas"), "admin ve Finanzas");
-  assert.ok(adminIds.includes("administracion.roles"), "admin ve Roles (subsección)");
+  assert.ok(adminIds.includes("equipo.roles"), "admin encuentra Personal y roles");
+  assert.ok(adminIds.includes("configuracion.planes"), "admin encuentra Configuración");
+  assert.ok(adminIds.includes("ayuda.herramientas"), "admin encuentra herramientas especiales");
+  assert.ok(adminIds.includes("ventas.prospectos"), "admin encuentra prospectos");
 
   const trainerIds = buildSearchIndex("trainer").map((e) => e.id);
   assert.ok(trainerIds.includes("entrenador"), "entrenador ve su panel");
   assert.ok(!trainerIds.includes("finanzas"), "entrenador no ve Finanzas");
   assert.ok(!trainerIds.includes("clientes"), "entrenador no ve Clientes");
-  assert.ok(!trainerIds.includes("administracion.roles"), "entrenador no ve Roles");
+  assert.ok(!trainerIds.includes("equipo.roles"), "entrenador no ve Roles");
 
   const cashierIds = buildSearchIndex("cashier").map((e) => e.id);
   assert.ok(cashierIds.includes("finanzas"), "cajero ve Finanzas");
   assert.ok(!cashierIds.includes("entrenador"), "cajero no ve Entrenamiento");
-  assert.ok(!cashierIds.includes("administracion.roles"), "cajero no ve Roles");
+  assert.ok(!cashierIds.includes("equipo.roles"), "cajero no ve Roles");
+  assert.ok(!cashierIds.includes("configuracion.planes"), "cajero no ve configuración administrativa");
 });
 
 test("en demo (sin sesión) se busca en todo el panel", () => {
   const ids = buildSearchIndex(null, true).map((e) => e.id);
   assert.ok(ids.includes("clientes"));
-  assert.ok(ids.includes("administracion.roles"));
+  assert.ok(ids.includes("equipo.roles"));
+  assert.ok(ids.includes("configuracion.planes"));
   assert.ok(ids.length >= buildSearchIndex("cashier").length);
 });
 

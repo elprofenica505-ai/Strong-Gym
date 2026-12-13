@@ -29,7 +29,7 @@ export async function generateMetadata({
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   return {
-    title: "Finanzas",
+    title: "Finanzas · gastos e informes",
     robots: { index: false, follow: false },
   };
 }
@@ -81,7 +81,7 @@ export default async function FinanzasPage({
         <div className="container-x relative">
           <SectionHeading
             eyebrow="Módulo · Finanzas"
-            title="Caja, cobros y gastos"
+            title="Gastos, cuentas e informes"
             subtitle={dict.admin.subtitle}
           />
         </div>

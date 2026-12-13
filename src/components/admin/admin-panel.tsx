@@ -76,6 +76,7 @@ interface Props {
   memberCount: number;
   isDemo: boolean;
   canManageClasses: boolean;
+  initialTab?: Tab;
 }
 
 type Tab =
@@ -97,11 +98,12 @@ export function AdminPanel({
   memberCount,
   isDemo,
   canManageClasses,
+  initialTab = "overview",
 }: Props) {
   const { dict, locale } = useDictionary();
   const { toast } = useApp();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   // Embudo de ventas: badge de «seguimiento pendiente» y avance de prospectos.
   const [leadsPending, setLeadsPending] = useState(0);
   // Asistente ARM: hilos con mensajes sin leer del equipo.

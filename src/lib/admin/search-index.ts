@@ -13,44 +13,48 @@ export interface SearchEntry {
 /** Sinónimos por id: amplían lo que el usuario puede escribir. */
 const SYNONYMS: Record<string, string> = {
   inicio: "panel resumen hoy pendientes",
-  clientes: "fichas recepción qr socios",
-  progreso: "medidas peso talla grasa rutina",
-  finanzas: "dinero cobros",
-  caja: "cobrar cobro arqueo cierre turno",
+  clientes: "fichas recepción qr socios entradas asistencia historial importar",
+  progreso: "medidas peso talla grasa rutina progreso",
+  medidas: "peso talla medidas historial evolución",
+  importar: "csv carga masiva excel cargar clientes",
+  ventas: "nueva venta presencial vender online pedidos prospectos",
+  presencial: "cobrar venta mostrador producto cliente servicio",
+  "producto-particular": "venta producto sin cliente ficha público mostrador",
+  online: "pedidos tienda ordenes por verificar",
+  prospectos: "seguimiento interesados clientes potenciales embudo",
+  mensajes: "consultas contacto inbox",
+  caja: "cobrar cobro arqueo apertura cierre turno movimientos",
+  finanzas: "dinero cobros informe",
   cuentas: "deudas por cobrar abonos",
   gastos: "egresos pagos salidas",
-  productos: "stock inventario venta",
-  reportes: "resultados gráficas kpis mensual",
-  operacion: "reservas mensajes",
-  administracion: "configuración ajustes",
-  roles: "usuarios permisos empleados",
-  entrenadores: "solicitudes accesos pedidos",
-  equipo: "coaches profesores instructores",
-  disciplinas: "artes marciales clases",
-  planes: "modalidades paquetes",
+  dinero: "bancos transferencias cuentas métodos de pago",
+  reportes: "resultados gráficas kpis mensual informes",
+  clases: "reservas asistencia clases horarios calendario",
+  reservas: "asistencia clase reservas sesiones",
   horarios: "grilla calendario días",
-  categorias: "tipos etiquetas",
+  inventario: "productos compras stock existencias",
+  productos: "stock inventario venta compras",
+  equipo: "personal roles entrenadores asignaciones accesos",
+  roles: "usuarios permisos empleados",
+  entrenadores: "coaches profesores instructores accesos",
+  asignaciones: "clientes asignados entrenadores",
+  configuracion: "configuración ajustes planes disciplinas tarifas categorías",
+  disciplinas: "artes marciales clases",
+  planes: "modalidades paquetes membresías",
   tarifas: "precios pesos dólares",
-  dinero: "bancos transferencias cuentas",
-  importar: "csv carga masiva excel",
-  herramientas: "utilidades limpieza entrega",
-  ayuda: "guía tutorial manual cómo",
+  categorias: "tipos etiquetas categorías",
+  ayuda: "guía tutorial manual cómo herramientas especiales",
+  herramientas: "utilidades limpieza entrega importación",
+  guia: "ayuda tutorial manual",
   entrenador: "mis clientes asignados",
 };
 
 /** Normaliza para comparar sin acentos ni mayúsculas. */
 export function normalizeSearch(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-/**
- * Índice plano de destinos del panel para la paleta de búsqueda. Se construye
- * desde `visibleModules`, así que respeta los permisos por rol.
- */
+/** Índice plano de destinos del panel para la paleta de búsqueda. Respeta permisos por rol. */
 export function buildSearchIndex(role: PanelRole, demo = false): SearchEntry[] {
   const entries: SearchEntry[] = [];
   for (const mod of visibleModules(role, demo)) {
@@ -75,11 +79,7 @@ export function buildSearchIndex(role: PanelRole, demo = false): SearchEntry[] {
 }
 
 /** Filtra el índice por la consulta: insensible a acentos y mayúsculas. */
-export function searchEntries(
-  entries: SearchEntry[],
-  query: string,
-  limit = 8,
-): SearchEntry[] {
+export function searchEntries(entries: SearchEntry[], query: string, limit = 8): SearchEntry[] {
   const q = normalizeSearch(query);
   if (!q) return entries.slice(0, limit);
   const scored: { entry: SearchEntry; score: number }[] = [];

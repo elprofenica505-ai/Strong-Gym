@@ -46,7 +46,7 @@ export default async function DineroPage({
     <>
       <section className="relative overflow-hidden border-b border-brand/25 bg-cloud pt-10 pb-8 sm:pt-12 sm:pb-10">
         <div className="container-x relative space-y-5">
-          <BackLink href={`/${locale}/panel/administracion`} hint="Administración" />
+          <BackLink href={`/${locale}/panel/finanzas`} hint="Finanzas" />
           <SectionHeading
             eyebrow="Administración · Dinero"
             title="Cuentas y transferencias"

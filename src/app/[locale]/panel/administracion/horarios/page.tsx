@@ -100,9 +100,9 @@ export default async function HorariosPage({
       <section className="relative overflow-hidden border-b border-brand/25 bg-cloud pt-10 pb-8 sm:pt-12 sm:pb-10">
         <div className="container-x relative">
           <Link
-            href={`/${locale}/panel/administracion`}
+            href={`/${locale}/panel/operacion`}
             className="mb-5 inline-grid size-10 place-items-center rounded-full border border-line text-mist hover:border-brand hover:text-ink"
-            aria-label="Volver a Administración"
+            aria-label="Volver a Clases"
           >
             <ArrowLeft className="size-4" />
           </Link>

@@ -1,40 +1,53 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  ADMIN_CHILD_GROUPS,
-  activeModuleId,
-  bottomNavRest,
-  bottomNavTabs,
-  panelAccess,
-  visibleModules,
-} from "../src/lib/admin/modules.ts";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { activeModuleId, bottomNavRest, bottomNavTabs, panelAccess, visibleModules } from "../src/lib/admin/modules.ts";
 
 const ids = (mods) => mods.map((m) => m.id);
 const childIds = (mods, id) => mods.find((m) => m.id === id)?.children.map((c) => c.id) ?? [];
+const expectedAdminIds = ["inicio", "clientes", "ventas", "caja", "finanzas", "clases", "inventario", "equipo", "configuracion", "ayuda"];
 
-test("administrador ve todos los módulos y todas sus secciones", () => {
+test("administrador ve el mapa de navegación acordado y todas sus tareas", () => {
   const mods = visibleModules("admin");
-  assert.deepEqual(ids(mods), ["inicio", "clientes", "finanzas", "operacion", "administracion"]);
-  assert.deepEqual(childIds(mods, "finanzas"), ["caja", "ventas", "cuentas", "gastos", "productos", "reportes"]);
-  assert.deepEqual(childIds(mods, "administracion"), ["roles", "entrenadores", "equipo", "disciplinas", "planes", "horarios", "categorias", "tarifas", "dinero", "importar", "herramientas", "ayuda"]);
+  assert.deepEqual(ids(mods), expectedAdminIds);
+  assert.deepEqual(childIds(mods, "clientes"), ["progreso", "medidas", "importar"]);
+  assert.deepEqual(childIds(mods, "ventas"), ["presencial", "producto-particular", "online", "prospectos", "mensajes"]);
+  assert.deepEqual(childIds(mods, "finanzas"), ["cuentas", "gastos", "dinero", "reportes"]);
+  assert.deepEqual(childIds(mods, "clases"), ["reservas", "horarios"]);
+  assert.deepEqual(childIds(mods, "inventario"), ["productos"]);
+  assert.deepEqual(childIds(mods, "equipo"), ["roles", "entrenadores", "asignaciones"]);
+  assert.deepEqual(childIds(mods, "configuracion"), ["disciplinas", "planes", "tarifas", "categorias"]);
+  assert.deepEqual(childIds(mods, "ayuda"), ["herramientas", "guia"]);
 });
 
-test("superadministrador ve todos los módulos como administrador", () => {
+test("cada destino del catálogo tiene una página real", () => {
+  const appRoot = fileURLToPath(new URL("../src/app/[locale]", import.meta.url));
+  for (const section of visibleModules("admin")) {
+    for (const href of [section.href, ...section.children.map((child) => child.href)]) {
+      const route = href.split("?")[0];
+      const page = resolve(appRoot, `${route.slice(1)}/page.tsx`);
+      assert.ok(existsSync(page), `${href} debe tener página (${page})`);
+    }
+  }
+});
+
+test("superadministrador ve los mismos módulos que administrador", () => {
   const mods = visibleModules("superadmin");
-  assert.deepEqual(ids(mods), ["inicio", "clientes", "finanzas", "operacion", "administracion"]);
-  assert.deepEqual(childIds(mods, "administracion"), ["roles", "entrenadores", "equipo", "disciplinas", "planes", "horarios", "categorias", "tarifas", "dinero", "importar", "herramientas", "ayuda"]);
+  assert.deepEqual(ids(mods), expectedAdminIds);
   assert.equal(panelAccess("superadmin"), "all");
-  assert.equal(ids(visibleModules("superadmin")).includes("entrenador"), false);
+  assert.equal(ids(mods).includes("entrenador"), false);
 });
 
-test("caja ve Reportes en el menú (la página decide si muestra el cierre del día), pero no administración", () => {
+test("caja conserva acceso a sus módulos y no ve áreas exclusivas de administración", () => {
   const mods = visibleModules("cashier");
-  assert.deepEqual(ids(mods), ["inicio", "clientes", "finanzas", "operacion"]);
-  assert.deepEqual(childIds(mods, "finanzas"), ["caja", "ventas", "cuentas", "gastos", "productos", "reportes"]);
-  assert.equal(mods.some((m) => m.id === "administracion"), false);
+  assert.deepEqual(ids(mods), ["inicio", "clientes", "ventas", "caja", "finanzas", "clases", "inventario"]);
+  assert.deepEqual(childIds(mods, "finanzas"), ["cuentas", "gastos", "reportes"]);
+  assert.equal(mods.some((m) => m.id === "equipo" || m.id === "configuracion" || m.id === "ayuda"), false);
 });
 
-test("entrenador ve sólo su módulo 'Mis clientes'; cliente y visitante no ven módulos", () => {
+test("entrenador ve sólo su módulo; cliente y visitante no ven módulos", () => {
   const mods = visibleModules("trainer");
   assert.deepEqual(ids(mods), ["entrenador"]);
   assert.deepEqual(mods[0].children, []);
@@ -44,66 +57,38 @@ test("entrenador ve sólo su módulo 'Mis clientes'; cliente y visitante no ven 
   assert.equal(panelAccess("member"), "none");
 });
 
-test("el módulo del entrenador no lo ven administrador ni caja", () => {
+test("rol staff retirado no tiene acceso y entrenador no aparece a otros roles", () => {
+  assert.deepEqual(visibleModules("staff"), []);
   assert.equal(ids(visibleModules("admin")).includes("entrenador"), false);
   assert.equal(ids(visibleModules("cashier")).includes("entrenador"), false);
 });
 
-test("el rol staff retirado no tiene acceso a módulos", () => {
-  assert.deepEqual(visibleModules("staff"), []);
+test("modo demo muestra todo el mapa aunque no haya sesión", () => {
+  assert.deepEqual(ids(visibleModules(null, true)), expectedAdminIds);
 });
 
-test("modo demo muestra todo para poder revisar el diseño", () => {
-  assert.equal(visibleModules(null, true).length, 5);
-});
-
-test("la sección activa es la más específica", () => {
+test("el módulo activo se determina por ruta, con coincidencia exacta ante rutas compartidas", () => {
   const mods = visibleModules("admin");
   assert.equal(activeModuleId("/panel", mods), "inicio");
-  assert.equal(activeModuleId("/panel/caja", mods), "finanzas");
+  assert.equal(activeModuleId("/panel/caja", mods), "caja");
   assert.equal(activeModuleId("/panel/finanzas", mods), "finanzas");
-  assert.equal(activeModuleId("/panel/administracion/roles", mods), "administracion");
+  assert.equal(activeModuleId("/panel/administracion/roles", mods), "equipo");
   assert.equal(activeModuleId("/panel/clientes", mods), "clientes");
-  assert.equal(activeModuleId("/panel/operacion", mods), "operacion");
+  assert.equal(activeModuleId("/panel/operacion", mods), "clases");
+  assert.equal(activeModuleId("/panel/operacion?tab=bookings", mods), "clases");
+  assert.equal(activeModuleId("/panel/operacion?tab=leads", mods), "ventas");
+  assert.equal(activeModuleId("/panel/operacion?tab=messages", mods), "ventas");
   assert.equal(activeModuleId("/panel/otra-cosa", mods), null);
-});
-
-test("un prefijo parcial no activa un módulo (/panel/cajas no es caja)", () => {
-  const mods = visibleModules("admin");
   assert.equal(activeModuleId("/panel/cajas", mods), null);
 });
 
-test("los hijos de administración quedan agrupados en las tres secciones de la landing", () => {
-  const children = visibleModules("admin").find((m) => m.id === "administracion")?.children ?? [];
-  assert.equal(children.length, 12);
-  for (const child of children) {
-    assert.ok(
-      ADMIN_CHILD_GROUPS.some((g) => g.id === child.group),
-      `${child.id} sin grupo`,
-    );
-  }
-  const byGroup = (id) => children.filter((c) => c.group === id).map((c) => c.id);
-  assert.deepEqual(byGroup("equipo"), ["roles", "entrenadores", "equipo"]);
-  assert.deepEqual(byGroup("catalogo"), ["disciplinas", "planes", "horarios", "categorias", "tarifas"]);
-  assert.deepEqual(byGroup("sistema"), ["dinero", "importar", "herramientas", "ayuda"]);
-});
-
-test("barra inferior: pestañas fijas para admin y caja, «Más» sólo para quien tiene administración", () => {
+test("la barra móvil deja Inicio, Clientes, Ventas y Caja a un toque y oculta todo bajo Más", () => {
   const admin = visibleModules("admin");
-  assert.deepEqual(bottomNavTabs(admin).map((m) => m.id), ["inicio", "clientes", "finanzas", "operacion"]);
-  assert.deepEqual(bottomNavRest(admin).map((m) => m.id), ["administracion"]);
-
+  assert.deepEqual(bottomNavTabs(admin).map((m) => m.id), ["inicio", "clientes", "ventas", "caja"]);
+  assert.deepEqual(bottomNavRest(admin).map((m) => m.id), ["finanzas", "clases", "inventario", "equipo", "configuracion", "ayuda"]);
   const cashier = visibleModules("cashier");
-  assert.deepEqual(bottomNavTabs(cashier).map((m) => m.id), ["inicio", "clientes", "finanzas", "operacion"]);
-  assert.deepEqual(bottomNavRest(cashier), []);
-
-  // El entrenador no tiene barra inferior: ve sólo su módulo (menos de tres pestañas).
+  assert.deepEqual(bottomNavTabs(cashier).map((m) => m.id), ["inicio", "clientes", "ventas", "caja"]);
+  assert.deepEqual(bottomNavRest(cashier).map((m) => m.id), ["finanzas", "clases", "inventario"]);
   assert.deepEqual(bottomNavTabs(visibleModules("trainer")), []);
   assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((m) => m.id), ["entrenador"]);
-  assert.deepEqual(bottomNavTabs(visibleModules(null, true)).map((m) => m.id), [
-    "inicio",
-    "clientes",
-    "finanzas",
-    "operacion",
-  ]);
 });
