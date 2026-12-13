@@ -81,7 +81,55 @@ test("el canal Telegram recibe chat_id y texto de prueba", async () => {
     const payload = JSON.parse(receiver.requests[0].body);
     assert.equal(payload.chat_id, "test-chat-id");
     assert.match(payload.text, /PRUEBA DE ALERTA/);
-    assert.equal(payload.parse_mode, "Markdown");
+    assert.equal(payload.parse_mode, undefined);
+  } finally {
+    await receiver.close();
+  }
+});
+
+test("una falla de producción de Vercel tiene un mensaje propio", async () => {
+  const receiver = await startReceiver();
+  try {
+    const result = await runNotify({
+      ALERT_SOURCE: "vercel",
+      ALERT_STATE: "failed",
+      ALERT_WEBHOOK_URL: receiver.url,
+      ALERT_CHANNEL: "generic",
+      ALERT_JOB: "Producción",
+      ALERT_DETAIL: "https://strong-gym.example.vercel.app",
+    });
+    assert.equal(result.code, 0, result.stderr);
+    const message = JSON.parse(receiver.requests[0].body).text;
+    assert.match(message, /DESPLIEGUE VERCEL FALLIDO/);
+    assert.match(message, /Producción/);
+    assert.match(message, /https:\/\/strong-gym\.example\.vercel\.app/);
+    assert.doesNotMatch(message, /CI FALLIDO/);
+  } finally {
+    await receiver.close();
+  }
+});
+
+test("Supabase comunica tanto caída como recuperación", async () => {
+  const receiver = await startReceiver();
+  try {
+    for (const [state, expected] of [
+      ["down", /PROBLEMA EN SUPABASE/],
+      ["recovered", /SUPABASE RECUPERADO/],
+    ]) {
+      const result = await runNotify({
+        ALERT_SOURCE: "supabase",
+        ALERT_STATE: state,
+        ALERT_DETAIL: "REST/DB: HTTP 503",
+        ALERT_WEBHOOK_URL: receiver.url,
+        ALERT_CHANNEL: "generic",
+        ALERT_JOB: "Auth, REST/DB y Realtime",
+      });
+      assert.equal(result.code, 0, result.stderr);
+      const message = JSON.parse(receiver.requests.at(-1).body).text;
+      assert.match(message, expected);
+      assert.match(message, /REST\/DB: HTTP 503/);
+    }
+    assert.equal(receiver.requests.length, 2);
   } finally {
     await receiver.close();
   }

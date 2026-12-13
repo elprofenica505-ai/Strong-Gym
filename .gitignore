@@ -37,3 +37,6 @@ yarn-error.log*
 # supabase local
 /supabase/.branches
 /supabase/.temp
+
+# estado temporal del monitor de Supabase (se guarda en Actions Cache)
+/.monitor-state/
