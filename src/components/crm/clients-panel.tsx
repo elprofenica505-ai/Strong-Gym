@@ -239,6 +239,7 @@ export function ClientsPanel({
   isAdmin,
   isDemo,
   initialQuery = "",
+  initialIntent = "manage",
   staffIds = [],
   staffDirectory,
 }: {
@@ -246,6 +247,8 @@ export function ClientsPanel({
   isDemo: boolean;
   /** Búsqueda inicial (p. ej. desde la paleta del panel: /panel/clientes?q=…). */
   initialQuery?: string;
+  /** Flujo que inició la navegación desde Recepción o Ventas. */
+  initialIntent?: "manage" | "sale" | "new-sale" | "checkin" | "new";
   /** Cuentas de personal: nunca se muestran como clientes ni en la búsqueda. */
   staffIds?: string[];
   /** Directorio del personal: se oculta mientras una ficha está abierta. */
@@ -259,7 +262,8 @@ export function ClientsPanel({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [scanToken, setScanToken] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [workflow, setWorkflow] = useState(initialIntent);
+  const [creating, setCreating] = useState(initialIntent === "new" || initialIntent === "new-sale");
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -537,8 +541,10 @@ export function ClientsPanel({
     setEntryFeedback(null);
     setQuickTariffPreset(null);
     setRegisterEntryAfterQuickTariff(true);
-    // Si quedó un intento sin confirmar, su módulo se abre solo al entrar.
-    setOpenModule(pendingModuleFor(id));
+    // Continúa el recorrido iniciado: venta abre cobro; recepción abre entrada.
+    // Si hay un intento sin confirmar, se conserva por encima del flujo nuevo.
+    const pending = pendingModuleFor(id);
+    setOpenModule(pending ?? (workflow === "sale" || workflow === "new-sale" ? "cobrar" : workflow === "checkin" ? "entrada" : null));
     setEntryChargeClientId(null);
     setShowAllVisits(false);
     setSelected(id);
@@ -784,25 +790,41 @@ export function ClientsPanel({
     ) : null;
   return (
     <div className="container-x space-y-6 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 rounded-[1.5rem] border border-line bg-gradient-to-br from-card to-paper p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
-          <p className="eyebrow">Clientes · Personal</p>
-          <h1 className="display-xl mt-3 text-3xl sm:text-4xl">
-            Clientes y recepción
-          </h1>
+          <p className="eyebrow">Recepción · Clientes</p>
+          <h1 className="display-xl mt-2 text-3xl sm:text-4xl">Clientes y recepción</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fog">
+            Busca primero por nombre, teléfono o número. Desde la ficha puedes cobrar, registrar la entrada, revisar historial o actualizar datos.
+          </p>
         </div>
-        <Link
-          href={`/${locale}/panel/caja`}
-          className="text-brand-300 underline"
-        >
-          Ir a caja
-        </Link>
+        {!focusDetail && workflow === "manage" ? (
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <Link href={`/${locale}/panel/clientes?intent=checkin`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-paper px-4 text-sm font-semibold text-ink transition hover:border-brand">
+              Registrar entrada
+            </Link>
+            <Button type="button" variant="outline" disabled={isDemo || busy} onClick={() => { setWorkflow("new"); setCreating(true); setSelected(null); }}>
+              Nuevo cliente
+            </Button>
+            <Link href={`/${locale}/panel/ventas/presencial`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-onbrand shadow-[0_10px_26px_-16px_rgba(190,24,33,0.9)] transition hover:bg-brand-600">
+              Venta presencial
+            </Link>
+          </div>
+        ) : null}
       </div>
-      <p className="max-w-3xl text-sm text-fog">
-        Sin celular, sin correo o sin carnet: siempre podés buscar al cliente
-        manualmente. Las etiquetas sirven para futuras promociones; no cambian
-        precios ni se asignan por frecuencia automáticamente.
-      </p>
+      {workflow !== "manage" && !focusDetail ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand/5 p-4">
+          <div>
+            <p className="text-sm font-bold text-ink">
+              {workflow === "sale" ? "Venta presencial · elige el cliente" : workflow === "new-sale" ? "Venta presencial · crea la ficha" : workflow === "checkin" ? "Recepción · registra una entrada" : "Clientes · nueva ficha"}
+            </p>
+            <p className="mt-1 text-xs text-fog">El cobro y la asistencia son acciones distintas; una visita no se marca automáticamente por pagar.</p>
+          </div>
+          <Link href={`/${locale}/panel/clientes`} className="rounded-full border border-line bg-paper px-4 py-2 text-xs font-semibold text-mist hover:border-brand hover:text-ink" onClick={() => { setWorkflow("manage"); setCreating(false); }}>
+            Salir del flujo
+          </Link>
+        </div>
+      ) : null}
       {isDemo && (
         <p className="rounded-xl border border-brand/40 bg-card p-5 text-brand-300">
           Este despliegue está en modo demo sin base configurada: no guarda
@@ -1053,15 +1075,6 @@ export function ClientsPanel({
         )}
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button
-          disabled={isDemo || busy}
-          onClick={() => {
-            setCreating(!creating);
-            setSelected(null);
-          }}
-        >
-          Nuevo cliente
-        </Button>
         <Button
           variant="outline"
           disabled={isDemo || busy}

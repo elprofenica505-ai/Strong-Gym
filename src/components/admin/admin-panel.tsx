@@ -76,6 +76,7 @@ interface Props {
   memberCount: number;
   isDemo: boolean;
   canManageClasses: boolean;
+  initialTab?: Tab;
 }
 
 type Tab =
@@ -97,11 +98,12 @@ export function AdminPanel({
   memberCount,
   isDemo,
   canManageClasses,
+  initialTab = "overview",
 }: Props) {
   const { dict, locale } = useDictionary();
   const { toast } = useApp();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   // Embudo de ventas: badge de «seguimiento pendiente» y avance de prospectos.
   const [leadsPending, setLeadsPending] = useState(0);
   // Asistente ARM: hilos con mensajes sin leer del equipo.
@@ -569,6 +571,15 @@ export function AdminPanel({
       badge: armUnread,
     },
   ];
+  const visibleTabs = tabs;
+  const selectTab = (nextTab: Tab) => {
+    setTab(nextTab);
+    const params = new URLSearchParams(window.location.search);
+    if (nextTab === "overview") params.delete("tab");
+    else params.set("tab", nextTab);
+    const query = params.toString();
+    router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, { scroll: false });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -584,13 +595,13 @@ export function AdminPanel({
         className="grid grid-cols-2 gap-1.5 rounded-2xl border border-line bg-card p-1.5 sm:flex sm:overflow-x-auto sm:no-scrollbar"
         role="tablist"
       >
-        {tabs.map(({ id, label, Icon, badge }) => (
+        {visibleTabs.map(({ id, label, Icon, badge }) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => selectTab(id)}
             className={cn(
               "flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[0.8125rem] font-medium transition-colors sm:shrink-0 sm:px-4",
               tab === id

@@ -29,10 +29,16 @@ export default async function ClientsPage({
   const sp = await searchParams;
   const rawQuery = sp?.q;
   const initialQuery = typeof rawQuery === "string" ? rawQuery.slice(0, 80) : "";
+  const rawIntent = sp?.intent;
+  const initialIntent = typeof rawIntent === "string" && ["sale", "new-sale", "checkin", "new"].includes(rawIntent)
+    ? rawIntent as "sale" | "new-sale" | "checkin" | "new"
+    : "manage";
   const staff = DEMO_MODE ? { ok: true as const, data: [] } : await readData(() => getStaffProfiles());
   const staffRows = staff.ok ? staff.data : [];
   return (
     <ClientsPanel
+      key={initialIntent}
+      initialIntent={initialIntent}
       isAdmin={isAdminRole(user?.role)}
       isDemo={DEMO_MODE}
       initialQuery={initialQuery}
