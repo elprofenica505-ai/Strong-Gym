@@ -17,8 +17,6 @@ import { MfaSetup } from "@/components/auth/mfa-setup";
 import { isStaffRole } from "@/lib/auth/current-user";
 import { ButtonLink } from "@/components/ui/button";
 import Link from "next/link";
-import { FaceConsentPanel } from "@/components/face-attendance/face-consent-panel";
-import { FACE_ATTENDANCE_ENABLED } from "@/lib/face-attendance/feature";
 
 export async function generateMetadata({
   params,
@@ -138,9 +136,6 @@ export default async function AccountPage({
               <p className="text-[0.875rem] leading-relaxed text-mist">
                 Esta cuenta es para mayores de 18 años. Mientras tanto no tenés acceso al pase, las reservas, el progreso, la asistencia ni la calculadora. Si tenés dudas, acercate al gimnasio.
               </p>
-              {FACE_ATTENDANCE_ENABLED && user && (
-                <div className="mt-6"><FaceConsentPanel locale={locale} canEnroll={false} /></div>
-              )}
             </div>
           </div>
         </section>
@@ -178,9 +173,6 @@ export default async function AccountPage({
           </section>
           <section className="pb-10 sm:pb-12 lg:pb-14">
             <div className="container-x">
-              {FACE_ATTENDANCE_ENABLED && user && (
-                <FaceConsentPanel locale={locale} canEnroll={ageStatus === "adult"} />
-              )}
               {myProgress && myProgress.ok ? (
                 <MyProgress data={myProgress.data} />
               ) : myProgress && !myProgress.ok ? (
