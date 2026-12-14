@@ -7,6 +7,7 @@ import { readData } from "@/lib/data/read-result";
 import { StaffDirectory } from "@/components/crm/staff-directory";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { ClientsPanel } from "@/components/crm/clients-panel";
+import { FACE_ATTENDANCE_ENABLED } from "@/lib/face-attendance/feature";
 export const metadata: Metadata = {
   title: "Clientes y recepción",
   robots: { index: false, follow: false },
@@ -41,6 +42,7 @@ export default async function ClientsPage({
       initialIntent={initialIntent}
       isAdmin={isAdminRole(user?.role)}
       isDemo={DEMO_MODE}
+      faceAttendanceEnabled={FACE_ATTENDANCE_ENABLED && !DEMO_MODE}
       initialQuery={initialQuery}
       staffIds={staffRows.map((p) => p.id)}
       staffDirectory={

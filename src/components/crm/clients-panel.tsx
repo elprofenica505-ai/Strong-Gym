@@ -25,6 +25,7 @@ import { DebtForm } from "./debt-form";
 import { ClientFinanceSummary, ClientIncomeHistory } from "./client-finance";
 import { readClientFinance } from "@/lib/crm/client-finance";
 import { useCrmResource } from "./use-crm-resource";
+import { FaceAttendanceKiosk } from "@/components/face-attendance/face-attendance-kiosk";
 const input =
   "w-full rounded-lg border border-line bg-paper px-3 py-2.5 text-ink disabled:opacity-60";
 /** Módulos desplegables de la ficha: solo uno abierto a la vez. */
@@ -238,6 +239,7 @@ const fmt = (value: string) =>
 export function ClientsPanel({
   isAdmin,
   isDemo,
+  faceAttendanceEnabled = false,
   initialQuery = "",
   initialIntent = "manage",
   staffIds = [],
@@ -245,6 +247,8 @@ export function ClientsPanel({
 }: {
   isAdmin: boolean;
   isDemo: boolean;
+  /** Desactivado por defecto; sólo el servidor puede habilitar el piloto. */
+  faceAttendanceEnabled?: boolean;
   /** Búsqueda inicial (p. ej. desde la paleta del panel: /panel/clientes?q=…). */
   initialQuery?: string;
   /** Flujo que inició la navegación desde Recepción o Ventas. */
@@ -295,6 +299,7 @@ export function ClientsPanel({
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [showScanner, setShowScanner] = useState(false);
+  const [showFaceKiosk, setShowFaceKiosk] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const moduleScreenRef = useRef<HTMLElement>(null);
   const directoryResource = useCrmResource<Directory>(
@@ -1055,10 +1060,27 @@ export function ClientsPanel({
           variant="outline"
           disabled={isDemo || busy}
           aria-expanded={showScanner}
-          onClick={() => setShowScanner((v) => !v)}
+          onClick={() => {
+            setShowScanner((v) => !v);
+            setShowFaceKiosk(false);
+          }}
         >
           {showScanner ? "Cerrar escáner QR" : "Usar QR o lector (opcional)"}
         </Button>
+        {faceAttendanceEnabled && !isDemo && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            aria-expanded={showFaceKiosk}
+            onClick={() => {
+              setShowFaceKiosk((v) => !v);
+              setShowScanner(false);
+            }}
+          >
+            {showFaceKiosk ? "Cerrar asistencia facial" : "Asistencia facial · piloto"}
+          </Button>
+        )}
         <p className="text-xs text-fog">
           No hace falta carnet ni celular para buscar por nombre.
         </p>
@@ -1070,6 +1092,25 @@ export function ClientsPanel({
             onManual={() => {
               setShowScanner(false);
               searchInput.current?.focus();
+            }}
+          />
+        )}
+        {showFaceKiosk && faceAttendanceEnabled && !isDemo && (
+          <FaceAttendanceKiosk
+            onOpenClient={(clientId) => {
+              setShowFaceKiosk(false);
+              setShowScanner(false);
+              setCreating(false);
+              setScanToken(null);
+              setSelected(clientId);
+            }}
+            onCreateClient={() => {
+              setShowFaceKiosk(false);
+              setSelected(null);
+              setScanToken(null);
+              setCreating(true);
+              setError("");
+              setNotice("");
             }}
           />
         )}
