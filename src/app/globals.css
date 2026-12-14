@@ -1348,10 +1348,159 @@ body::after {
 .account-section-icon svg { width: 1.25rem; height: 1.25rem; }
 .account-pass-heading .account-section-title { margin-top: 0.45rem; }
 .account-pass-scan { position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; color: rgb(255 255 255 / 0.15); }
-.account-pass-content { position: relative; z-index: 1; justify-self: center; }
-.account-pass-content .strong-client-card { border: 1px solid rgb(255 255 255 / 0.85); box-shadow: 0 24px 65px rgb(0 0 0 / 0.55); }
-.account-pass-content > div > button { margin-inline: auto; }
+.account-pass-content { position: relative; z-index: 1; width: min(100%, 25rem); justify-self: center; }
 .account-pass-empty { max-width: 24rem; color: #c9c9d1; font-size: 0.9rem; line-height: 1.7; }
+
+.strong-card-export {
+  display: grid;
+  width: min(100%, 25rem);
+  justify-items: stretch;
+  gap: 0.9rem;
+}
+
+.strong-client-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: clamp(13.5rem, 62vw, 15.5rem);
+  aspect-ratio: 1.62;
+  overflow: hidden;
+  padding: 1.15rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 1.35rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(216 26 34 / 0.38), transparent 38%),
+    radial-gradient(ellipse at 0% 100%, rgb(111 16 24 / 0.36), transparent 48%),
+    linear-gradient(140deg, #27262c 0%, #151519 48%, #260c10 100%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.1), 0 18px 40px rgb(0 0 0 / 0.38);
+  font-family: var(--font-sans);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.strong-card-glow {
+  position: absolute;
+  z-index: -1;
+  top: -5.6rem;
+  right: -4.5rem;
+  width: 13rem;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 0.11);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5rem rgb(255 255 255 / 0.025), 0 0 0 3rem rgb(255 255 255 / 0.02);
+  pointer-events: none;
+}
+
+.strong-card-header,
+.strong-card-brand,
+.strong-card-status,
+.strong-card-number,
+.strong-card-footer {
+  display: flex;
+  align-items: center;
+}
+
+.strong-card-header { justify-content: space-between; gap: 0.65rem; }
+.strong-card-brand { min-width: 0; gap: 0.65rem; }
+.strong-card-emblem {
+  display: grid;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 0.8rem;
+  color: #fff;
+  background: linear-gradient(145deg, #ef3038, #9d1119);
+  box-shadow: 0 6px 18px rgb(216 26 34 / 0.3), inset 0 1px rgb(255 255 255 / 0.22);
+}
+.strong-card-emblem svg { width: 1.35rem; height: 1.35rem; }
+.strong-card-brand-copy { display: grid; line-height: 1; }
+.strong-card-brand-copy strong { font-family: var(--font-display); font-size: 1.35rem; letter-spacing: 0.09em; }
+.strong-card-brand-copy small { margin-top: 0.25rem; color: #c9c9d1; font-size: 0.53rem; font-weight: 800; letter-spacing: 0.22em; }
+.strong-card-status {
+  gap: 0.38rem;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+  color: #f3dfe1;
+  background: rgb(255 255 255 / 0.06);
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+.strong-card-status-dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #ff626a; box-shadow: 0 0 0.65rem rgb(255 98 106 / 0.8); }
+.strong-card-main { display: grid; grid-template-columns: minmax(0, 1fr) 6.2rem; align-items: center; gap: 0.75rem; min-height: 0; }
+.strong-card-member { min-width: 0; }
+.strong-card-label { color: #ff858a; font-size: 0.61rem; font-weight: 800; letter-spacing: 0.17em; }
+.strong-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.3rem;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 5vw, 1.7rem);
+  line-height: 1.04;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.strong-card-number { flex-wrap: wrap; gap: 0.4rem; margin-top: 0.7rem; }
+.strong-card-number span { color: #b9b7c0; font-size: 0.55rem; font-weight: 700; letter-spacing: 0.12em; }
+.strong-card-number strong { color: #fff; font-size: 0.8rem; letter-spacing: 0.08em; }
+.strong-card-qr-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.22rem;
+  width: 6.2rem;
+  padding: 0.48rem 0.42rem 0.38rem;
+  border: 1px solid rgb(255 255 255 / 0.72);
+  border-radius: 0.78rem;
+  background: #fff;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.22);
+}
+.strong-card-qr { display: block; width: 100%; height: auto; }
+.strong-card-qr-wrap > span { color: #17171a; font-size: 0.36rem; font-weight: 900; letter-spacing: 0.07em; text-align: center; white-space: nowrap; }
+.strong-card-footer {
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  color: #b9b7c0;
+  font-size: 0.53rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+.strong-card-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
+.strong-card-actions button { flex: 1 1 auto; }
+.strong-card-export-error { color: #ff8b91; font-size: 0.8rem; line-height: 1.5; text-align: center; }
+.strong-card-note { color: #aaaab3; font-size: 0.75rem; line-height: 1.55; text-align: center; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  .strong-client-card,
+  .strong-client-card * { visibility: visible !important; }
+  .strong-client-card {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 90mm !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    border-radius: 5mm !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+  }
+}
 
 .account-section-heading {
   display: flex;
@@ -1466,7 +1615,6 @@ body::after {
   .account-pass-panel { grid-template-columns: minmax(0, 1fr); }
   .account-pass-heading { padding-right: 2rem; }
   .account-pass-content { width: 100%; }
-  .account-pass-content .strong-client-card { width: min(100%, 20rem); }
   .account-feature-card { grid-template-columns: auto minmax(0, 1fr); }
   .account-feature-action { grid-column: 1 / -1; justify-self: start; }
   .account-feature-art { width: 4.3rem; }
