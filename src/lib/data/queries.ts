@@ -1417,10 +1417,10 @@ export async function getAssignableClients(): Promise<{ id: string; fullName: st
   });
 }
 
-/** Cuentas de personal (entrenador, caja, administrador). Sólo nombre y rol; sin contacto. */
+/** Cuentas de personal (superadministrador, entrenador, caja, administrador). Sólo nombre y rol; sin contacto. */
 export async function getStaffProfiles(): Promise<{ id: string; fullName: string; role: string }[]> {
   const profiles = await getProfilesForRoles();
-  return profiles.filter((p) => p.role === "trainer" || p.role === "cashier" || p.role === "admin");
+  return profiles.filter((p) => p.role === "trainer" || p.role === "cashier" || p.role === "admin" || p.role === "superadmin");
 }
 
 /** Bitácora de cambios de rol (sólo administrador con MFA; la base lo exige con is_admin). */

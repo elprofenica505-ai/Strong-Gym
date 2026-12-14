@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -35,8 +35,16 @@ export function createLoader(overrides = {}) {
           const base = name.startsWith("@/")
             ? resolve(root, name.slice(2))
             : resolve(dirname(path), name);
-          const file = [base + ".ts", base + ".tsx", base + "/index.ts"].find(
-            existsSync,
+          // Imports may already carry a .ts/.tsx extension. Keep that exact
+          // path first, then fall back to TypeScript's extensionless resolution.
+          const file = [base, base + ".ts", base + ".tsx", base + "/index.ts"].find(
+            (candidate) => {
+              try {
+                return statSync(candidate).isFile();
+              } catch {
+                return false;
+              }
+            },
           );
           if (!file) throw new Error(`No se pudo resolver ${name}`);
           return `from ${JSON.stringify(load(file))}`;

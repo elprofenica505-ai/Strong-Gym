@@ -50,9 +50,10 @@ test("El panel avisa en castellano que no se guardó nada y ofrece reintentar", 
   assert.equal(screen.getByRole("button").textContent, "Reintentar");
 });
 
-test("Sin código de error no se muestra una línea vacía", () => {
+test("Sin digest se muestra el mensaje técnico para poder diagnosticar", () => {
   mount({});
-  assert.equal(document.querySelectorAll("p.font-mono").length, 0);
+  assert.match(document.body.textContent, /boom/);
+  assert.equal(document.querySelectorAll("p.font-mono").length, 1);
 });
 
 test("En inglés el aviso cambia de idioma y mantiene el botón", () => {

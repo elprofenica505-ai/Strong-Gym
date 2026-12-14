@@ -138,7 +138,8 @@ export default async function VoidResultPage({
 
   if (outcome.kind === "done") {
     const r = outcome.receipt;
-    const money = r.currency as "NIO" | "USD";
+    // La app muestra montos en córdobas: el monto original en USD se ve en NIO.
+    const money = "NIO" as "NIO" | "USD";
     const rows: [string, string][] = [
       ["Movimiento original", r.originalConcept],
       ["Reversa", `${formatMoney(r.amount, money)} · ${r.reversalId.slice(0, 8)}`],

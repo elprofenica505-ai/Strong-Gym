@@ -30,3 +30,12 @@ test("un rol que no conocemos se muestra tal cual", () => {
   );
   assert.equal(item.from, "otro");
 });
+
+test("el rol superadmin se etiqueta Super admin en la bitácora", () => {
+  const [item] = roleAuditItems(
+    [{ id: 10, targetId: "t1", oldRole: "admin", newRole: "superadmin", changedBy: "a1", changedAt: "x" }],
+    names,
+  );
+  assert.equal(item.from, "Administración");
+  assert.equal(item.to, "Super admin");
+});

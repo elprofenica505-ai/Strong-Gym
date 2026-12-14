@@ -24,6 +24,7 @@ export const ROLE_LABEL: Record<string, string> = {
   cashier: "Cajero",
   trainer: "Entrenador",
   admin: "Administración",
+  superadmin: "Super admin",
   staff: "Personal anterior",
 };
 

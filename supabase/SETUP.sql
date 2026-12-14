@@ -1526,7 +1526,7 @@ grant execute on function public.record_payment to authenticated;
 --
 --  Es SEGURO correrlo varias veces: usa ON CONFLICT e ids estables.
 --
---  TIPO DE CAMBIO (configurable): 1 USD = 36.5 NIO (Banco Central de
+--  TIPO DE CAMBIO base: 1 USD = 36.70 NIO (Banco Central de
 --  Nicaragua, precio de venta aprox. a 2026). Si cambia, actualizá el
 --  valor abajo y se recalcula todo.
 -- ============================================================
@@ -1539,7 +1539,7 @@ grant execute on function public.record_payment to authenticated;
 --  recalculan las conversiones en las transacciones existentes.
 do $$
 declare
-  v_fx numeric(12,4) := 36.50;  -- 1 USD = 36.50 NIO
+  v_fx numeric(12,4) := 36.70;  -- 1 USD = 36.70 NIO
 begin
   perform set_config('app.fx_nio_per_usd', v_fx::text, false);
 end $$;
@@ -1708,7 +1708,7 @@ on conflict (id) do update set
 
 do $$
 declare
-  v_fx      constant numeric := 36.50;
+  v_fx      constant numeric := 36.70;
 begin
   -- Limpia transacciones generadas por este seed (idempotencia)
   delete from public.transactions where concept like '[SEED-GASTO]%';

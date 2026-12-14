@@ -47,10 +47,19 @@ export async function generateMetadata({
 
 export default async function OperacionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams?: Promise<{ tab?: string }>;
 }) {
-  const { locale: rawLocale } = await params;
+  const [{ locale: rawLocale }, query] = await Promise.all([
+    params,
+    searchParams ?? Promise.resolve({} as { tab?: string }),
+  ]);
+  const allowedTabs = ["overview", "bookings", "classes", "leads", "messages", "arm"] as const;
+  const initialTab = allowedTabs.includes(query.tab as (typeof allowedTabs)[number])
+    ? (query.tab as (typeof allowedTabs)[number])
+    : "overview";
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "es";
   const dict = getDictionary(locale);
   const demo = DEMO_MODE;
@@ -170,6 +179,7 @@ export default async function OperacionPage({
             memberCount={memberCount}
             isDemo={demo}
             canManageClasses={canManageClasses}
+            initialTab={initialTab}
           />
         </div>
       </section>

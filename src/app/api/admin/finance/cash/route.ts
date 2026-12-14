@@ -92,21 +92,27 @@ export async function POST(request: Request) {
   if (!supabase) return reply({ code: "DEMO", message: "La caja solo funciona con Supabase conectado." }, 503);
 
   const data = parsed.data;
+  // USD oculto: la UI no manda ni muestra dólares. Las RPCs conservan su
+  // firma (numeric, numeric), así que se pasa 0 fijo — sin exponer USD.
   const result =
     data.action === "open"
       ? await supabase.rpc("finance_cash_open", {
           p_request: data.requestId,
           p_open_nio: data.openNio ?? 0,
-          p_open_usd: data.openUsd ?? 0,
+          p_open_usd: 0,
           p_notes: data.notes ?? "",
         })
-      : await supabase.rpc("finance_cash_close", {
-          p_request: data.requestId,
-          p_session: data.sessionId,
-          p_counted_nio: data.countedNio,
-          p_counted_usd: data.countedUsd,
-          p_notes: data.notes ?? "",
-        });
+      : data.action === "close"
+        ? await supabase.rpc("finance_cash_close", {
+            p_request: data.requestId,
+            p_session: data.sessionId,
+            p_counted_nio: data.countedNio,
+            p_counted_usd: 0,
+            p_notes: data.notes ?? "",
+          })
+        : await supabase.rpc("finance_cash_approve", {
+            p_session: data.sessionId,
+          });
 
   if (result.error) {
     const mapped = cashError(result.error.message);
@@ -118,15 +124,26 @@ export async function POST(request: Request) {
           : mapped.code === "CASH_ALREADY_OPEN" ||
               mapped.code === "CASH_ALREADY_CLOSED" ||
               mapped.code === "CASH_NOT_YOURS" ||
-              mapped.code === "CASH_DIFFERENCE_REASON_REQUIRED"
+              mapped.code === "CASH_DIFFERENCE_REASON_REQUIRED" ||
+              mapped.code === "CASH_NOT_PENDING" ||
+              mapped.code === "CASH_NOT_CLOSED"
             ? 409
-            : mapped.code === "INVALID_AMOUNT" || mapped.code === "INVALID_NOTES"
+            : mapped.code === "INVALID_AMOUNT" ||
+                mapped.code === "INVALID_NOTES" ||
+                mapped.code === "SIN_CUENTA_NIO" ||
+                mapped.code === "SIN_CUENTA_USD"
               ? 422
               : 503;
     if (mapped.code === "UNKNOWN") {
       console.error("[caja] arqueo", { action: data.action, code: result.error.code });
     }
     return reply(mapped, status);
+  }
+
+  // `finance_cash_approve` devuelve un informe de aprobación, no una sesión
+  // completa. Se devuelve tal cual; la pantalla refresca el estado después.
+  if (data.action === "approve") {
+    return reply({ ok: true, approval: result.data });
   }
 
   const session = parseCashSession(result.data);

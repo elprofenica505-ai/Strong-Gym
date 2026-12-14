@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PanelNav } from "@/components/admin/panel-nav";
+import { PanelBottomNav } from "@/components/admin/panel-bottom-nav";
 import { visibleModules } from "@/lib/admin/modules";
 import { getCurrentUser } from "@/lib/data/queries";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -7,6 +8,8 @@ import { DEMO_MODE } from "@/lib/supabase/env";
 /**
  * Cáscara común de los módulos de gestión. Muestra sólo los módulos que el
  * rol puede usar. Cada página sigue validando el acceso por su cuenta.
+ * En el celular la navegación principal es la barra inferior; el contenido
+ * lleva padding para no quedar tapado por ella.
  */
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
@@ -14,7 +17,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   return (
     <>
       <PanelNav modules={modules} />
-      {children}
+      <div className="pb-24 print:pb-0 sm:pb-0">{children}</div>
+      <PanelBottomNav modules={modules} />
     </>
   );
 }

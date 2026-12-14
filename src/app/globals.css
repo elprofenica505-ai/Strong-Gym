@@ -45,6 +45,7 @@
   /* --- Estados (no son identidad: sirven para avisos) --- */
   --color-alert: #fb923c;
   --color-ok: #34d399;
+  --color-danger: #f43f5e;
 
   /* --- Negro (portada, cinta, pie de página) --- */
   --color-night: #0c0c0e;
@@ -70,9 +71,21 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 11s ease-in-out infinite;
+  --animate-arm-roam: arm-roam 24s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* --- Animaciones del hero cinematográfico (referencia Claude) --- */
+  --animate-ken-burns: ken-burns 22s ease-in-out infinite alternate;
+  --animate-sheen-sweep: sheen-sweep 3.4s 1.8s ease-in-out infinite;
+  --animate-word-rise: word-rise 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* Animaciones de la vitrina 3D y del sistema de conversión */
+  --animate-spin-slow: spin-slow 26s linear infinite;
+  --animate-glow-pulse: glow-pulse 4s ease-in-out infinite;
+  --animate-sheen: sheen 3.6s ease-in-out infinite;
+  --animate-rise-strong: rise-strong 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-flip-in: flip-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes marquee {
@@ -91,6 +104,36 @@
   }
   50% {
     transform: translateY(-14px);
+  }
+}
+
+/* ---- Movimiento del robot ARM (imagen personalizada) ----
+   Recorrido por TODA LA PANTALLA, INCLUSIVE LA PARTE SUPERIOR: barre el
+   perímetro completo del viewport (las cuatro esquinas + centro) con
+   leve rotación. La base del robot está en la esquina superior izquierda
+   y el recorrido alcanza la derecha, la parte inferior e incluso el centro,
+   sin salir del viewport. Sólo transforms (GPU, sin reflow) → no retrasa
+   ni afecta botones. El robot sigue clickeable: el movimiento no impide
+   tocarlo. Respeta prefers-reduced-motion (motion-safe). */
+@keyframes arm-roam {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0) rotate(-3deg);
+  }
+  22% {
+    transform: translateX(calc(100vw - 112px)) translateY(0) rotate(2deg);
+  }
+  44% {
+    transform: translateX(calc(100vw - 112px))
+      translateY(calc(100dvh - 112px - 0.25rem)) rotate(-2deg);
+  }
+  66% {
+    transform: translateX(0)
+      translateY(calc(100dvh - 112px - 0.25rem)) rotate(3deg);
+  }
+  88% {
+    transform: translateX(calc(50vw - 56px))
+      translateY(calc(50dvh - 56px)) rotate(0deg);
   }
 }
 
@@ -505,6 +548,99 @@
 }
 
 /* ============================================================
+   Animaciones de la vitrina 3D y del sistema de conversión
+   ------------------------------------------------------------
+   Movimientos con propósito: rotación lenta de la vitrina, pulso
+   sutil del glow, barrido de luz (sheen) y entradas con peso.
+   Respetan prefers-reduced-motion en cada utilidad que la usa.
+   ============================================================ */
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(216 26 34 / 0.55),
+      0 18px 60px -22px rgb(216 26 34 / 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(216 26 34 / 0.85),
+      0 24px 80px -18px rgb(216 26 34 / 0.6);
+  }
+}
+
+@keyframes sheen {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes rise-strong {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --- Hero cinematográfico ---
+   Ken Burns: zoom lento sobre la foto de la fachada. Solo transform,
+   GPU, sin reflow. Respeta prefers-reduced-motion (motion-safe). */
+@keyframes ken-burns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(-1.5%, 1%, 0);
+  }
+}
+
+/* Barrido de brillo sobre el CTA rojo. */
+@keyframes sheen-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translateX(420%) skewX(-20deg);
+  }
+}
+
+/* Reveal del título palabra por palabra: la palabra sube desde abajo
+   tras una línea con overflow hidden. */
+@keyframes word-rise {
+  from {
+    transform: translate3d(0, 115%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: rotateY(-14deg) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0) translateY(0);
+  }
+}
+
+/* ============================================================
    Base
    ============================================================ */
 
@@ -641,6 +777,42 @@
   color: transparent;
 }
 
+/* Mismo degradado con un barrido de luz especular en movimiento: la
+   palabra se enciende sola (kinetic type). Sin JS: sólo CSS. */
+@utility text-shimmer-brand {
+  background-image: linear-gradient(
+    100deg,
+    #8f0f15 0%,
+    #ff4d55 22%,
+    #ffd9da 50%,
+    #ff4d55 78%,
+    #8f0f15 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: shimmer 3.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer-brand {
+    animation: none;
+  }
+}
+
+/* Grano de película sobre todo el sitio: los fondos negros dejan de
+   verse planos. Sólo textura — no intercepta clics (pointer-events). */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
 /* Título hueco (solo contorno), como el lettering del cartel del local */
 @utility text-outline {
   color: transparent;
@@ -668,6 +840,65 @@
   box-shadow:
     0 0 0 1px rgb(216 26 34 / 0.5),
     0 18px 60px -22px rgb(216 26 34 / 0.45);
+}
+
+/* ============================================================
+   Vitrina 3D interactiva (tienda / suplementos)
+   ------------------------------------------------------------
+   Espacio con perspectiva donde los productos se colocan en un
+   carrusel 3D. Pointer/touch mueven el carrusel; el producto
+   central se enfoca. Todo transform (GPU): no reflow ni retraso.
+   ============================================================ */
+
+/* Contenedor con perspectiva: da profundidad al carrusel 3D. */
+@utility stage-3d {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+}
+
+/* Elemento que rota en 3D: el carrusel de productos. */
+@utility carousel-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+/* Cada producto dentro del carrusel: se coloca en 3D y rota.
+   backface-visibility: hidden evita que la «espalda» de la tarjeta
+   (texto/imagen invertidos) se vea cuando el producto rota hacia la
+   parte trasera. La difuminación/opacidad calculada en JSX ya baja
+   antes de los 90°, así que la transición al ocultarse es suave. */
+@utility product-3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.5s ease, filter 0.5s ease;
+  will-change: transform, opacity;
+}
+
+/* Producto enfocado (el del centro): escala y brilla. */
+@utility product-3d-active {
+  filter: brightness(1.06) saturate(1.1);
+}
+
+/* Degradado de la vitrina: fondo oscuro con glow rojo central. */
+@utility bg-vitrine {
+  background:
+    radial-gradient(60% 50% at 50% 38%, rgb(216 26 34 / 0.16) 0%, rgb(216 26 34 / 0) 70%),
+    radial-gradient(90% 70% at 50% 120%, rgb(216 26 34 / 0.10) 0%, rgb(216 26 34 / 0) 60%),
+    linear-gradient(180deg, #141417 0%, #0c0c0e 100%);
+}
+
+/* Barra de progreso de selección del carrusel (indicador 3D).
+   La posición la pone el JSX con clases Tailwind (inset-x-6 bottom-6). */
+@utility track-3d {
+  position: absolute;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
 }
 
 @utility no-scrollbar {

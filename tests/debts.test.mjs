@@ -69,7 +69,7 @@ function ui(handler,values=balances) {
   render(React.createElement(DebtForm,{clientId:client,locale:'es'}));return posts;
 }
 async function fill(kind='payment',amount=20) {
-  await screen.findByText(/Deuda actual NIO:/);
+  await screen.findByText(/Deuda actual en córdobas:/);
   fireEvent.change(screen.getByLabelText('Operación'),{target:{value:kind}});
   fireEvent.change(screen.getByLabelText('Importe de deuda o abono'),{target:{value:String(amount)}});
   fireEvent.change(screen.getByLabelText('Motivo de deuda, abono o saldo inicial'),{target:{value:'EJEMPLO deuda'}});
@@ -106,14 +106,14 @@ test('UI referencia corrupta no genera intento nuevo',async()=>{
 test('UI apertura no supone cuatro ceros y requiere confirmación',async()=>{
   const posts=ui(d=>json(receipt(d)),null);await screen.findByText(/Sin saldo inicial confirmado/);
   fireEvent.change(screen.getByLabelText('Operación'),{target:{value:'opening'}});
-  for(const text of ['Crédito inicial NIO','Crédito inicial USD','Deuda inicial NIO','Deuda inicial USD'])assert.equal(screen.getByLabelText(text).value,'');
+  for(const text of ['Crédito inicial en córdobas','Deuda inicial en córdobas'])assert.equal(screen.getByLabelText(text).value,'');
   assert.equal(posts.length,0);
 });
 
 test('UI apertura requiere importes escritos y confirmación antes de POST',async()=>{
   const posts=ui(d=>json(receipt(d)),null);await screen.findByText(/Sin saldo inicial confirmado/);
   fireEvent.change(screen.getByLabelText('Operación'),{target:{value:'opening'}});
-  for(const label of ['Crédito inicial NIO','Crédito inicial USD','Deuda inicial NIO','Deuda inicial USD'])fireEvent.change(screen.getByLabelText(label),{target:{value:'0'}});
+  for(const label of ['Crédito inicial en córdobas','Deuda inicial en córdobas'])fireEvent.change(screen.getByLabelText(label),{target:{value:'0'}});
   fireEvent.change(screen.getByLabelText('Motivo de deuda, abono o saldo inicial'),{target:{value:'EJEMPLO apertura explícita'}});
   fireEvent.click(screen.getByRole('checkbox'));
   window.confirm=()=>false;fireEvent.click(screen.getByRole('button',{name:'Registrar saldo inicial'}));assert.equal(posts.length,0);

@@ -11,7 +11,7 @@ const headers = { "Cache-Control": "private, no-store" };
 
 const bodySchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(["member", "cashier", "trainer", "admin"]),
+  role: z.enum(["member", "cashier", "trainer", "admin", "superadmin"]),
 });
 
 const messages: Record<string, [string, number]> = {
@@ -20,11 +20,13 @@ const messages: Record<string, [string, number]> = {
   NOT_FOUND: ["No encontramos esa cuenta.", 404],
   INVALID_ROLE: ["Rol no válido.", 422],
   LAST_ADMIN: ["No se puede quitar el último administrador.", 409],
+  SUPERADMIN_ONLY: ["Sólo un superadministrador puede asignar o quitar el rol de superadministrador.", 403],
 };
 
 /**
- * Asigna caja, entrenador, cliente o administrador. La regla vive en la base
- * (admin_set_role): valida MFA, impide cambiar el propio rol y deja bitácora.
+ * Asigna caja, entrenador, cliente, administrador o superadministrador. La
+ * regla vive en la base (admin_set_role): valida MFA, impide cambiar el propio
+ * rol, deja bitácora y reserva otorgar o quitar `superadmin` a un superadmin.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request))

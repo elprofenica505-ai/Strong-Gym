@@ -12,6 +12,7 @@ import { StormTransition } from "@/components/layout/storm-transition";
 import { SwRegister } from "@/components/sw-register";
 import { AppProvider } from "@/components/providers/app-provider";
 import { DictionaryProvider } from "@/components/providers/dictionary-provider";
+import { CartProvider } from "@/components/cart/cart-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { getSiteUrl, siteConfig } from "@/config/site";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -86,7 +87,6 @@ export async function generateMetadata({
     },
     icons: {
       icon: [
-        { url: "/icon.svg", type: "image/svg+xml" },
         { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
         { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       ],
@@ -165,6 +165,7 @@ export default async function LocaleLayout({
         />
       </head>
       <body className="min-h-dvh bg-paper text-ink antialiased">
+        <CartProvider>
         <DictionaryProvider dict={dict} locale={locale as Locale}>
           <AppProvider initialUser={user} isDemo={DEMO_MODE}>
             <a
@@ -200,6 +201,7 @@ export default async function LocaleLayout({
             <SwRegister />
           </AppProvider>
         </DictionaryProvider>
+        </CartProvider>
       </body>
     </html>
   );

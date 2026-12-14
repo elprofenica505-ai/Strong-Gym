@@ -9,8 +9,8 @@ export const debtBalancesSchema=z.object({
 const fields={requestId:z.string().uuid(),clientId:z.string().uuid(),concept:z.string().trim().min(2).max(200)};
 export const debtIntentSchema=z.discriminatedUnion('kind',[
   z.object({...fields,kind:z.literal('opening'),opening:debtBalancesSchema}).strict(),
-  z.object({...fields,kind:z.literal('charge'),amount,currency:z.enum(['NIO','USD'])}).strict(),
-  z.object({...fields,kind:z.literal('payment'),amount,currency:z.enum(['NIO','USD']),
+  z.object({...fields,kind:z.literal('charge'),amount,currency:z.literal('NIO')}).strict(),
+  z.object({...fields,kind:z.literal('payment'),amount,currency:z.literal('NIO'),
     method:z.string().min(1).max(80),account:z.string().min(1).max(80),
     cashReceived:amount.optional(),fx:z.number().finite().min(0.0001).max(10000).multipleOf(0.0001)}).strict(),
 ]).superRefine((d,ctx)=>{

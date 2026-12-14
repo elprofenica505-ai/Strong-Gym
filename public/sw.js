@@ -16,14 +16,14 @@
  * Versión del caché: cambiarla fuerza al SW a descartar todo el
  * caché viejo en la próxima activación.
  */
-const CACHE_VERSION = "strong-gym-v8";
+const CACHE_VERSION = "strong-gym-v9";
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
 const PRECACHE_ASSETS = [
   "/es/offline",
   "/en/offline",
-  "/icon.svg",
+  "/brand/strong-gym-logo.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",

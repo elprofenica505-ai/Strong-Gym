@@ -68,7 +68,7 @@ function emptyDraft(classes: AdminClass[]) {
     accessKind: (classes.length ? "class" : "gym") as "gym" | "class" | null,
     classId: classes[0]?.id ?? "",
     durationDays: "30",
-    validityCurrency: "NIO" as "NIO" | "USD",
+    validityCurrency: "NIO" as "NIO",
     validityAmount: "",
     isActive: true,
     sortOrder: "100",
@@ -114,7 +114,7 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
       accessKind: plan.access_kind,
       classId: plan.class_id ?? "",
       durationDays: plan.duration_days === null ? "" : String(plan.duration_days),
-      validityCurrency: plan.validity_currency ?? "NIO",
+      validityCurrency: plan.validity_currency === "USD" ? "NIO" : plan.validity_currency ?? "NIO",
       validityAmount:
         plan.validity_amount === null ? "" : String(Number(plan.validity_amount)),
       isActive: plan.is_active,
@@ -321,9 +321,8 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
             <label className="text-sm text-fog">
               Moneda
               <select className={input} value={draft.validityCurrency}
-                onChange={(e) => set("validityCurrency", e.target.value as "NIO" | "USD")}>
+                onChange={(e) => set("validityCurrency", e.target.value as "NIO")}>
                 <option value="NIO">Córdobas (C$)</option>
-                <option value="USD">Dólares (US$)</option>
               </select>
             </label>
             <label className="text-sm text-fog">
@@ -382,7 +381,11 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
         <ul className="space-y-2">
           {catalog.plans.map((plan) => {
             const amount = plan.validity_amount === null ? null : Number(plan.validity_amount);
-            const currency = plan.validity_currency ?? "NIO";
+            const currency = "NIO";
+            const quickTariff = plan.price_nio === null ? null : Number(plan.price_nio);
+            const showSeparateQuickTariff =
+              quickTariff !== null &&
+              !(amount !== null && currency === "NIO" && amount === quickTariff);
             return (
               <li
                 key={plan.id}
@@ -408,7 +411,7 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
                       ? `${plan.duration_days} ${plan.duration_days === 1 ? "día" : "días"}`
                       : "sin duración"}
                     {amount !== null && ` · ${formatMoney(amount, currency)}`}
-                    {plan.price_nio !== null && ` · tarifa ${formatMoney(Number(plan.price_nio), "NIO")}`}
+                    {showSeparateQuickTariff && quickTariff !== null && ` · tarifa ${formatMoney(quickTariff, "NIO")}`}
                   </p>
                   <p className="mt-1 text-sm text-mist">
                     {usageSummary({
@@ -493,10 +496,7 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
                                   <span className="text-[0.8125rem] text-fog">
                                     {personValidityText(person)}
                                     {person.pricePaid !== null &&
-                                      ` · pagó ${formatMoney(
-                                        person.pricePaid,
-                                        person.currency === "USD" ? "USD" : "NIO",
-                                      )}`}
+                                      ` · pagó ${formatMoney(person.pricePaid, "NIO")}`}
                                   </span>
                                 </li>
                               ))}

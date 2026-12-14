@@ -42,7 +42,8 @@ export const crmActionSchema = z.discriminatedUnion("action", [
       id,
       requestId: id,
       amount: z.number().positive().max(99999999).multipleOf(0.01),
-      currency: z.enum(["NIO", "USD"]),
+      // El sistema solo registra pagos de clientes en córdobas.
+      currency: z.literal("NIO"),
       method: z.string().min(1).max(80),
       account: z.string().min(1).max(80),
       concept: z.string().trim().min(2).max(200),

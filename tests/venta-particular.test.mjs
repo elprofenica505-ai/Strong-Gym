@@ -27,6 +27,13 @@ test("la pantalla de venta ofrece las dos opciones y arranca en cliente registra
   assert.match(ui, /maxLength=\{CUSTOMER_NAME_MAX\}/);
 });
 
+test("el flujo de mostrador es de solo venta: no ofrece altas de producto y bloquea stock no vendible", () => {
+  const ui = source("src/components/products/product-manager.tsx");
+  assert.match(ui, /initialAction = null/);
+  assert.match(ui, /\{!initialAction \? \(/);
+  assert.match(ui, /!!initialAction && \(p\.status !== "activo" \|\| p\.stock <= 0\)/);
+});
+
 test("la venta particular se manda sin cliente, nunca con un id inventado", () => {
   const ui = source("src/components/products/product-manager.tsx");
   assert.match(ui, /particular \? null : String\(fd\.get\("client"\)\)/);
