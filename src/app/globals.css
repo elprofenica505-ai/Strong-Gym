@@ -1031,7 +1031,7 @@ body::after {
 }
 
 .account-hero-title {
-  max-width: 10ch;
+  max-width: 100%;
   margin-top: 1.35rem;
   color: #fff;
   font-size: clamp(2.7rem, 8vw, 5.85rem);
@@ -1042,6 +1042,7 @@ body::after {
 
 .account-hero-title span {
   display: block;
+  white-space: nowrap;
   color: transparent;
   background: linear-gradient(100deg, #fff 0%, #ff777d 52%, #c9141c 100%);
   background-clip: text;
