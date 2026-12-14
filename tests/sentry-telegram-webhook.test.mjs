@@ -100,6 +100,37 @@ test("webhook firmado reenvía a Telegram y no registra secretos en la respuesta
   assert.equal(telegramPayload.parse_mode, undefined);
 });
 
+test("no confirma la entrega si Telegram responde HTTP 200 con ok=false", async () => {
+  const body = JSON.stringify({
+    action: "created",
+    data: { issue: { title: "Error nuevo", shortId: "SG-2" } },
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"ok":false,"description":"bad chat"}', { status: 200 });
+
+  try {
+    await withEnv({
+      SENTRY_WEBHOOK_SECRET: secret,
+      TELEGRAM_BOT_TOKEN: "test-bot-token",
+      TELEGRAM_CHAT_ID: "test-chat-id",
+    }, async () => {
+      const response = await POST(new Request("https://stronggym.example/api/alerts/sentry", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "sentry-hook-signature": signatureFor(body),
+          "sentry-hook-timestamp": String(nowSeconds),
+        },
+        body,
+      }));
+      assert.equal(response.status, 502);
+      assert.deepEqual(await response.json(), { error: "TELEGRAM_UNCONFIRMED" });
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("rechaza webhook sin firma válida y no llama a Telegram", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;

@@ -8,9 +8,11 @@ La ruta usa el Vercel donde la aplicación ya corre, así que no agrega otro pro
 
 ## Qué queda instalado en el código
 
-El SDK oficial `@sentry/nextjs` captura errores no manejados del navegador/servidor, errores de renderizado y algunos fallos operativos explícitos de reservas y creación de pedidos. Las reservas con cupo lleno, entradas inválidas, falta de stock y otros resultados esperados no generan alertas.
+El SDK oficial `@sentry/nextjs` captura errores no manejados del navegador/servidor y errores de renderizado. En el navegador, además, se registran respuestas 5xx y fallos de red de llamadas a la API del mismo sitio, incluso cuando el botón muestra un mensaje y maneja la respuesta; no se lee ni se adjunta el cuerpo. Las rutas se agrupan con etiquetas acotadas (sin IDs ni parámetros) y se limita a un aviso por método/ruta/estado cada minuto para evitar ráfagas. Los errores 4xx esperados —por ejemplo, validación, falta de cupo o sesión— no generan alertas. Se mantiene captura explícita en algunas operaciones de reservas y checkout con fallos internos devueltos como respuestas manejadas.
 
 Para proteger los datos, no se graban sesiones y se desactiva la recolección automática de cookies, encabezados, cuerpos de petición/respuesta, parámetros URL, datos de consultas y variables locales. El puente a Telegram transmite sólo título, ID, ocurrencias y enlace de Sentry; nunca manda la petición ni los datos del socio.
+
+El puente notifica **incidencias** de Sentry cuando se crean, regresan o se reabren. No reenvía transacciones de rendimiento ni cada ocurrencia de una incidencia que Sentry ya agrupó; eso evita confundir una transacción de prueba con un error y reduce mensajes duplicados.
 
 ## Paso 1: crear el proyecto Sentry
 

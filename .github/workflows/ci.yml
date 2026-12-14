@@ -169,7 +169,7 @@ jobs:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ALERT_JOB: "CI (build/SQL/concurrencia)"
+          ALERT_JOB: ${{ format('Build={0}; Base={1}; Concurrencia={2}', needs.build.result, needs.sql.result, needs.finance-concurrency.result) }}
         run: node scripts/notify.mjs
 
   # Prueba manual aislada: no ejecuta las suites ni simula un fallo del CI.
