@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const notifyScript = fileURLToPath(new URL("../scripts/notify.mjs", import.meta.url));
 
-async function startReceiver() {
+async function startReceiver({ status = 200, responseBody = '{"ok":true}' } = {}) {
   const requests = [];
   const server = createServer((req, res) => {
     const chunks = [];
@@ -16,8 +16,8 @@ async function startReceiver() {
         method: req.method,
         body: Buffer.concat(chunks).toString("utf8"),
       });
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end('{"ok":true}');
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(responseBody);
     });
   });
   await new Promise((resolve, reject) => {
@@ -142,6 +142,55 @@ test("la prueba manual falla con claridad si falta el webhook", async () => {
   });
   assert.equal(result.code, 1);
   assert.match(result.stderr, /ALERT_WEBHOOK_URL no configurado/);
+});
+
+test("una alerta normal de CI falla en vez de quedar verde si falta ALERT_WEBHOOK_URL", async () => {
+  const result = await runNotify({
+    ALERT_SOURCE: "ci",
+    ALERT_WEBHOOK_URL: "",
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /ALERT_WEBHOOK_URL no configurado/);
+});
+
+test("CI envía un aviso ante fallo y solo reporta éxito si el webhook responde", async () => {
+  const receiver = await startReceiver();
+  try {
+    const result = await runNotify({
+      ALERT_SOURCE: "ci",
+      ALERT_WEBHOOK_URL: receiver.url,
+      ALERT_CHANNEL: "generic",
+      ALERT_JOB: "Base de datos, concurrencia y build",
+      GITHUB_REPOSITORY: "Strong-Gym",
+      GITHUB_RUN_ID: "12345",
+      GITHUB_REF_NAME: "test-branch",
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(receiver.requests.length, 1);
+    const message = JSON.parse(receiver.requests[0].body).text;
+    assert.match(message, /CI FALLIDO/);
+    assert.match(message, /Base de datos, concurrencia y build/);
+    assert.match(message, /test-branch/);
+    assert.doesNotMatch(message, /TOKEN|password|@/i);
+  } finally {
+    await receiver.close();
+  }
+});
+
+test("Telegram debe confirmar el mensaje aunque responda HTTP 200", async () => {
+  const receiver = await startReceiver({ responseBody: '{"ok":false,"description":"bad chat"}' });
+  try {
+    const result = await runNotify({
+      ALERT_TEST_MODE: "true",
+      ALERT_WEBHOOK_URL: receiver.url,
+      ALERT_CHANNEL: "telegram",
+      TELEGRAM_CHAT_ID: "test-chat-id",
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /no confirmada por Telegram/);
+  } finally {
+    await receiver.close();
+  }
 });
 
 test("la prueba manual de Telegram falla si falta TELEGRAM_CHAT_ID", async () => {

@@ -19,7 +19,7 @@ Los tres flujos de notificación usan también los secretos ya configurados para
 - `ALERT_CHANNEL` con valor `telegram`
 - `TELEGRAM_CHAT_ID`
 
-No pegues los valores en código, issues ni conversaciones. Si una variable existe solamente en las Variables de Actions, pero el workflow la lee desde `secrets`, no será visible para el monitor.
+Son **Repository secrets de GitHub Actions**, independientes de las Environment Variables de Vercel. No pegues los valores en código, issues ni conversaciones. Si una variable existe solamente en Variables y el workflow la lee desde `secrets`, no la recibirá. Un fallo del webhook o la ausencia de la URL ahora hace fallar visiblemente el job de alerta; no se marca como enviado ni se oculta con código de salida 0.
 
 ## Probar el monitor
 

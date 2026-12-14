@@ -16,15 +16,17 @@ const testMode = process.env.ALERT_TEST_MODE === "true";
 const source = (process.env.ALERT_SOURCE || "ci").toLowerCase();
 const url = process.env.ALERT_WEBHOOK_URL;
 if (!url) {
-  if (testMode || source === "vercel" || source === "supabase") {
-    console.error("ALERT_WEBHOOK_URL no configurado: no se puede enviar esta alerta.");
-    process.exit(1);
-  }
-  console.log("ALERT_WEBHOOK_URL no configurado: omitiendo alerta (el CI ya queda marcado en rojo).");
-  process.exit(0);
+  // No marcar el job de alerta como exitoso si no hay canal. Antes, el CI
+  // normal salía con código 0 y ocultaba que no se había enviado nada.
+  console.error("ALERT_WEBHOOK_URL no configurado: la alerta no se pudo enviar.");
+  process.exit(1);
 }
 
 const channel = (process.env.ALERT_CHANNEL || "generic").toLowerCase();
+if (!["slack", "discord", "telegram", "generic"].includes(channel)) {
+  console.error("ALERT_CHANNEL no es válido; no se envió la alerta.");
+  process.exit(1);
+}
 const repo = process.env.GITHUB_REPOSITORY || "Strong-Gym";
 const runId = process.env.GITHUB_RUN_ID || "?";
 const server = process.env.GITHUB_SERVER_URL || "https://github.com";
@@ -81,15 +83,36 @@ if (channel === "telegram") {
   body = JSON.stringify({ text: msg });
 }
 
-const res = await fetch(url, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body,
-});
-
-if (!res.ok) {
-  const txt = await res.text().catch(() => "");
-  console.error(`Alerta no enviada (HTTP ${res.status}): ${txt}`);
+let res;
+try {
+  res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    signal: AbortSignal.timeout(10_000),
+  });
+} catch {
+  // No imprimir la URL: en Telegram contiene el token del bot.
+  console.error("Alerta no enviada: no se pudo conectar con el webhook.");
   process.exit(1);
 }
+
+if (!res.ok) {
+  console.error(`Alerta no enviada: el webhook respondió HTTP ${res.status}.`);
+  process.exit(1);
+}
+
+if (channel === "telegram") {
+  let telegramResult;
+  try {
+    telegramResult = await res.json();
+  } catch {
+    telegramResult = null;
+  }
+  if (!telegramResult || telegramResult.ok !== true) {
+    console.error("Alerta no confirmada por Telegram; revisa el chat y el bot configurados.");
+    process.exit(1);
+  }
+}
+
 console.log(`Alerta enviada OK a ${channel} (HTTP ${res.status})`);

@@ -138,5 +138,12 @@ export async function POST(request: Request) {
   }
 
   if (!telegramResponse.ok) return json({ error: "TELEGRAM_REJECTED_MESSAGE" }, 502);
+  let telegramResult: { ok?: unknown } | null = null;
+  try {
+    telegramResult = await telegramResponse.json() as { ok?: unknown };
+  } catch {
+    // Un HTTP 200 sin confirmación del Bot API no demuestra entrega.
+  }
+  if (telegramResult?.ok !== true) return json({ error: "TELEGRAM_UNCONFIRMED" }, 502);
   return json({ ok: true }, 200);
 }
