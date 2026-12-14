@@ -1185,15 +1185,20 @@ body::after {
   gap: 0.5rem;
   min-height: 2.65rem;
   padding: 0.55rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 119 125 / 0.4);
   border-radius: 0.85rem;
-  color: #e3e3e8;
-  background: linear-gradient(155deg, rgb(54 54 62 / 0.96), rgb(31 31 36 / 0.98));
-  box-shadow: inset 0 1px rgb(255 255 255 / 0.08), 0 4px 12px rgb(0 0 0 / 0.24);
+  color: #fff;
+  background: linear-gradient(155deg, rgb(91 29 37 / 0.96), rgb(43 22 29 / 0.98));
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.1), 0 4px 12px rgb(0 0 0 / 0.24);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   transition: color 220ms ease, background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.account-anchor-link svg {
+  flex: 0 0 auto;
+  color: #ff858a;
 }
 
 .account-anchor-link:hover,
