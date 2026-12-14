@@ -1,5 +1,3 @@
-import { sameOrigin } from "../../../lib/security/same-origin.ts";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -12,13 +10,6 @@ const PREVIEW_ONLY_HEADER = "x-strong-gym-monitoring-test";
  */
 export async function POST(request: Request) {
   if (process.env.VERCEL_ENV !== "preview") {
-    return new Response(null, {
-      status: 404,
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
-  if (!sameOrigin(request)) {
     return new Response(null, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
