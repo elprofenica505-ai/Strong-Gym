@@ -298,17 +298,22 @@ export function Vitrine3D({
             ctx.fillText(initial(product.name), 256, 240);
           }
 
-          // Nombre
-          ctx.font = "600 36px Inter, system-ui, sans-serif";
-          ctx.fillStyle = "#ffffff";
+          // Nombre, marca y precio: ficha breve visible en cada tarjeta.
           ctx.textAlign = "center";
-          drawLabel(ctx, product.name, 256, 535, 470);
+          ctx.font = "600 32px Inter, system-ui, sans-serif";
+          ctx.fillStyle = "#ffffff";
+          drawLabel(ctx, product.name, 256, 527, 470);
+          if (product.brand) {
+            ctx.font = "500 24px Inter, system-ui, sans-serif";
+            ctx.fillStyle = "#d1d1d6";
+            drawLabel(ctx, product.brand, 256, 563, 470);
+          }
 
           // Precio / WhatsApp
           if (mode === "cart" && product.price > 0) {
-            ctx.font = "bold 48px Anton, Impact, sans-serif";
+            ctx.font = "bold 42px Anton, Impact, sans-serif";
             ctx.fillStyle = "#ff3b44";
-            ctx.fillText(formatMoney(product.price, "NIO"), 256, 578);
+            ctx.fillText(formatMoney(product.price, "NIO"), 256, 612);
           } else {
             ctx.font = "600 26px Inter, system-ui, sans-serif";
             ctx.fillStyle = "#ff6b72";
@@ -592,11 +597,22 @@ export function Vitrine3D({
             (mode === "cart" ? dict.tienda.pendiente : dict.supplements.note)}
         </h3>
 
-        {/* Precio (sólo modo cart) */}
+        {mode === "cart" && activeProduct?.brand ? (
+          <p className="mt-2 text-sm text-mist">
+            {dict.tienda.marca}: <span className="font-semibold text-ink">{activeProduct.brand}</span>
+          </p>
+        ) : null}
+
+        {/* Precio y stock son informativos; checkout valida ambos de nuevo. */}
         {mode === "cart" && activeProduct ? (
-          <div className="mt-1.5 text-xl text-brand-300 sm:text-2xl">
-            {formatMoney(activeProduct.price, "NIO")}
-          </div>
+          <>
+            <div className="mt-1.5 text-xl text-brand-300 sm:text-2xl">
+              {formatMoney(activeProduct.price, "NIO")}
+            </div>
+            <p className={cn("mt-1 text-xs", activeProduct.disponible ? "text-mist" : "text-brand-300")}>
+              {activeProduct.disponible ? dict.tienda.disponible : dict.tienda.agotado}
+            </p>
+          </>
         ) : null}
 
         {/* Nota (modo whatsapp) */}
@@ -618,6 +634,7 @@ export function Vitrine3D({
                 image: activeProduct.image,
               }}
               label={dict.tienda.agregar}
+              disabled={!activeProduct.disponible}
             />
           ) : null}
 

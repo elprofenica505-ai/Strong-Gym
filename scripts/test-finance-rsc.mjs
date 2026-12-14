@@ -36,6 +36,7 @@ try {
         strict: true,
         noEmit: true,
         allowJs: true,
+        allowImportingTsExtensions: true,
         isolatedModules: true,
         incremental: true,
         skipLibCheck: true,

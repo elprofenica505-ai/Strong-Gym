@@ -2114,7 +2114,7 @@ notify pgrst, 'reload schema';
 commit;
 
 
--- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00098-00108)
+-- FASE 3: VENTAS ONLINE, TIENDA, REPORTES Y CARRUSEL (00098-00112)
 -- 00098 — Límites de abuso compartidos (SEG-07).
 --
 -- El problema real: el antispam de los formularios públicos llevaba el conteo
@@ -4601,3 +4601,374 @@ revoke all on function public.embudo_crear_orden(jsonb) from public;
 grant execute on function public.embudo_crear_orden(jsonb) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+
+-- 00109 — Fix(embudo): embudo_confirmar_orden fallaba siempre con
+-- `column "stage" does not exist` (SQLSTATE 42703) en el UPDATE final de
+-- embudo_leads, porque esa tabla NO tiene `stage` (ni `client_id`,
+-- `order_id`, `last_touch`): usa `status` con CHECK
+-- (nuevo/contactado/interesado/visitado/cliente/descartado).
+-- Ese error revertía TODA la confirmación (cobro, stock y estado), que es el
+-- bug "Confirmar no hace nada". La 00108 ya había corregido el INSERT de
+-- leads; este fix correge el UPDATE que quedó con columns inexistentes.
+-- El lead que compra se marca como `cliente`.
+CREATE OR REPLACE FUNCTION public.embudo_confirmar_orden(p_order_id uuid, p_cuenta text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  o public.embudo_orders;
+  v_uid uuid := auth.uid();
+  v_client uuid;
+  v_tx uuid;
+  v_producto jsonb;
+  v_idx integer;
+  v_cuenta text;
+  v_request uuid;
+  v_stock integer;
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  select * into o from public.embudo_orders
+   where id = p_order_id for update;
+  if not found then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
+  if o.status = 'pagada' then
+    -- Idempotente: devolver el estado actual sin duplicar nada.
+    return jsonb_build_object('id', o.id, 'status', 'pagada', 'client_id', o.client_id);
+  end if;
+  if o.status <> 'por_verificar' and o.status <> 'pendiente' then
+    raise exception 'ORDEN_NO_CONFIRMABLE';
+  end if;
+
+  -- Cliente: enlazar por teléfono; si no existe, crearlo.
+  select c.id into v_client from public.gym_clients c
+   where c.phone = o.phone or (o.email is not null and lower(c.email) = lower(o.email))
+   order by c.client_number limit 1;
+  if v_client is null then
+    insert into public.gym_clients (full_name, phone, email, profile_id)
+    values (o.full_name, o.phone, o.email, o.member_id)
+    returning id into v_client;
+  elsif o.member_id is not null then
+    update public.gym_clients set profile_id = coalesce(profile_id, o.member_id)
+     where id = v_client and profile_id is null;
+  end if;
+
+  -- Sin cuenta explícita NO se asume 'cta_caja_nio' a ciegas: se elige la
+  -- mejor caja NIO activa y sólo falla si no hay ninguna cuenta activa.
+  v_cuenta := nullif(trim(coalesce(p_cuenta, '')), '');
+  if v_cuenta is null then
+    select id into v_cuenta
+      from public.bank_accounts
+     where is_active and currency = 'NIO'
+     order by (account_type = 'caja_fuerte') desc, coalesce(display_order, 999), id
+     limit 1;
+    if v_cuenta is null then raise exception 'SIN_CUENTA_NIO'; end if;
+  end if;
+
+  -- 1) La membresía por el cauce canónico: cobro con finance_record_movement
+  --    y la membresía con plan_register_segment. El request hace de idempotencia.
+  if o.plan_id is not null then
+    v_tx := public.finance_record_movement(
+      o.id, 'service_income', v_client, o.plan_amount, o.plan_currency,
+      o.pay_method, v_cuenta, 'Venta online ' || o.public_id, 1);
+    perform public.plan_register_segment(
+      v_client, o.plan_id, o.plan_amount, o.plan_currency, o.id, v_tx, 'crm');
+  end if;
+
+  -- 2) Los productos: cobro con request DERIVADO por ítem (idempotencia por
+  --    ítem), chequeo de STOCK y salida de stock como en la ficha CRM.
+  for v_idx, v_producto in
+    select t.ord, t.val from jsonb_array_elements(o.items) with ordinality as t(val, ord)
+  loop
+    -- 00105: rechazar si el stock disponible no alcanza la cantidad pedida.
+    select coalesce((
+      select sum(m.qty)
+        from public.stock_movements m
+       where m.product_id = (v_producto->>'product_id')::uuid
+    ), 0)::integer into v_stock;
+    if v_stock < (v_producto->>'qty')::integer then
+      raise exception 'STOCK_INSUFICIENTE';
+    end if;
+
+    v_request := substr(md5(o.id::text || ':item:' || v_idx::text), 1, 32)::uuid;
+    perform public.finance_record_movement(
+      v_request, 'service_income', v_client, (v_producto->>'total')::numeric, 'NIO',
+      o.pay_method, v_cuenta,
+      'Venta online ' || o.public_id || ' · ' || (v_producto->>'name'), 1);
+    insert into public.stock_movements (product_id, kind, qty, unit_price, client_id)
+    values ((v_producto->>'product_id')::uuid, 'venta', -((v_producto->>'qty')::integer),
+            (v_producto->>'unit_price')::numeric, v_client);
+  end loop;
+
+  update public.embudo_orders
+     set status = 'pagada', client_id = v_client,
+         confirmed_by = v_uid, confirmed_at = now(), updated_at = now()
+   where id = o.id;
+
+  -- 00109: embudo_leads usa `status` (CHECK: nuevo/contactado/interesado/
+  -- visitado/cliente/descartado), NO `stage`. No tiene client_id/order_id/
+  -- last_touch. El lead que compró se marca como cliente.
+  update public.embudo_leads
+     set status = 'cliente', updated_at = now()
+   where phone = o.phone and status <> 'cliente';
+
+  return jsonb_build_object('id', o.id, 'status', 'pagada', 'client_id', v_client);
+end $function$;
+
+-- Mantener permisos (security definer ya protege).
+GRANT EXECUTE ON FUNCTION public.embudo_confirmar_orden(uuid, text) TO authenticated;
+
+
+-- 00110 — Reportes internos para administradores
+-- Cada administrador con MFA puede crear reportes y consultar el registro.
+-- La tabla no permite cambios de estado desde el cliente en esta primera versión.
+
+begin;
+set local lock_timeout = '5s';
+
+create table if not exists public.internal_reports (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  category text not null check (category in ('sistema', 'cobros', 'reservas', 'clientes', 'inventario', 'otro')),
+  title text not null check (char_length(title) between 4 and 140),
+  description text not null check (char_length(description) between 10 and 3000),
+  priority text not null default 'normal' check (priority in ('baja', 'normal', 'alta', 'urgente')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists internal_reports_created_at_idx
+  on public.internal_reports (created_at desc);
+
+alter table public.internal_reports enable row level security;
+revoke all on public.internal_reports from anon, authenticated;
+grant select, insert on public.internal_reports to authenticated;
+
+drop policy if exists internal_reports_admin_read on public.internal_reports;
+create policy internal_reports_admin_read on public.internal_reports
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists internal_reports_admin_insert on public.internal_reports;
+create policy internal_reports_admin_insert on public.internal_reports
+  for insert to authenticated
+  with check (public.is_admin() and created_by = (select auth.uid()));
+
+commit;
+notify pgrst, 'reload schema';
+
+
+-- 00111 — Boxeo se cobra en córdobas y tasa base USD/NIO a 36.70
+-- Mantiene `plans.price` como referencia histórica en USD. El importe
+-- publicado y el que activa la vigencia pasan a NIO para que cobros y web
+-- coincidan. Con el precio auditado actual de US$20, la conversión es C$734.
+
+begin;
+set local lock_timeout = '5s';
+
+do $$
+declare
+  v_usd numeric(12, 2);
+  v_nio numeric(12, 2);
+  v_currency text;
+begin
+  select price, validity_currency into v_usd, v_currency
+    from public.plans
+   where slug = 'boxeo'
+     and period = 'month'
+     and is_active
+   for update;
+
+  if not found then
+    raise exception 'BOXING_PLAN_NOT_FOUND';
+  end if;
+  -- No pisar un precio que la administración ya haya fijado en córdobas.
+  if v_currency = 'NIO' then
+    return;
+  end if;
+  if v_usd is null or v_usd <= 0 then
+    raise exception 'BOXING_USD_PRICE_INVALID';
+  end if;
+
+  -- Tasa de cambio base indicada por el gimnasio: C$36.70 por US$1.
+  v_nio := round(v_usd * 36.70, 2);
+
+  update public.plans
+     set price_nio = v_nio,
+         validity_currency = 'NIO',
+         validity_amount = v_nio,
+         updated_at = now()
+   where slug = 'boxeo'
+     and period = 'month'
+     and is_active;
+end $$;
+
+commit;
+notify pgrst, 'reload schema';
+
+
+-- 00112 — Vitrina pública única, curada desde inventario y segmentada por categoría.
+-- El precio visible sigue siendo products.price; el checkout vuelve a validar
+-- precio y stock en la RPC de creación de órdenes. Ocultar un producto del
+-- carrusel no lo desactiva ni lo elimina del inventario.
+
+begin;
+set local lock_timeout = '5s';
+
+alter table public.products
+  add column if not exists online_brand text not null default '',
+  add column if not exists online_category text,
+  add column if not exists online_featured boolean not null default false;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.products'::regclass and conname = 'products_online_brand_length') then
+    alter table public.products add constraint products_online_brand_length
+      check (char_length(online_brand) <= 80);
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.products'::regclass and conname = 'products_online_category_valid') then
+    alter table public.products add constraint products_online_category_valid
+      check (online_category is null or online_category in ('suplementos', 'bebidas', 'equipamiento', 'ropa-deportiva'));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.products'::regclass and conname = 'products_online_featured_ready') then
+    alter table public.products add constraint products_online_featured_ready
+      check (not online_featured or (online_category is not null and length(trim(online_brand)) > 0));
+  end if;
+end;
+$$;
+
+comment on column public.products.online_brand is
+  'Marca mostrada en la ficha corta del carrusel público.';
+comment on column public.products.online_category is
+  'Categoría curada de la vitrina pública: suplementos, bebidas, equipamiento o ropa-deportiva.';
+comment on column public.products.online_featured is
+  'Si true, se publica en el carrusel online. False sólo lo oculta de la vitrina; no cambia inventario.';
+
+create index if not exists products_online_showcase_idx
+  on public.products (online_category, name)
+  where online_featured and status = 'activo';
+
+create or replace function public.product_storefront_set(
+  p_product uuid,
+  p_brand text,
+  p_category text,
+  p_enabled boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '5s'
+as $$
+declare
+  v_id uuid;
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  if p_product is null
+    or p_brand is null
+    or char_length(btrim(p_brand)) > 80
+    or p_enabled is null
+    or (p_category is not null and p_category not in ('suplementos', 'bebidas', 'equipamiento', 'ropa-deportiva'))
+    or (p_enabled and (length(btrim(p_brand)) = 0 or p_category is null)) then
+    raise exception 'INVALID_STOREFRONT';
+  end if;
+
+  update public.products
+     set online_brand = btrim(p_brand),
+         online_category = p_category,
+         online_featured = p_enabled,
+         updated_at = now()
+   where id = p_product
+   returning id into v_id;
+  if v_id is null then raise exception 'NOT_FOUND'; end if;
+
+  return jsonb_build_object('id', v_id, 'online_featured', p_enabled);
+end;
+$$;
+
+revoke all on function public.product_storefront_set(uuid, text, text, boolean) from public, anon;
+grant execute on function public.product_storefront_set(uuid, text, text, boolean) to authenticated;
+
+-- La interfaz del inventario recibe sólo los campos de promoción, no cambia
+-- la regla de caja/venta ni expone el costo en la tienda pública.
+create or replace function public.product_list()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.crm_is_staff() then raise exception 'AUTH'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', p.id,
+      'name', p.name,
+      'category', p.category,
+      'subcategory', p.subcategory,
+      'attributes', p.attributes,
+      'status', p.status,
+      'cost', p.cost,
+      'price', p.price,
+      'profit', p.profit,
+      'stock', public.product_stock_of(p.id),
+      'stock_min', p.stock_min,
+      'low_stock', public.product_stock_of(p.id) <= p.stock_min,
+      'image_data', p.image_data,
+      'brand', p.online_brand,
+      'storefront_category', p.online_category,
+      'storefront_enabled', p.online_featured
+    ) order by p.category, p.name)
+    from public.products p
+  ), '[]'::jsonb);
+end;
+$$;
+
+revoke all on function public.product_list() from public, anon;
+grant execute on function public.product_list() to authenticated;
+
+-- Catálogo público limitado a productos promovidos. La disponibilidad es
+-- sólo orientativa; embudo_crear_orden vuelve a bloquear y validar stock/precio.
+create or replace function public.tienda_carrusel_catalogo()
+returns table(
+  id uuid,
+  name text,
+  category text,
+  brand text,
+  online_category text,
+  price numeric,
+  image_data text,
+  stock integer,
+  disponible boolean
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select
+    p.id,
+    p.name,
+    p.category,
+    p.online_brand,
+    p.online_category,
+    p.price,
+    p.image_data,
+    s.stock,
+    s.stock > 0 as disponible
+  from public.products p
+  cross join lateral (
+    select coalesce(sum(m.qty), 0)::integer as stock
+    from public.stock_movements m
+    where m.product_id = p.id
+  ) s
+  where p.status = 'activo'
+    and p.online_featured
+    and p.price > 0
+  order by p.online_category, p.name, p.id;
+$$;
+
+revoke all on function public.tienda_carrusel_catalogo() from public;
+grant execute on function public.tienda_carrusel_catalogo() to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;

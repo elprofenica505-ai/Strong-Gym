@@ -18,16 +18,19 @@ export function AddToCartButton({
   qty = 1,
   className,
   label,
+  disabled = false,
 }: {
   product: Pick<CartItem, "product_id" | "name" | "price" | "category" | "image">;
   qty?: number;
   className?: string;
   label?: string;
+  disabled?: boolean;
 }) {
   const { add } = useCart();
   const [agregado, setAgregado] = useState(false);
 
   const onClick = () => {
+    if (disabled) return;
     add({ ...product }, qty);
     setAgregado(true);
     window.setTimeout(() => setAgregado(false), 1400);
@@ -37,6 +40,7 @@ export function AddToCartButton({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={label ?? `Agregar ${product.name} al carrito`}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-onbrand transition-colors hover:bg-brand-300 active:scale-[0.98]",

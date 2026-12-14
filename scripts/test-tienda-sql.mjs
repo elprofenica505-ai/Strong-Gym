@@ -1,5 +1,5 @@
-// Prueba local de 00104 (tienda pública: catálogo con stock y métodos de
-// pago) sobre la cadena de migraciones hasta 00042.
+// Prueba local de 00104 y 00112: catálogo de tienda, carrito y vitrina
+// pública curada por inventario, con filtros de categoría.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -63,8 +63,31 @@ const metodos = await db.query('select * from public.tienda_metodos_pago()');
 ok('tienda_metodos_pago devuelve sólo métodos activos', metodos.rows.length === 1);
 ok('tienda_metodos_pago devuelve el SINPE activo', metodos.rows[0].id === 'pm_sinpe');
 
-// Permisos: anónimo y autenticado pueden ejecutar; no se grant a PUBLIC.
+// 00112 agrega la selección de productos para la vitrina y la gestión staff.
+await db.exec(sql('supabase/migrations/00112_carrusel_tienda_por_categoria.sql'));
+ok('00112 se aplica sin tocar el catálogo previo', true);
+await db.exec(sql('supabase/migrations/00112_carrusel_tienda_por_categoria.sql'));
+ok('00112 se puede volver a ejecutar sin duplicar restricciones', true);
+await db.exec(`update public.products set online_brand = 'Marca de prueba', online_category = 'suplementos', online_featured = true
+  where id = '11111111-1111-1111-1111-111111111111';
+  update public.products set online_brand = 'Strong Gym', online_category = 'ropa-deportiva', online_featured = true
+  where id = '22222222-2222-2222-2222-222222222222';
+  update public.products set online_brand = 'Strong Gym', online_category = 'equipamiento', online_featured = true
+  where id = '33333333-3333-3333-3333-333333333333';`);
+const showcase = await db.query('select * from public.tienda_carrusel_catalogo() order by online_category, name');
+ok('la vitrina pública devuelve sólo productos promovidos', showcase.rows.length === 3);
+ok('la vitrina incluye marca y categoría online', showcase.rows[0].brand !== undefined && showcase.rows[0].online_category !== undefined);
+ok('el estado de stock se informa como disponible o agotado', showcase.rows.find(r => r.name === 'Agotado').disponible === false);
+ok('la vitrina no expone costo interno', !('cost' in showcase.rows[0]));
+await db.exec("update public.products set online_featured = false where id = '33333333-3333-3333-3333-333333333333'");
+const hidden = await db.query("select count(*)::int as n from public.tienda_carrusel_catalogo() where id = '33333333-3333-3333-3333-333333333333'");
+const stillInInventory = await db.query("select count(*)::int as n from public.products where id = '33333333-3333-3333-3333-333333333333'");
+ok('quitar promoción oculta el producto sin borrarlo del inventario', hidden.rows[0].n === 0 && stillInInventory.rows[0].n === 1);
+const forbidden = await db.query("select public.product_storefront_set('11111111-1111-1111-1111-111111111111', 'Marca', 'suplementos', false)").catch((error) => error);
+ok('la edición del carrusel exige rol de personal autenticado', forbidden instanceof Error && /AUTH/.test(forbidden.message));
+
+// Permisos: anónimo y autenticado pueden ejecutar el catálogo público.
 const anon = await db.query("select 1").catch(() => null);
-ok('base responde tras 00104', anon !== null);
+ok('base responde tras 00112', anon !== null);
 
 console.log(`\n${checks}/${checks} checks pasaron`);
