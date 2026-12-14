@@ -23,6 +23,16 @@ test("monitoring test endpoint requires an explicit header in Preview", async ()
   assert.equal(response.status, 404);
 });
 
+test("monitoring test endpoint rejects cross-origin requests", async () => {
+  process.env.VERCEL_ENV = "preview";
+  const response = await POST(request({
+    origin: "https://attacker.example",
+    host: "strong-gym-preview.example",
+    "x-strong-gym-monitoring-test": "confirm",
+  }));
+  assert.equal(response.status, 404);
+});
+
 test("monitoring test endpoint returns a deliberate 500 only in Preview", async () => {
   process.env.VERCEL_ENV = "preview";
   const response = await POST(request({ "x-strong-gym-monitoring-test": "confirm" }));
