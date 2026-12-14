@@ -81,10 +81,24 @@ for (const f of [
   "supabase/migrations/00064_disciplinas_activas.sql",
   "supabase/migrations/00067_vigencias_planes.sql",
   "supabase/migrations/00068_catalogo_planes.sql",
+  "supabase/migrations/00111_boxeo_tarifa_nio_y_tasa_base.sql",
 ]) {
   await db.exec(sql(f));
 }
-ok("00068 se aplica sobre 00067 sin error", true);
+ok("00068 y 00111 se aplican sin error", true);
+const convertedBoxing = (await db.query(`
+  select price, price_nio, validity_currency, validity_amount
+    from public.plans where id = 'pln_boxeo'
+`)).rows[0];
+ok("Boxeo pasa de US$20 a C$734 de tarifa y vigencia",
+  Number(convertedBoxing.price) === 20 && Number(convertedBoxing.price_nio) === 734 &&
+  convertedBoxing.validity_currency === "NIO" && Number(convertedBoxing.validity_amount) === 734);
+await db.exec(`update public.plans set price_nio=800, validity_amount=800 where id='pln_boxeo'`);
+await db.exec(sql("supabase/migrations/00111_boxeo_tarifa_nio_y_tasa_base.sql"));
+const preservedBoxing = (await db.query(`select price_nio, validity_amount from public.plans where id='pln_boxeo'`)).rows[0];
+ok("Reaplicar 00111 no pisa una tarifa NIO editada después",
+  Number(preservedBoxing.price_nio) === 800 && Number(preservedBoxing.validity_amount) === 800);
+await db.exec(`update public.plans set price_nio=734, validity_amount=734 where id='pln_boxeo'`);
 
 const row = async (query, args = []) => (await db.query(query, args)).rows[0];
 const makeUser = async (email, role) => {
@@ -118,8 +132,7 @@ const denied = async (label, promise, pattern) => {
   ok(label, true);
 };
 
-await db.exec(`update public.plans set price=750,price_nio=750,validity_currency='NIO',validity_amount=750 where id='pln_boxeo';
-  insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000);
+await db.exec(`insert into bank_accounts(id,name,account_type,currency,balance) values('caja-nio','Caja EJEMPLO','caja_fuerte','NIO',1000);
   insert into payment_methods(id,name,currency) values('efectivo-nio','Efectivo EJEMPLO','NIO');`);
 
 const ana = (await row("select id from gym_clients where profile_id=$1", [member]))?.id ??
@@ -132,7 +145,7 @@ const termsDia = await rpc("plan_validity_terms", ["pln_dia"]);
 ok("Día quedó como gimnasio de 1 día", termsDia.access === "gym" && termsDia.days === 1 && Number(termsDia.amount) === 40);
 const termsBoxeo = await rpc("plan_validity_terms", ["pln_boxeo"]);
 ok("Boxeo queda como disciplina de 30 días con tarifa NIO",
-  termsBoxeo.access === "class" && termsBoxeo.class_id === "cls_boxeo" && termsBoxeo.currency === "NIO" && Number(termsBoxeo.amount) === 750);
+  termsBoxeo.access === "class" && termsBoxeo.class_id === "cls_boxeo" && termsBoxeo.currency === "NIO" && Number(termsBoxeo.amount) === 734);
 ok("La tarifa NIO de los 4 planes no cambió",
   (await row("select price_nio from public.plans where id='pln_gimnasio'")).price_nio == 560);
 

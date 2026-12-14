@@ -161,7 +161,7 @@ function TransferPanel({
   const [from, setFrom] = useState(accounts[0]?.id ?? "");
   const [to, setTo] = useState(accounts[1]?.id ?? "");
   const [amount, setAmount] = useState("");
-  const [fx, setFx] = useState(String(DEFAULT_FX));
+  const [fx, setFx] = useState(DEFAULT_FX.toFixed(2));
   const [concept, setConcept] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -327,7 +327,7 @@ function TransferPanel({
           {crossCurrency ? (
             <div className="space-y-1">
               <label className={label} htmlFor="transfer-fx">
-                Tasa NIO por USD
+                Tasa NIO por US$1 · sugerida {DEFAULT_FX.toFixed(2)}
               </label>
               <input
                 id="transfer-fx"

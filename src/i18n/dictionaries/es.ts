@@ -68,7 +68,6 @@ const es = {
       { value: "6", label: "Días abiertos por semana" },
       { value: "9", label: "Clases de boxeo semanales" },
       { value: "06:00", label: "Abrimos de lunes a viernes" },
-      { value: "$20", label: "Boxeo al mes" },
     ],
   },
 
@@ -187,7 +186,7 @@ const es = {
       { name: "Noche", time: "20:00 — 21:00" },
     ],
     priceLabel: "Mensualidad",
-    price: "$20 al mes",
+    price: "Consultar en recepción",
     note: "Para todas las edades. Preguntá por los cupos disponibles antes de venir.",
     cta: "Reservar mi lugar",
   },
@@ -431,7 +430,7 @@ const es = {
       },
       {
         q: "¿Cómo son las clases de boxeo?",
-        a: "Son martes, miércoles y jueves, con tres horarios para elegir: 06:00, 17:30 y 20:00. Hay entrenador en cada sesión y son para todas las edades. La mensualidad es de $20.",
+        a: "Son martes, miércoles y jueves, con tres horarios para elegir: 06:00, 17:30 y 20:00. Hay entrenador en cada sesión y son para todas las edades. La mensualidad vigente aparece en la sección de Boxeo.",
       },
       {
         q: "¿Cuánto cuesta la mensualidad del gimnasio?",

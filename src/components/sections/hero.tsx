@@ -110,10 +110,8 @@ export function Hero({
     danceOnly: dict.hero.subtitleDanceOnly,
     weightsOnly: dict.hero.subtitleWeightsOnly,
   });
-  // El orden del diccionario es: días, clases de boxeo, apertura y boxeo/mes.
-  const stats = dict.hero.stats.filter(
-    (_, index) => showBoxing || (index !== 1 && index !== 3),
-  );
+  // La tarifa se toma del plan vigente; no repetir precios estáticos en el hero.
+  const stats = dict.hero.stats.filter((_, index) => showBoxing || index !== 1);
 
   /* Parallax suave de la foto: al hacer scroll la imagen se desplaza
      más lento que la página (profundidad). Sin JS ni con «reducir

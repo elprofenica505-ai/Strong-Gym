@@ -45,6 +45,14 @@ test("lee importes escritos en el celular, sin inventar centavos", () => {
   assert.equal(parseMoneyInput("abc"), null);
 });
 
+test("la tasa base del gimnasio equivale a C$36.70 por US$1", () => {
+  assert.equal(DEFAULT_FX, 36.7);
+  assert.equal(
+    transferPreview({ amount: 20, fromCurrency: "USD", toCurrency: "NIO", fx: DEFAULT_FX }).amountIn,
+    734,
+  );
+});
+
 test("la vista previa de la transferencia usa la misma regla que la base", () => {
   assert.deepEqual(
     transferPreview({ amount: 1000, fromCurrency: "NIO", toCurrency: "NIO", fx: DEFAULT_FX }),

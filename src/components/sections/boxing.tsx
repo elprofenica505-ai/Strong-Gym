@@ -1,7 +1,10 @@
 import { Clock, Users } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getPlans } from "@/lib/data/queries";
+import { readData } from "@/lib/data/read-result";
+import { formatMoney } from "@/lib/finance/format-money";
 import type { Locale } from "@/i18n/config";
-import { whatsappLink } from "@/config/site";
+import { formatPrice, whatsappLink } from "@/config/site";
 import { Section } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
 import { ButtonLink } from "@/components/ui/button";
@@ -15,8 +18,19 @@ import { GymPhoto } from "@/components/ui/gym-photo";
  * área de boxeo a la derecha con zoom y glow. Las fotos son del
  * área real (boxeo.jpg y sacos.jpg).
  */
-export function Boxing({ locale }: { locale: Locale }) {
+export async function Boxing({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
+  const plansResult = await readData(() => getPlans());
+  const boxingPlan = plansResult.ok
+    ? plansResult.data.find((plan) => plan.slug === "boxeo" && plan.is_active)
+    : undefined;
+  const price =
+    boxingPlan && boxingPlan.price_nio != null && Number.isFinite(Number(boxingPlan.price_nio))
+      ? formatMoney(Number(boxingPlan.price_nio), "NIO")
+      : boxingPlan && boxingPlan.price != null && Number.isFinite(Number(boxingPlan.price))
+        ? (formatPrice(Number(boxingPlan.price)) ?? dict.plans.consult)
+        : dict.plans.consult;
+  const priceWithPeriod = `${price} ${locale === "es" ? "al mes" : "per month"}`;
 
   const message =
     locale === "es"
@@ -64,7 +78,7 @@ export function Boxing({ locale }: { locale: Locale }) {
                   {dict.boxing.priceLabel}
                 </dt>
                 <dd className="display-xl mt-1 text-[2rem] leading-none text-brand-300">
-                  {dict.boxing.price}
+                  {priceWithPeriod}
                 </dd>
               </div>
             </dl>

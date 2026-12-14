@@ -82,7 +82,7 @@ export const demoPlans: Plan[] = [
     tagline_es: "Para todas las edades, con entrenador",
     tagline_en: "All ages, coach included",
     price: 20,
-    price_nio: null,
+    price_nio: 734,
     period: "month",
     features_es: [
       "Martes, miércoles y jueves",

@@ -29,8 +29,8 @@ export const TRANSFER_CONCEPT_MIN = 2;
 export const FX_MIN = 0.0001;
 export const FX_MAX = 10_000;
 
-/** Tasa NIO/USD con la que arranca el campo. Es editable: la tasa la pone el gimnasio. */
-export const DEFAULT_FX = 36.6;
+/** Tasa base sugerida: C$36.70 por US$1. Cada operación guarda la tasa aplicada y permite ajustarla. */
+export const DEFAULT_FX = 36.70;
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   caja_fuerte: "Caja fuerte",

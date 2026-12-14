@@ -382,6 +382,10 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
           {catalog.plans.map((plan) => {
             const amount = plan.validity_amount === null ? null : Number(plan.validity_amount);
             const currency = "NIO";
+            const quickTariff = plan.price_nio === null ? null : Number(plan.price_nio);
+            const showSeparateQuickTariff =
+              quickTariff !== null &&
+              !(amount !== null && currency === "NIO" && amount === quickTariff);
             return (
               <li
                 key={plan.id}
@@ -407,7 +411,7 @@ export function PlansCatalog({ initial }: { initial: Catalog }) {
                       ? `${plan.duration_days} ${plan.duration_days === 1 ? "día" : "días"}`
                       : "sin duración"}
                     {amount !== null && ` · ${formatMoney(amount, currency)}`}
-                    {plan.price_nio !== null && ` · tarifa ${formatMoney(Number(plan.price_nio), "NIO")}`}
+                    {showSeparateQuickTariff && quickTariff !== null && ` · tarifa ${formatMoney(quickTariff, "NIO")}`}
                   </p>
                   <p className="mt-1 text-sm text-mist">
                     {usageSummary({
