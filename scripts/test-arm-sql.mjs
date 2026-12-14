@@ -1,5 +1,5 @@
-// Pruebas SQL/RLS del asistente ARM (00101 + 00102): los 7 casos
-// obligatorios del spec + flujo básico de conversación + catálogo público.
+// Pruebas SQL/RLS del asistente ARM (00101 + 00102 + 00103 + 00113): los 7 casos
+// obligatorios del spec + flujo básico de conversación + catálogo público + sesión autenticada.
 import assert from "node:assert/strict";
 import { createTestDb, actors } from "./helpers/sql-test-db.mjs";
 
@@ -10,6 +10,7 @@ const db = await createTestDb({
     "supabase/migrations/00101_asistente_interno.sql",
     "supabase/migrations/00102_arm_datos_publicos.sql",
     "supabase/migrations/00103_arm_conocimiento_ampliado.sql",
+    "supabase/migrations/00113_arm_historial_sesion_autenticada.sql",
   ],
 });
 const { row, as, rpcAs } = actors(db);
@@ -321,4 +322,36 @@ check(
     knArr.some((q) => /anotaro|anotar|sign up/i.test(q.question)),
 );
 
-console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101 + 00102 + 00103)`);
+// ----------------------------------------------------- 00113 sesión autenticada
+// arm_hilo_visitante reusa el hilo vinculado por auth.uid() aunque el token
+// por pestaña haya cambiado. El historial debe resolver exactamente ese hilo.
+const authThreadOriginal = await rpcAs(memberA, "aal1", "arm_hilo_visitante", [
+  TOKEN_A,
+  "es",
+]);
+const TOKEN_A_NUEVO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const authThreadReused = await rpcAs(memberA, "aal1", "arm_hilo_visitante", [
+  TOKEN_A_NUEVO,
+  "es",
+]);
+check(
+  "10a) sesión nueva reutiliza el hilo propio autenticado",
+  authThreadReused === authThreadOriginal,
+);
+await rpcAs(memberA, "aal1", "arm_enviar_visitante", [
+  TOKEN_A_NUEVO,
+  "¿La primera clase es gratis?",
+]);
+const authHistory = await rpcAs(memberA, "aal1", "arm_historial", [
+  TOKEN_A_NUEVO,
+  200,
+]);
+check(
+  "10b) historial encuentra el hilo propio aunque su visitor_token sea anterior",
+  authHistory?.contacto?.socio === true &&
+    authHistory.mensajes.some(
+      (m) => m.role === "visitante" && m.text === "¿La primera clase es gratis?",
+    ),
+);
+
+console.log(`\n${checks} comprobaciones PASS (asistente ARM, 00101 + 00102 + 00103 + 00113)`);
