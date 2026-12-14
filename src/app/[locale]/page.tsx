@@ -13,7 +13,6 @@ import { Marquee } from "@/components/sections/marquee";
 import { Plans } from "@/components/sections/plans";
 import { Rules } from "@/components/sections/rules";
 import { Store } from "@/components/sections/store";
-import { Supplements } from "@/components/sections/supplements";
 import { Testimonials } from "@/components/sections/testimonials";
 import { TrialForm } from "@/components/sections/trial-form";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -52,9 +51,9 @@ export async function generateMetadata({
  *  2. Cinta: ritmo visual de marca.
  *  3. Formulario de clase de prueba: captación de lead (primera conversión).
  *  4. Planes y precios: lectura inmediata, el plan principal destaca.
- *  5. Suplementos (vitrina 3D): segundo ingreso + consulta WhatsApp.
+ *  5. Tienda del gimnasio: una sola vitrina 3D segmentada por categorías.
  *  6. Testimonios, áreas, disciplinas, boxeo.
- *  7. Tienda (vitrina 3D), galería, comunidad, equipo, normas.
+ *  7. Galería, comunidad, equipo y normas.
  *  8. FAQ, contacto y banda final de conversión.
  */
 export default async function HomePage({
@@ -91,10 +90,8 @@ export default async function HomePage({
       <TrialForm />
       {/* Venta: planes y precios, con el plan principal destacado. */}
       <Plans locale={safeLocale} activeClassSlugs={activeClassSlugs} />
-      {/* Tienda: vitrina 3D interactiva (carrito + WhatsApp) — visible de inmediato. */}
+      {/* Una sola vitrina 3D con categorías de tienda, carrito y WhatsApp. */}
       <Store locale={safeLocale} />
-      {/* Segundo ingreso: suplementos en vitrina 3D + consulta WhatsApp. */}
-      <Supplements locale={safeLocale} />
       <Testimonials locale={safeLocale} />
       <Features
         locale={safeLocale}

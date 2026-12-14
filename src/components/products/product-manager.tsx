@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ShoppingBag, UserRound } from "lucide-react";
 import { compressProductImage } from "@/lib/products/compress";
+import { inferOnlineStoreCategory, ONLINE_STORE_CATEGORIES, ONLINE_STORE_CATEGORY_LABELS, type OnlineStoreCategory } from "@/lib/products/storefront";
 import {
   CUSTOMER_NAME_MAX,
   parseAttributes,
@@ -32,6 +33,9 @@ type Product = {
   stock_min: number;
   low_stock: boolean;
   image_data: string | null;
+  brand: string;
+  storefront_category: OnlineStoreCategory | null;
+  storefront_enabled: boolean;
 };
 type Data = {
   products: Product[];
@@ -80,6 +84,11 @@ export function ProductManager({ initialAction = null }: { initialAction?: "sale
   // Vista de tarjetas: página actual (25 por página) y producto abierto.
   const [page, setPage] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [storefrontForm, setStorefrontForm] = useState<{
+    brand: string;
+    category: OnlineStoreCategory | "";
+    enabled: boolean;
+  }>({ brand: "", category: "", enabled: false });
   const [catalogView, setCatalogView] =
     useState<ProductCatalogView>("productos");
   const [search, setSearch] = useState("");
@@ -224,6 +233,30 @@ export function ProductManager({ initialAction = null }: { initialAction?: "sale
       setCatalogView("productos");
       setPage(0);
       close();
+    }
+  };
+
+  const saveStorefront = async (e: FormEvent) => {
+    e.preventDefault();
+    const product = data?.products.find((item) => item.id === detailId);
+    if (!product) return;
+    const enabled = storefrontForm.enabled;
+    const ok = await send(
+      {
+        action: "storefront",
+        storefront: {
+          product: product.id,
+          brand: storefrontForm.brand.trim(),
+          category: storefrontForm.category || null,
+          enabled,
+        },
+      },
+      enabled
+        ? "Producto promovido en el carrusel de venta online."
+        : "Producto ocultado del carrusel; sigue en inventario.",
+    );
+    if (ok) {
+      setStorefrontForm((current) => ({ ...current, enabled }));
     }
   };
 
@@ -496,6 +529,53 @@ export function ProductManager({ initialAction = null }: { initialAction?: "sale
               </div>
             )}
           </dl>
+          <form onSubmit={saveStorefront} className="grid gap-3 rounded-xl border border-line bg-paper/50 p-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <h3 className="font-semibold text-ink">Carrusel de venta online</h3>
+              <p className="mt-1 text-xs leading-relaxed text-fog">
+                Al ocultarlo, el producto sigue en inventario y en ventas presenciales. El carrusel usa el precio de venta del inventario; el precio y el stock se vuelven a confirmar al crear la orden.
+              </p>
+            </div>
+            <label className="grid gap-1 text-[0.85rem]">
+              Marca
+              <input
+                className={input}
+                value={storefrontForm.brand}
+                required={storefrontForm.enabled}
+                maxLength={80}
+                onChange={(e) => setStorefrontForm({ ...storefrontForm, brand: e.target.value })}
+                placeholder="Ej. Strong Gym"
+              />
+            </label>
+            <label className="grid gap-1 text-[0.85rem]">
+              Categoría de la tienda
+              <select
+                className={input}
+                value={storefrontForm.category}
+                required={storefrontForm.enabled}
+                onChange={(e) => setStorefrontForm({ ...storefrontForm, category: e.target.value as OnlineStoreCategory | "" })}
+              >
+                <option value="">Seleccioná una categoría</option>
+                {ONLINE_STORE_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {ONLINE_STORE_CATEGORY_LABELS[category]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-ink sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={storefrontForm.enabled}
+                onChange={(e) => setStorefrontForm({ ...storefrontForm, enabled: e.target.checked })}
+                className="size-4 accent-brand"
+              />
+              Mostrar este producto en el carrusel público
+            </label>
+            <button type="submit" className={primary} disabled={busy}>
+              {storefrontForm.enabled ? (detailProduct.storefront_enabled ? "Guardar promoción" : "Promover al carrusel") : "Guardar y ocultar del carrusel"}
+            </button>
+          </form>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={button} onClick={() => open("form", detailProduct)} disabled={busy}>Editar</button>
             <button type="button" className={button} onClick={() => open("purchase", detailProduct)} disabled={busy || writesOff || detailProduct.status !== "activo"}>Comprar</button>
@@ -599,6 +679,11 @@ export function ProductManager({ initialAction = null }: { initialAction?: "sale
                                   return;
                                 }
                                 setDetailId(p.id);
+                                setStorefrontForm({
+                                  brand: p.brand || p.attributes.Marca || p.attributes.marca || "",
+                                  category: p.storefront_category || inferOnlineStoreCategory(p.category),
+                                  enabled: p.storefront_enabled,
+                                });
                                 setMessage(null);
                               }}
                               className="flex h-full w-full flex-col gap-2 rounded-xl border border-line bg-paper p-3 text-left transition-colors hover:border-brand disabled:opacity-50"

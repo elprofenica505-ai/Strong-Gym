@@ -252,7 +252,7 @@ export function Hero({
               </ButtonLink>
 
               <ButtonLink
-                href={`/${locale}#suplementos`}
+                href={`/${locale}#tienda`}
                 variant="outline-dark"
                 size="lg"
                 className="w-full sm:w-auto"

@@ -34,7 +34,7 @@ const SECTION_TO_NAV: { id: string; nav: NavId }[] = [
   { id: "por-que", nav: "classes" },
   { id: "clases", nav: "classes" },
   { id: "boxeo", nav: "classes" },
-  { id: "suplementos", nav: "classes" },
+  { id: "tienda", nav: "classes" },
   { id: "planes", nav: "plans" },
   { id: "equipo", nav: "team" },
   { id: "contacto", nav: "contact" },

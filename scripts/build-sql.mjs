@@ -195,7 +195,7 @@ const accessHardeningSql = readFileSync(join(ROOT, "supabase/migrations/00030_ac
 const crmSql = readFileSync(join(ROOT, "supabase/migrations/00020_clients_crm.sql"), "utf8") + "\n\n" + crmCompat + "\n\n" + financeRead + "\n\n" + accountPlanSql + "\n\n" + bookingReadSql + "\n\n" + clientFinanceSql + "\n\n" + accessHardeningSql;
 
 /* Rate limit y migraciones de ventas online, tienda, ARM, caja con
-   aprobación y sólo córdobas. 00101 valida rate_limit_hit al instalarse,
+   aprobación, reportes, precios y la vitrina curada. 00101 valida rate_limit_hit al instalarse,
    por eso 00098 debe viajar en los archivos completos aunque no sea parte
    de la migración 00020 del CRM. */
 const embudoSql = [
@@ -209,6 +209,10 @@ const embudoSql = [
   "00106_caja_aprobacion_y_cuentas_principales.sql",
   "00107_solo_cordobas_y_alertas.sql",
   "00108_embudo_orders_source_whatsapp.sql",
+  "00109_embudo_confirmar_leads_status.sql",
+  "00110_reportes_internos_admin.sql",
+  "00111_boxeo_tarifa_nio_y_tasa_base.sql",
+  "00112_carrusel_tienda_por_categoria.sql",
 ]
   .map((f) => readFileSync(join(ROOT, "supabase/migrations/" + f), "utf8"))
   .join("\n\n");
@@ -304,7 +308,7 @@ const actualizarNuevo =
   "\n\n" +
   financeSeedNuevo.trimStart() +
   "\n\n-- Corrección de lectura del perfil propio (00012_profiles_self_read.sql)\n" +
-  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, CUERPOS Y SOLO CÓRDOBAS (00098-00108)\n" + embudoSql;
+  profilesReadFix.trimStart() + "\n\n-- FASE 2: CLIENTES Y RECEPCIÓN (sin seed opcional)\n" + crmSql.trimStart() + "\n\n-- FASE 3: VENTAS ONLINE, TIENDA, REPORTES Y CARRUSEL (00098-00112)\n" + embudoSql;
 
 function sincronizarGenerado(archivo, contenido) {
   let anterior = "";

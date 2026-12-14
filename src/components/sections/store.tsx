@@ -3,8 +3,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import { getTiendaCatalogo } from "@/lib/data/tienda";
 import { Reveal } from "@/components/ui/reveal";
-import { Vitrine3D } from "./store-vitrine-3d";
-import type { ShowcaseProduct } from "./product-showcase";
+import { StorefrontCarousel, type StorefrontProduct } from "./storefront-carousel";
 
 /**
  * Tienda del gimnasio — vitrina 3D REAL (WebGL / Three.js).
@@ -20,16 +19,14 @@ export async function Store({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const productos = await getTiendaCatalogo();
 
-  // Imágenes de producto por índice/categoría para el catálogo de demo
-  // (los productos reales de la base vienen con su imagen; la demo no).
-  const demoImages = ["/images/productos/proteina.jpg", "/images/productos/creatina.jpg", "/images/productos/ropa.jpg", "/images/productos/botella.jpg"];
-
-  const showcaseProducts: ShowcaseProduct[] = productos.map((p, i) => ({
+  const showcaseProducts: StorefrontProduct[] = productos.map((p) => ({
     id: p.id,
     name: p.name,
     category: p.category,
+    brand: p.brand,
+    onlineCategory: p.onlineCategory,
     price: p.price,
-    image: p.image ?? demoImages[i % demoImages.length],
+    image: p.image,
     disponible: p.disponible,
   }));
 
@@ -87,7 +84,7 @@ export async function Store({ locale }: { locale: Locale }) {
           </Reveal>
         ) : (
           <Reveal delay={80} className="mt-12 sm:mt-16">
-            <Vitrine3D products={showcaseProducts} mode="cart" />
+              <StorefrontCarousel products={showcaseProducts} />
           </Reveal>
         )}
 

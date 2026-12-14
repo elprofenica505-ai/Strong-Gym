@@ -19,6 +19,7 @@ export interface ShowcaseProduct {
   id: string;
   name: string;
   category: string;
+  brand?: string;
   price: number;
   image?: string;
   disponible: boolean;
