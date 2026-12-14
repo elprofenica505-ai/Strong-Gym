@@ -1,11 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { todayInManagua } from "@/lib/age/birth-date";
 import { HEALTH_CONSENT_ES, HEALTH_CONSENT_VERSION } from "@/lib/nutrition/consent";
-import { PARQ_QUESTIONS_ES, PARQ_VERSION, parqAnswersComplete, parqHasYes } from "@/lib/nutrition/parq";
 import {
   ACTIVITY,
-  DISCLAIMER_ACCEPT_ES,
   DISCLAIMER_ES,
   DISCLAIMER_TITLE,
   GOALS,
@@ -81,7 +78,7 @@ const formFrom = (i: Inputs | null): Form => ({
 
 /**
  * Calculadora y reporte nutricional y de ejercicio, en un solo flujo.
- * - Cliente (mode "client"): calcula en Mi cuenta y ve el reporte. No edita.
+ * - Cliente (mode "client"): sólo consulta un plan aprobado; no calcula ni edita.
  * - Personal (mode "staff"): calcula, ve el reporte y, si tiene permiso, edita.
  * - Administrador: además cambia el permiso del entrenador por cliente.
  */
@@ -103,10 +100,7 @@ export function NutritionCalculator({
   const [meals, setMeals] = useState<MealSlot[]>([]);
   const [routine, setRoutine] = useState<RoutineDay[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [accepted, setAccepted] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
-  const [birthDate, setBirthDate] = useState("");
-  const [parq, setParq] = useState<(boolean | null)[]>(PARQ_QUESTIONS_ES.map(() => null));
 
   const query = mode === "staff" && clientId ? `?client=${encodeURIComponent(clientId)}` : "";
 
@@ -182,56 +176,20 @@ export function NutritionCalculator({
   if (mode === "client" && data.age_status === "minor") {
     return (
       <p role="note" className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
-        Esta herramienta es sólo para mayores de 18 años. Tu cuenta está activa, pero no tiene acceso a la calculadora ni al panel de cliente.
+        El plan nutricional se prepara con el entrenador o la administración. Si sos menor de edad, consultá con tu familia y el personal del gimnasio.
       </p>
-    );
-  }
-  // Cliente sin fecha de nacimiento: la confirma una vez.
-  if (mode === "client" && data.age_status === "unknown") {
-    return (
-      <form
-        className="grid gap-3 rounded-xl border border-line p-5 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void post({ action: "birthdate", birthDate }, "Fecha de nacimiento guardada.");
-        }}
-      >
-        <h3 className="text-[1.05rem] font-semibold sm:col-span-2">Confirmá tu fecha de nacimiento</h3>
-        <p className="text-[0.875rem] text-fog sm:col-span-2">
-          La necesitamos una sola vez para confirmar que sos mayor de 18 años. Después sólo la puede cambiar el gimnasio.
-        </p>
-        <label className="grid gap-1 text-[0.85rem] sm:col-span-2">
-          Fecha de nacimiento
-          <input
-            type="date"
-            className={input}
-            required
-            min="1920-01-01"
-            max={todayInManagua()}
-            value={birthDate}
-            onChange={(e) => setBirthDate(e.target.value)}
-          />
-        </label>
-        <div className="sm:col-span-2">
-          <button type="submit" className={primary} disabled={busy || !birthDate}>Guardar fecha</button>
-        </div>
-        {message && (
-          <p role="status" className={`sm:col-span-2 ${message.ok ? "text-brand-300" : "text-red-300"}`}>{message.text}</p>
-        )}
-      </form>
     );
   }
 
   const plan = data.plan;
-  const canCalc = mode === "client" ? data.can_self_calculate : data.can_edit;
-  const locked = mode === "client" && !!plan && !data.can_self_calculate;
-  // Pendiente: el cliente ya calculó, pero el personal todavía no aprobó la dieta y la rutina.
+  // El cliente sólo consulta el plan aprobado. Crear, recalcular, editar y publicar
+  // queda reservado al entrenador con acceso y al administrador.
+  const canCalc = mode === "staff" && data.can_edit;
   const pendingClient = mode === "client" && !!plan && plan.approved === false;
 
   const inputsFromForm = (): Inputs => ({
     sex: form.sex === "m" ? "m" : "f",
-    // El cliente no escribe la edad: la calcula el servidor desde su fecha de nacimiento.
-    age: mode === "client" ? Number(data.age ?? 0) : Number(form.age),
+    age: Number(form.age),
     weightKg: Number(form.weightKg.replace(",", ".")),
     heightCm: Number(form.heightCm.replace(",", ".")),
     activity: Number(form.activity),
@@ -240,26 +198,8 @@ export function NutritionCalculator({
 
   const calculate = async (e: FormEvent) => {
     e.preventDefault();
+    if (mode !== "staff" || !data.can_edit) return;
     const inputs = inputsFromForm();
-    if (mode === "client") {
-      // Primero el consentimiento de datos de salud (si aún no está vigente), luego el cálculo.
-      if (!data.has_consent) {
-        const consented = await post({ action: "consent", version: HEALTH_CONSENT_VERSION }, null);
-        if (!consented) return;
-      }
-      const answers = parq.map((a) => a === true);
-      const ok = await post(
-        {
-          action: "self",
-          inputs,
-          acceptDisclaimer: true,
-          parq: { version: PARQ_VERSION, answers },
-        },
-        "Listo: tu plan quedó en revisión. Tu entrenador o la administración lo aprobarán antes de mostrártelo.",
-      );
-      if (ok) setShowForm(false);
-      return;
-    }
     const ok = await post(
       { action: "save", client: data.client_id, inputs },
       "Plan calculado y guardado. Queda pendiente de aprobación hasta que lo publiques.",
@@ -273,19 +213,16 @@ export function NutritionCalculator({
       "Plan aprobado y publicado. Se abrieron la meta y la rutina en la ficha del cliente.",
     );
 
+  const acceptConsent = () =>
+    post({ action: "consent", version: HEALTH_CONSENT_VERSION }, "Consentimiento registrado.");
+
   const revokeConsent = () =>
-    post({ action: "revoke" }, "Consentimiento retirado. Para calcular o registrar datos de nuevo, volvé a aceptarlo.");
+    post({ action: "revoke" }, "Consentimiento retirado. El personal deberá solicitarlo de nuevo antes de tratar nuevos datos de salud.");
 
-  // Recalcular empieza con el formulario vacío (sin datos del cálculo anterior) y sin aceptación marcada.
+  // Recalcular empieza con el formulario vacío para evitar reutilizar datos viejos.
   const startRecalc = () => {
-    setForm({ sex: "f", age: "", weightKg: "", heightCm: "", activity: "3", goal: "mantener" });
-    setAccepted(false);
-    setParq(PARQ_QUESTIONS_ES.map(() => null));
+    setForm({ sex: "f", age: "30", weightKg: "", heightCm: "", activity: "3", goal: "mantener" });
     setShowForm(true);
-  };
-
-  const submitToGym = async () => {
-    await post({ action: "submit" }, "Registro guardado en el gimnasio. La meta, la rutina y el peso ya aparecen en la ficha del cliente.");
   };
 
   const registeredAt = plan?.submitted_at
@@ -307,20 +244,16 @@ export function NutritionCalculator({
 
   return (
     <div className="grid gap-5">
-      <div role="note" className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-[0.875rem] leading-relaxed text-ink">
-        <strong className="block">{DISCLAIMER_TITLE}</strong>
-        <span>{DISCLAIMER_ES}</span>
-      </div>
+      {mode === "staff" && (
+        <div role="note" className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-[0.875rem] leading-relaxed text-ink">
+          <strong className="block">{DISCLAIMER_TITLE}</strong>
+          <span>{DISCLAIMER_ES}</span>
+        </div>
+      )}
 
       {message && (
         <p role="status" className={message.ok ? "text-brand-300" : "text-red-300"}>
           {message.text}
-        </p>
-      )}
-
-      {locked && (
-        <p className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
-          Tu entrenador ajustó tu plan. Para recalcularlo, pedile que lo haga o que lo habilite. Mientras tanto, este es tu plan vigente.
         </p>
       )}
 
@@ -340,17 +273,10 @@ export function NutritionCalculator({
               <option value="m">Hombre</option>
             </select>
           </label>
-          {mode === "client" ? (
-            <label className="grid gap-1 text-[0.85rem]">
-              Edad (de tu fecha de nacimiento)
-              <input className={input} value={data.age != null ? `${data.age} años` : "No disponible"} disabled />
-            </label>
-          ) : (
-            <label className="grid gap-1 text-[0.85rem]">
-              Edad (años)
-              <input className={input} inputMode="numeric" required value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
-            </label>
-          )}
+          <label className="grid gap-1 text-[0.85rem]">
+            Edad (años)
+            <input className={input} inputMode="numeric" required value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
+          </label>
           <label className="grid gap-1 text-[0.85rem]">
             Peso (kg)
             <input className={input} inputMode="decimal" required value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
@@ -375,76 +301,59 @@ export function NutritionCalculator({
               ))}
             </select>
           </label>
-          {mode === "client" && (
-            <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:col-span-2">
-              <legend className="px-1 text-[0.9rem] font-semibold">Cuestionario de actividad física</legend>
-              {PARQ_QUESTIONS_ES.map((q, i) => (
-                <div key={q} className="grid gap-2 text-[0.875rem]">
-                  <span>{i + 1}. {q}</span>
-                  <div className="flex gap-4">
-                    {[true, false].map((v) => (
-                      <label key={String(v)} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`parq-${i}`}
-                          checked={parq[i] === v}
-                          onChange={() => setParq(parq.map((x, j) => (j === i ? v : x)))}
-                        />
-                        {v ? "Sí" : "No"}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {parqAnswersComplete(parq) && parqHasYes(parq) ? (
-                <p role="alert" className="text-red-300">
-                  Por tus respuestas, consultá con tu médico antes de calcular tu plan. No podés calcularlo ahora.
-                </p>
-              ) : null}
-            </fieldset>
-          )}
-          {mode === "client" && !data.has_consent && (
-            <label className="flex items-start gap-3 text-[0.875rem] sm:col-span-2">
-              <input type="checkbox" className="mt-1" required checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} />
-              <span>{HEALTH_CONSENT_ES}</span>
-            </label>
-          )}
-          {mode === "client" && (
-            <label className="flex items-start gap-3 text-[0.875rem] sm:col-span-2">
-              <input type="checkbox" className="mt-1" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-              <span>{DISCLAIMER_ACCEPT_ES}</span>
-            </label>
-          )}
           <div className="flex gap-3 sm:col-span-2">
-            <button type="submit" className={primary} disabled={busy || (mode === "client" && (!accepted || data.age == null || !parqAnswersComplete(parq) || parqHasYes(parq) || (!data.has_consent && !consentChecked)))}>{plan ? "Recalcular y reemplazar" : "Calcular mi plan"}</button>
+            <button type="submit" className={primary} disabled={busy}>{plan ? "Recalcular y reemplazar" : "Calcular plan del cliente"}</button>
             {plan && <button type="button" className={button} onClick={() => setShowForm(false)}>Cancelar</button>}
           </div>
           {plan && <p className="text-[0.85rem] text-fog sm:col-span-2">Recalcular reemplaza el plan y la rutina anteriores.</p>}
         </form>
       )}
 
-      {!plan && !canCalc && <p className="text-fog">Todavía no hay un plan calculado.</p>}
-
-      {pendingClient && (
-        <p role="status" className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
-          Tu plan está en revisión. Tu entrenador o la administración lo revisarán antes de mostrarte la dieta y la rutina.
+      {mode === "client" && !plan && (
+        <p className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
+          Tu entrenador o la administración prepararán tu plan nutricional y tu rutina. Aparecerán aquí después de que los revisen y aprueben.
         </p>
       )}
 
-      {mode === "client" && data.has_consent && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[0.8rem] text-fog">
-          <span>Aceptaste el tratamiento de tus datos de salud para esta herramienta.</span>
-          <button type="button" className={button} onClick={() => void revokeConsent()} disabled={busy}>Retirar consentimiento</button>
-        </div>
+      {pendingClient && (
+        <p role="status" className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
+          Tu entrenador o la administración están preparando y revisando tu plan. La dieta y la rutina aparecerán aquí cuando estén aprobadas.
+        </p>
+      )}
+
+      {mode === "client" && data.age_status === "unknown" && (
+        <p className="rounded-xl border border-line p-4 text-[0.9rem] text-fog">
+          Para preparar tu plan, el administrador debe completar primero tu fecha de nacimiento en la ficha.
+        </p>
+      )}
+
+      {mode === "client" && data.age_status === "adult" && (
+        <section className="grid gap-3 rounded-xl border border-line p-4">
+          <h3 className="font-semibold">Consentimiento de datos de salud</h3>
+          {data.has_consent ? (
+            <>
+              <p className="text-[0.85rem] text-fog">Tu consentimiento está vigente. Podés retirarlo cuando quieras.</p>
+              <button type="button" className={`${button} justify-self-start`} onClick={() => void revokeConsent()} disabled={busy}>Retirar consentimiento</button>
+            </>
+          ) : (
+            <>
+              <label className="flex items-start gap-3 text-[0.85rem] text-fog">
+                <input type="checkbox" className="mt-1" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} />
+                <span>{HEALTH_CONSENT_ES}</span>
+              </label>
+              <button type="button" className={`${button} justify-self-start`} onClick={() => void acceptConsent()} disabled={busy || !consentChecked}>Dar consentimiento</button>
+            </>
+          )}
+        </section>
       )}
 
       {plan && !pendingClient && (
         <section className="grid gap-6 rounded-xl border border-line p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-[1.15rem] font-semibold">Reporte de {data.client_name}</h3>
+            <h3 className="text-[1.15rem] font-semibold">{mode === "client" ? "Tu plan revisado" : `Reporte de ${data.client_name}`}</h3>
             <span className="text-[0.8rem] text-fog">
               Objetivo: {goalLabel(plan.goal)} · Calculado {new Date(plan.updated_at).toLocaleDateString("es-NI")} ·{" "}
-              {plan.source === "entrenador" ? "ajustado por el entrenador" : "calculado por el cliente"}
+              {mode === "client" ? "revisado y aprobado por el gimnasio" : plan.source === "entrenador" ? "preparado por el entrenador" : "cálculo previo del cliente"}
             </span>
           </div>
 
@@ -598,21 +507,6 @@ export function NutritionCalculator({
               ))}
             </ul>
           </div>
-
-          {mode === "client" && (
-            <div className="grid gap-2 rounded-lg border border-line p-4 text-[0.9rem]">
-              {registeredAt ? (
-                <p className="text-ink">Registrado en el gimnasio el {registeredAt}. Si recalculás, tendrás que registrarlo de nuevo.</p>
-              ) : (
-                <p className="text-fog">
-                  Este cálculo todavía no está registrado en el gimnasio. Guardalo para que tu entrenador y la administración vean tu peso y altura actualizados.
-                </p>
-              )}
-              <button type="button" className={`${primary} justify-self-start`} onClick={() => void submitToGym()} disabled={busy || !!plan.submitted_at}>
-                Guardar registro en gimnasio
-              </button>
-            </div>
-          )}
 
           {(canCalc || data.can_edit) && (
             <div className="flex flex-wrap gap-3">

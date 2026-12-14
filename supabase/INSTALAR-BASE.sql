@@ -33,7 +33,7 @@
 --      el panel del gimnasio, no por SQL.
 --
 --  Generado por scripts/build-install-sql.mjs — no editar a mano.
---  82 migraciones incluidas de 85.
+--  83 migraciones incluidas de 86.
 -- ============================================================
 
 
@@ -18718,6 +18718,22 @@ comment on function public.rate_limit_hit(text, text, integer, integer) is
 -- no puede nadie es leer ni escribir la tabla: sólo esta función escribe.
 revoke all on function public.rate_limit_hit(text, text, integer, integer) from public;
 grant execute on function public.rate_limit_hit(text, text, integer, integer) to anon, authenticated;
+
+commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00114_nutrition_plans_staff_only.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- Los planes nutricionales se crean y editan desde la ficha del cliente por
+-- un entrenador autorizado o por administración. La ruta/API ya no ofrece la
+-- acción de auto-cálculo del cliente; cerrar también el acceso RPC directo.
+begin;
+set local lock_timeout = '5s';
+
+revoke all on function public.nutrition_self_calculate(
+  text, jsonb, jsonb, jsonb, jsonb, jsonb
+) from public, anon, authenticated;
 
 commit;
 
