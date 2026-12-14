@@ -5,7 +5,6 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isAdminRole } from "@/lib/auth/current-user";
 import { HEALTH_CONSENT_VERSION } from "@/lib/nutrition/consent";
-import { PARQ_VERSION, parqAnswersComplete, parqHasYes } from "@/lib/nutrition/parq";
 import {
   DISCLAIMER_ES,
   DISCLAIMER_VERSION,
@@ -40,8 +39,6 @@ const failures: Record<string, [number, string]> = {
   BIRTHDATE_LOCKED: [409, "Tu fecha de nacimiento ya está registrada. Si está mal, pedile al gimnasio que la corrija."],
   NO_TARGET: [409, "El plan no tiene peso objetivo. Recalculalo antes de aprobarlo."],
   NO_ROUTINE: [409, "El plan no tiene ejercicios. Agregá al menos uno antes de aprobarlo."],
-  PARQ_POSITIVE: [409, "Por tus respuestas, consultá con tu médico antes de calcular tu plan."],
-  PARQ_INCOMPLETE: [422, "Respondé todas las preguntas del cuestionario de actividad física."],
   LOCKED_BY_STAFF: [
     409,
     "Tu entrenador ajustó tu plan. Para recalcularlo, pedile que lo haga o que lo habilite.",
@@ -92,19 +89,6 @@ const routineSchema = z
   .max(12);
 
 const postSchema = z.discriminatedUnion("action", [
-  // El cliente calcula su propio plan desde Mi cuenta. Queda pendiente hasta que el personal lo apruebe.
-  // La edad no se envía: el servidor la calcula desde la fecha de nacimiento (00048).
-  z.object({
-    action: z.literal("self"),
-    inputs: inputsSchema.omit({ age: true }),
-    // Cuestionario de actividad física: una respuesta por pregunta (true = sí).
-    parq: z.object({
-      version: z.literal(PARQ_VERSION),
-      answers: z.array(z.boolean()).length(7),
-    }),
-    // El cliente debe aceptar la política de seguridad antes de calcular.
-    acceptDisclaimer: z.literal(true, { message: "Aceptá el aviso de seguridad para calcular." }),
-  }),
   // El cliente acepta el consentimiento de datos de salud (versión vigente).
   z.object({ action: z.literal("consent"), version: z.literal(HEALTH_CONSENT_VERSION) }),
   // El cliente revoca su consentimiento.
@@ -231,22 +215,9 @@ export async function POST(request: Request) {
       return reply({ ok: true, data });
     }
 
-    // Cliente: la edad sale de su fecha de nacimiento; sin fecha no hay cálculo.
-    let inputs: PlanInputs;
-    let parqRecord: { version: string; answers: boolean[]; answeredAt: string } | null = null;
-    if (body.action === "self") {
-      if (!parqAnswersComplete(body.parq.answers)) return failure({ message: "PARQ_INCOMPLETE" });
-      if (parqHasYes(body.parq.answers)) return failure({ message: "PARQ_POSITIVE" });
-      parqRecord = { version: body.parq.version, answers: body.parq.answers, answeredAt: new Date().toISOString() };
-      const { data: age, error: ageError } = await ctx.db.rpc("client_age_years", { p_client: null });
-      if (ageError) return failure(ageError);
-      if (typeof age !== "number") return failure({ message: "NO_BIRTHDATE" });
-      const full = inputsSchema.safeParse({ ...body.inputs, age });
-      if (!full.success) return reply({ error: "Revisá los datos del cálculo." }, 422);
-      inputs = full.data;
-    } else {
-      inputs = body.inputs;
-    }
+    // Sólo queda la acción `save`, autorizada por nutrition_save para
+    // administrador o entrenador con acceso. El navegador no decide resultados.
+    const inputs: PlanInputs = body.inputs;
 
     // Los resultados se recalculan aquí; el navegador no decide kcal, IMC ni macros.
     const built = buildPlan(inputs);
@@ -258,36 +229,18 @@ export async function POST(request: Request) {
       p_routine: built.routine,
       p_guide: built.guide,
     };
-    const { error } =
-      body.action === "self"
-        ? await ctx.db.rpc("nutrition_self_calculate", {
-            p_goal: common.p_goal,
-            // Se guarda la versión del aviso y la hora de aceptación junto con los datos.
-            p_inputs: {
-              ...common.p_inputs,
-              disclaimerVersion: DISCLAIMER_VERSION,
-              disclaimerAcceptedAt: new Date().toISOString(),
-              parq: parqRecord,
-            },
-            p_results: common.p_results,
-            p_meal_plan: common.p_meal_plan,
-            p_routine: common.p_routine,
-            p_guide: common.p_guide,
-          })
-        : await ctx.db.rpc("nutrition_save", {
-            p_client: body.client,
-            p_goal: common.p_goal,
-            p_inputs: common.p_inputs,
-            p_results: common.p_results,
-            // Las ediciones del entrenador reemplazan la tabla y la rutina generadas.
-            p_meal_plan: body.mealPlan ?? common.p_meal_plan,
-            p_routine: body.routine ?? common.p_routine,
-            p_guide: common.p_guide,
-          });
+    const { error } = await ctx.db.rpc("nutrition_save", {
+      p_client: body.client,
+      p_goal: common.p_goal,
+      p_inputs: common.p_inputs,
+      p_results: common.p_results,
+      // Las ediciones del entrenador reemplazan la tabla y la rutina generadas.
+      p_meal_plan: body.mealPlan ?? common.p_meal_plan,
+      p_routine: body.routine ?? common.p_routine,
+      p_guide: common.p_guide,
+    });
     if (error) return failure(error);
-    // Cliente: el plan queda pendiente de aprobación; no se devuelven tablas ni resultados.
-    if (body.action === "self") return reply({ ok: true, pendingApproval: true });
-    // Personal: guarda y ve el resultado; el plan sigue pendiente hasta aprobarlo.
+    // Sólo el administrador o el entrenador autorizado crea, edita y revisa el plan.
     return reply({ ok: true, pendingApproval: true, results: built.results, sources: built.sources, disclaimer: DISCLAIMER_ES });
   } catch {
     return reply({ error: "No se pudo guardar el plan. Revisá la conexión y recargá antes de repetir." }, 503);
