@@ -165,6 +165,7 @@ export const PANEL_MODULES: PanelModule[] = [
     adminOnly: true,
     children: [
       { id: "guia", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true },
+      { id: "reportes-internos", label: "Reportes internos", href: "/panel/administracion/reportes-internos", adminOnly: true },
       { id: "herramientas", label: "Herramientas especiales", href: "/panel/herramientas", adminOnly: true },
       { id: "entrega", label: "Preparar entrega del sistema", href: "/panel/reset", adminOnly: true },
     ],

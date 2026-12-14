@@ -68,7 +68,6 @@ const en = {
       { value: "6", label: "Days open per week" },
       { value: "9", label: "Boxing classes per week" },
       { value: "06:00", label: "We open Monday to Friday" },
-      { value: "$20", label: "Boxing per month" },
     ],
   },
 
@@ -186,7 +185,7 @@ const en = {
       { name: "Evening", time: "20:00 — 21:00" },
     ],
     priceLabel: "Monthly fee",
-    price: "$20 per month",
+    price: "Ask at reception",
     note: "Open to all ages. Ask about availability before you come.",
     cta: "Book my spot",
   },
@@ -428,7 +427,7 @@ const en = {
       },
       {
         q: "How do the boxing classes work?",
-        a: "They run Tuesday, Wednesday and Thursday with three slots to choose from: 06:00, 17:30 and 20:00. There is a coach in every session and they are open to all ages. The monthly fee is $20.",
+        a: "They run Tuesday, Wednesday and Thursday with three slots to choose from: 06:00, 17:30 and 20:00. There is a coach in every session and they are open to all ages. The current monthly fee is shown in the Boxing section.",
       },
       {
         q: "How much is the gym membership?",

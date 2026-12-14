@@ -33,7 +33,7 @@
 --      el panel del gimnasio, no por SQL.
 --
 --  Generado por scripts/build-install-sql.mjs — no editar a mano.
---  94 migraciones incluidas de 97.
+--  96 migraciones incluidas de 99.
 -- ============================================================
 
 
@@ -1388,7 +1388,7 @@ grant execute on function public.record_payment to authenticated;
 --
 --  Es SEGURO correrlo varias veces: usa ON CONFLICT e ids estables.
 --
---  TIPO DE CAMBIO (configurable): 1 USD = 36.5 NIO (Banco Central de
+--  TIPO DE CAMBIO base: 1 USD = 36.70 NIO (Banco Central de
 --  Nicaragua, precio de venta aprox. a 2026). Si cambia, actualizá el
 --  valor abajo y se recalcula todo.
 -- ============================================================
@@ -1401,7 +1401,7 @@ grant execute on function public.record_payment to authenticated;
 --  recalculan las conversiones en las transacciones existentes.
 do $$
 declare
-  v_fx numeric(12,4) := 36.50;  -- 1 USD = 36.50 NIO
+  v_fx numeric(12,4) := 36.70;  -- 1 USD = 36.70 NIO
 begin
   perform set_config('app.fx_nio_per_usd', v_fx::text, false);
 end $$;
@@ -21695,6 +21695,98 @@ end $function$;
 
 -- Mantener permisos (security definer ya protege).
 GRANT EXECUTE ON FUNCTION public.embudo_confirmar_orden(uuid, text) TO authenticated;
+
+-- ═══════════════════════════════════════════════════════════
+--  00110_reportes_internos_admin.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- 00110 — Reportes internos para administradores
+-- Cada administrador con MFA puede crear reportes y consultar el registro.
+-- La tabla no permite cambios de estado desde el cliente en esta primera versión.
+
+begin;
+set local lock_timeout = '5s';
+
+create table if not exists public.internal_reports (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  category text not null check (category in ('sistema', 'cobros', 'reservas', 'clientes', 'inventario', 'otro')),
+  title text not null check (char_length(title) between 4 and 140),
+  description text not null check (char_length(description) between 10 and 3000),
+  priority text not null default 'normal' check (priority in ('baja', 'normal', 'alta', 'urgente')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists internal_reports_created_at_idx
+  on public.internal_reports (created_at desc);
+
+alter table public.internal_reports enable row level security;
+revoke all on public.internal_reports from anon, authenticated;
+grant select, insert on public.internal_reports to authenticated;
+
+drop policy if exists internal_reports_admin_read on public.internal_reports;
+create policy internal_reports_admin_read on public.internal_reports
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists internal_reports_admin_insert on public.internal_reports;
+create policy internal_reports_admin_insert on public.internal_reports
+  for insert to authenticated
+  with check (public.is_admin() and created_by = (select auth.uid()));
+
+commit;
+notify pgrst, 'reload schema';
+
+-- ═══════════════════════════════════════════════════════════
+--  00111_boxeo_tarifa_nio_y_tasa_base.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- 00111 — Boxeo se cobra en córdobas y tasa base USD/NIO a 36.70
+-- Mantiene `plans.price` como referencia histórica en USD. El importe
+-- publicado y el que activa la vigencia pasan a NIO para que cobros y web
+-- coincidan. Con el precio auditado actual de US$20, la conversión es C$734.
+
+begin;
+set local lock_timeout = '5s';
+
+do $$
+declare
+  v_usd numeric(12, 2);
+  v_nio numeric(12, 2);
+  v_currency text;
+begin
+  select price, validity_currency into v_usd, v_currency
+    from public.plans
+   where slug = 'boxeo'
+     and period = 'month'
+     and is_active
+   for update;
+
+  if not found then
+    raise exception 'BOXING_PLAN_NOT_FOUND';
+  end if;
+  -- No pisar un precio que la administración ya haya fijado en córdobas.
+  if v_currency = 'NIO' then
+    return;
+  end if;
+  if v_usd is null or v_usd <= 0 then
+    raise exception 'BOXING_USD_PRICE_INVALID';
+  end if;
+
+  -- Tasa de cambio base indicada por el gimnasio: C$36.70 por US$1.
+  v_nio := round(v_usd * 36.70, 2);
+
+  update public.plans
+     set price_nio = v_nio,
+         validity_currency = 'NIO',
+         validity_amount = v_nio,
+         updated_at = now()
+   where slug = 'boxeo'
+     and period = 'month'
+     and is_active;
+end $$;
+
+commit;
+notify pgrst, 'reload schema';
 
 -- ============================================================
 --  FIN DE LA INSTALACIÓN

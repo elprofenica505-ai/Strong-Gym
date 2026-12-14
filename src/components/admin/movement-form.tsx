@@ -23,6 +23,7 @@ import {
   type MovementResult,
 } from "@/lib/finance/movements";
 import { formatMoney } from "@/lib/finance/format-money";
+import { DEFAULT_FX } from "@/lib/finance/accounts";
 import { formatPlanDate } from "@/lib/crm/validity";
 import {
   saleCatalogSchema,
@@ -1013,19 +1014,24 @@ export function MovementForm({
               </span>
             </label>
           )}
-          <label className="min-w-0 text-sm text-fog">
-            Tasa NIO por 1 USD
-            <input
-              className={input}
-              name="fx"
-              type="number"
-              min="0.0001"
-              max="10000"
-              step="0.0001"
-              required
-              defaultValue={pending?.fx}
-            />
-          </label>
+          <div className="min-w-0 text-sm text-fog">
+            <label>
+              Tasa NIO por 1 USD
+              <input
+                className={input}
+                name="fx"
+                type="number"
+                min="0.0001"
+                max="10000"
+                step="0.0001"
+                required
+                defaultValue={pending?.fx ?? DEFAULT_FX}
+              />
+            </label>
+            <p className="mt-1 text-xs text-fog">
+              Tasa sugerida: C${DEFAULT_FX.toFixed(2)} por US$1. La tasa aplicada se guarda con cada movimiento; ajustala si corresponde.
+            </p>
+          </div>
           {kind === "expense" && (
             <label className="min-w-0 text-sm text-fog">
               Categoría
