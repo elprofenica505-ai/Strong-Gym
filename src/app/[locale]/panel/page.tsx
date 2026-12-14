@@ -11,6 +11,8 @@ import {
   OverviewMetric,
   WeeklyActivity,
 } from "@/components/admin/dashboard-overview";
+import { ActivityTrendChart, FinanceTrendChart } from "@/components/admin/dashboard-trend-chart";
+import { buildActivityTrendPeriods, buildFinanceTrendPeriods } from "@/lib/admin/dashboard-trends";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
@@ -30,6 +32,7 @@ import {
   getCashSummary,
   getContactMessages,
   getCurrentUser,
+  getDailyCash,
   getMonthlyPnl,
   getSessionsForWeek,
 } from "@/lib/data/queries";
@@ -145,6 +148,13 @@ export default async function PanelHomePage({
   }
 
   const now = gymNow();
+  const todayParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Managua",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const todayKey = `${todayParts.find((part) => part.type === "year")?.value}-${todayParts.find((part) => part.type === "month")?.value}-${todayParts.find((part) => part.type === "day")?.value}`;
   const currentWeek = getWeekRange(now);
   const weekDays = getWeekDays(currentWeek);
   const monthParts = new Intl.DateTimeFormat("en-US", {
@@ -192,7 +202,11 @@ export default async function PanelHomePage({
   }
 
   /* ---------- Finanzas: sólo caja y administración ---------- */
-  let finance: Awaited<ReturnType<typeof readFinance<[Awaited<ReturnType<typeof getCashSummary>>, Awaited<ReturnType<typeof getMonthlyPnl>>]>>> | null = null;
+  let finance: Awaited<ReturnType<typeof readFinance<[
+    Awaited<ReturnType<typeof getCashSummary>>,
+    Awaited<ReturnType<typeof getMonthlyPnl>>,
+    Awaited<ReturnType<typeof getDailyCash>>,
+  ]>>> | null = null;
   let cashierPermissions: CashierPermissions = CASHIER_PERMISSIONS_ALL;
   if (!demo && access !== "none") {
     const permissionResult = await readFinance(() => getCashierPermissions());
@@ -204,6 +218,7 @@ export default async function PanelHomePage({
         Promise.all([
           getCashSummary(),
           cashierPermissions.monthlyResult ? getMonthlyPnl(6) : Promise.resolve([]),
+          cashierPermissions.monthlyResult ? getDailyCash(90) : Promise.resolve([]),
         ]),
       );
     }
@@ -265,24 +280,35 @@ export default async function PanelHomePage({
                 showMonthly={cashierPermissions.monthlyResult}
                 monthKey={monthKey}
               />
-              {!cashierPermissions.monthlyResult ? <CashTodayStrip summary={finance.data[0]} /> : null}
+              {cashierPermissions.monthlyResult ? (
+                <FinanceTrendChart periods={buildFinanceTrendPeriods(finance.data[2], finance.data[1], todayKey)} />
+              ) : <CashTodayStrip summary={finance.data[0]} />}
             </div>
           ) : null}
 
           {operationError ? null : (
-            <div className="grid gap-4 xl:grid-cols-3">
-              <WeeklyActivity days={activityDays} scheduledClasses={scheduledClassCount} />
-              <DigitalActivity bookings={bookingsWeek} messages={messagesWeek} unread={unreadMessages} />
-              {isAdminRole(role) && !demo ? (
-                <ActionCenter
-                  locale={locale}
-                  pendingTrainerRequests={pendingTrainerRequests}
-                  unreadMessages={unreadMessages}
-                  pendingInvoices={finance && finance.ok ? finance.data[0].pendingInvoices : null}
-                  openRegister={finance && finance.ok ? Boolean(finance.data[0].openRegister) : null}
-                />
-              ) : null}
-            </div>
+            <>
+              <div className="grid gap-4 xl:grid-cols-3">
+                <WeeklyActivity days={activityDays} scheduledClasses={scheduledClassCount} />
+                <DigitalActivity bookings={bookingsWeek} messages={messagesWeek} unread={unreadMessages} />
+                {isAdminRole(role) && !demo ? (
+                  <ActionCenter
+                    locale={locale}
+                    pendingTrainerRequests={pendingTrainerRequests}
+                    unreadMessages={unreadMessages}
+                    pendingInvoices={finance && finance.ok ? finance.data[0].pendingInvoices : null}
+                    openRegister={finance && finance.ok ? Boolean(finance.data[0].openRegister) : null}
+                  />
+                ) : null}
+              </div>
+              <ActivityTrendChart
+                periods={buildActivityTrendPeriods(
+                  activeBookings,
+                  messages.map((message) => ({ createdAt: message.created_at })),
+                  todayKey,
+                )}
+              />
+            </>
           )}
 
           {/* Módulos */}

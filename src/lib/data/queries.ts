@@ -766,6 +766,7 @@ export async function getDailyCash(days = 14): Promise<DailyCashRow[]> {
   let { data, error } = await supabase
     .from("v_daily_cash")
     .select("day,income_nio,expense_nio,net_nio,tx_count")
+    .order("day", { ascending: false })
     .limit(days);
   if (error) {
     if (!isFinanceSchemaError(error.code))
