@@ -1367,7 +1367,7 @@ body::after {
   justify-items: center;
   gap: 0.55rem;
   width: min(100%, 21rem);
-  min-height: 26rem;
+  min-height: 30rem;
   aspect-ratio: 0.64;
   overflow: hidden;
   padding: 1.1rem;
@@ -1472,8 +1472,8 @@ body::after {
   display: grid;
   justify-items: center;
   gap: 0.22rem;
-  width: 7rem;
-  padding: 0.5rem 0.48rem 0.4rem;
+  width: 10rem;
+  padding: 0.55rem;
   border: 1px solid rgb(255 255 255 / 0.72);
   border-radius: 0.82rem;
   background: #fff;
@@ -1529,7 +1529,7 @@ body::after {
   .strong-card-brand-copy small { margin-top: 0.6mm !important; font-size: 1.25mm !important; }
   .strong-card-status { gap: 0.8mm !important; padding: 1mm 1.2mm !important; font-size: 1.2mm !important; }
   .strong-card-status-dot { width: 1mm !important; height: 1mm !important; }
-  .strong-card-portrait { width: 15mm !important; height: 18mm !important; border-radius: 2.5mm !important; }
+  .strong-card-portrait { width: 14mm !important; height: 16mm !important; border-radius: 2.5mm !important; }
   .strong-card-photo-placeholder { width: 9mm !important; height: 9mm !important; }
   .strong-card-photo-placeholder svg { width: 4mm !important; height: 4mm !important; }
   .strong-card-label { font-size: 1.5mm !important; }
@@ -1537,7 +1537,7 @@ body::after {
   .strong-card-number { gap: 1mm !important; margin-top: 1mm !important; }
   .strong-card-number span { font-size: 1.2mm !important; }
   .strong-card-number strong { font-size: 2mm !important; }
-  .strong-card-qr-wrap { gap: 0.6mm !important; width: 22mm !important; padding: 1.2mm !important; border-radius: 2mm !important; }
+  .strong-card-qr-wrap { gap: 0.6mm !important; width: 27mm !important; padding: 1mm !important; border-radius: 2mm !important; }
   .strong-card-qr-wrap > span { font-size: 1.2mm !important; }
   .strong-card-footer { gap: 0.7mm !important; padding-top: 1mm !important; font-size: 1.5mm !important; }
 }

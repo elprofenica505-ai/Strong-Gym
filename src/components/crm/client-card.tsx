@@ -260,9 +260,9 @@ export function ClientCard({
         <div className="strong-card-qr-wrap">
           <QRCodeSVG
             value={cardPayload(token)}
-            size={104}
+            size={160}
             level="M"
-            marginSize={2}
+            marginSize={4}
             className="strong-card-qr"
             title={isSpanish ? "Código QR del carnet Strong" : "Strong member pass QR code"}
           />

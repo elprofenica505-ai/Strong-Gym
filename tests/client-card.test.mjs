@@ -11,6 +11,8 @@ test("el carnet de socio es vertical y conserva el QR, la foto y sus exportacion
 
   assert.match(styles, /aspect-ratio: 0\.64/);
   assert.match(card, /QRCodeSVG[\s\S]*?cardPayload\(token\)/);
+  assert.match(card, /size=\{160\}[\s\S]*?marginSize=\{4\}/);
+  assert.match(styles, /\.strong-card-qr-wrap[\s\S]*width: 27mm !important/);
   assert.match(card, /Descargar foto/);
   assert.match(card, /Descargar PDF/);
   assert.match(card, /Imprimir \/ guardar PDF/);
