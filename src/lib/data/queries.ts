@@ -766,6 +766,7 @@ export async function getDailyCash(days = 14): Promise<DailyCashRow[]> {
   let { data, error } = await supabase
     .from("v_daily_cash")
     .select("day,income_nio,expense_nio,net_nio,tx_count")
+    .order("day", { ascending: false })
     .limit(days);
   if (error) {
     if (!isFinanceSchemaError(error.code))
@@ -795,6 +796,7 @@ export async function getMonthlyPnl(months = 6): Promise<MonthlyPnlRow[]> {
   let { data, error } = await supabase
     .from("v_monthly_pnl")
     .select("month,income_nio,expense_nio,net_nio")
+    .order("month", { ascending: false })
     .limit(months);
   if (error) {
     if (!isFinanceSchemaError(error.code))
