@@ -3,15 +3,20 @@ import { readFinance } from "@/lib/finance/read-result";
 import { getTrainerAccessAdmin } from "@/lib/data/queries";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { FinanceUnavailable } from "@/components/admin/finance-unavailable";
-import { InteractiveBarChart } from "@/components/admin/interactive-chart";
-import { FinanceKpis } from "@/components/admin/finance-kpis";
+import {
+  ActionCenter,
+  CashTodayStrip,
+  DigitalActivity,
+  FinanceOverview,
+  OverviewMetric,
+  WeeklyActivity,
+} from "@/components/admin/dashboard-overview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canAccessPanel } from "@/lib/auth/current-user";
 import { LinkPending } from "@/components/ui/link-pending";
 import { panelAccess, visibleModules, type PanelModule } from "@/lib/admin/modules";
-import { Bell, CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, UserPlus, Users, Wallet, Receipt, Zap } from "lucide-react";
-import { formatMoney } from "@/lib/finance/format-money";
+import { CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, Users } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { redirect } from "next/navigation";
@@ -25,12 +30,11 @@ import {
   getCashSummary,
   getContactMessages,
   getCurrentUser,
-  getDailyCash,
   getMonthlyPnl,
   getSessionsForWeek,
 } from "@/lib/data/queries";
-import { demoAdminBookings, demoAdminMessages } from "@/lib/data/demo-admin";
-import { formatDateNumeric, gymNow } from "@/lib/schedule";
+import { demoAdminBookings, demoAdminClasses, demoAdminMessages } from "@/lib/data/demo-admin";
+import { formatDateNumeric, getWeekRange, gymNow, weekDays as getWeekDays } from "@/lib/schedule";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
@@ -121,6 +125,7 @@ export default async function PanelHomePage({
   let bookingsRaw: Awaited<ReturnType<typeof getAllBookings>> = [];
   let messages: Awaited<ReturnType<typeof getContactMessages>> = [];
   let memberCount = 0;
+  let scheduledClassCount = 0;
   let operationError: string | null = null;
 
   if (demo) {
@@ -135,31 +140,47 @@ export default async function PanelHomePage({
       operationError = result.code;
     } else {
       [bookingsRaw, messages, memberCount] = [result.data[0], result.data[1], result.data[2]];
+      scheduledClassCount = result.data[3].sessions.length;
     }
   }
 
   const now = gymNow();
-  const todayKey = formatDateNumeric(now, "es");
-  const day = now.getDay();
-  const startOfWeek = new Date(now.getTime() - (day === 0 ? 6 : day - 1) * 86_400_000);
-  const weekDays = Array.from({ length: 7 }, (_, i) => new Date(startOfWeek.getTime() + i * 86_400_000));
+  const currentWeek = getWeekRange(now);
+  const weekDays = getWeekDays(currentWeek);
+  const monthParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Managua",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const monthKey = `${monthParts.find((part) => part.type === "year")?.value}-${monthParts.find((part) => part.type === "month")?.value}`;
 
   const activeBookings = demo
-    ? demoAdminBookings().filter((b) => b.status !== "cancelled")
-    : bookingsRaw.filter((b) => b.status !== "cancelled").map((b) => ({ startsAt: b.session.starts_at }));
+    ? demoAdminBookings()
+        .filter((b) => b.status !== "cancelled")
+        .map((b) => ({ startsAt: b.startsAt, status: b.status }))
+    : bookingsRaw
+        .filter((b) => b.status !== "cancelled")
+        .map((b) => ({ startsAt: b.session.starts_at, status: b.status }));
+  const weekDayKeys = new Set(weekDays.map((d) => formatDateNumeric(d, "es")));
+  const bookingsThisWeek = activeBookings.filter((b) =>
+    weekDayKeys.has(formatDateNumeric(new Date(b.startsAt), "es")),
+  );
+  const bookingsWeek = bookingsThisWeek.length;
+  const attendedWeek = bookingsThisWeek.filter((b) => b.status === "attended").length;
+  const messagesThisWeek = messages.filter((m) =>
+    weekDayKeys.has(formatDateNumeric(new Date(m.created_at), "es")),
+  );
+  const messagesWeek = messagesThisWeek.length;
+  const unreadMessages = messages.filter((m) => !m.is_read).length;
+  if (demo) scheduledClassCount = demoAdminClasses().reduce((total, gymClass) => total + gymClass.sessionsThisWeek, 0);
 
-  const bookingsToday = activeBookings.filter(
-    (b) => formatDateNumeric(new Date(b.startsAt), "es") === todayKey,
-  ).length;
-  const bookingsWeek = activeBookings.filter((b) => new Date(b.startsAt) >= startOfWeek).length;
-  const messagesWeek = messages.filter((m) => new Date(m.created_at) >= startOfWeek).length;
-
-  const bookingsByDay = weekDays.map((d, i) => {
+  const activityDays = weekDays.map((d, i) => {
     const key = formatDateNumeric(d, "es");
+    const dayBookings = bookingsThisWeek.filter((b) => formatDateNumeric(new Date(b.startsAt), "es") === key);
     return {
       label: WEEKDAYS[i],
-      value: activeBookings.filter((b) => formatDateNumeric(new Date(b.startsAt), "es") === key).length,
-      highlight: key === todayKey,
+      bookings: dayBookings.length,
+      attended: dayBookings.filter((b) => b.status === "attended").length,
     };
   });
 
@@ -188,13 +209,6 @@ export default async function PanelHomePage({
     }
   }
 
-  const kpis = [
-    { label: "Clientes", value: String(memberCount), hint: "Fichas activas", icon: Users },
-    { label: "Reservas hoy", value: String(bookingsToday), hint: "Sin canceladas", icon: CalendarCheck },
-    { label: "Reservas esta semana", value: String(bookingsWeek), hint: "Lunes a hoy", icon: CalendarDays },
-    { label: "Mensajes esta semana", value: String(messagesWeek), hint: "Contacto del sitio", icon: MessageSquare },
-  ];
-
   return (
     <>
       <section className="relative overflow-hidden border-b border-brand/25 bg-cloud pt-10 pb-8 sm:pt-12 sm:pb-10">
@@ -203,7 +217,7 @@ export default async function PanelHomePage({
           <SectionHeading
             eyebrow="Panel de gestión"
             title="Resumen del gimnasio"
-            subtitle="Cifras clave del día y del mes. Cada módulo tiene su detalle en el menú superior."
+            subtitle="Lo importante primero: dinero registrado, movimiento del gimnasio y pendientes para hoy."
           />
           <p className="mt-4 text-[0.8125rem] text-fog">
             {user ? (
@@ -225,96 +239,51 @@ export default async function PanelHomePage({
             </p>
           ) : null}
 
-          {/* Indicadores */}
+          {/* Cifras operativas clave */}
           {operationError ? (
             <DataUnavailable locale={locale} code={operationError} />
           ) : (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {kpis.map((k) => (
-                <div key={k.label} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
-                  <span className="grid size-9 place-items-center rounded-xl bg-brand/10 text-brand">
-                    <k.icon className="size-4" aria-hidden />
-                  </span>
-                  <div>
-                    <p className="font-display text-[1.75rem] leading-none text-ink tabular-nums">{k.value}</p>
-                    <p className="mt-1.5 text-[0.75rem] font-semibold text-mist">{k.label}</p>
-                    <p className="text-[0.6875rem] text-fog">{k.hint}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <OverviewMetric label="Clientes registrados" value={String(memberCount)} note="Fichas en el gimnasio" icon={Users} tone="red" />
+              <OverviewMetric label="Reservas esta semana" value={String(bookingsWeek)} note="Clases no canceladas" icon={CalendarDays} tone="violet" />
+              <OverviewMetric label="Asistencias marcadas" value={String(attendedWeek)} note="Estado de reserva: asistió" icon={CalendarCheck} tone="green" />
+              <OverviewMetric label="Mensajes sin leer" value={String(unreadMessages)} note={`${messagesWeek} recibidos esta semana · bandeja reciente`} icon={MessageSquare} tone={unreadMessages ? "amber" : "green"} href={`/${locale}/panel/operacion`} />
             </div>
           )}
 
-          {/* Finanzas del mes */}
           {demo ? (
-            <p className="text-sm text-fog">
-              En modo demo las cifras financieras no se calculan. Con Supabase conectado aparecen aquí.
-            </p>
+            <div className="rounded-2xl border border-line bg-card px-4 py-3 text-sm text-mist">
+              {dict.admin.demoNotice} <span className="text-fog">Las cifras de dinero se ocultan en modo demo para no inventar resultados.</span>
+            </div>
           ) : finance && !finance.ok ? (
             <FinanceUnavailable locale={locale} code={finance.code} message={finance.message} />
           ) : finance && finance.ok ? (
-            <FinanceKpis summary={finance.data[0]} showMonthly={cashierPermissions.monthlyResult} />
-          ) : null}
-
-          {/* Hoy y pendientes: sólo administración */}
-          {role === "admin" && !demo ? (
-            <AdminToday
-              locale={locale}
-              cash={finance && finance.ok ? finance.data[0] : null}
-              pendingTrainerRequests={pendingTrainerRequests}
-              recentMessages={messages.slice(0, 5).map((m) => ({ id: m.id, name: m.name, createdAt: m.created_at }))}
-            />
-          ) : null}
-
-          {/* Gráficos interactivos */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="min-w-0 rounded-2xl border border-line bg-card p-5">
-              <InteractiveBarChart
-                title="Reservas · esta semana"
-                countUnit="reservas"
-                emptyText="Todavía no hay reservas esta semana."
-                series={[{ id: "bookings", label: "Reservas", tone: "brand", data: bookingsByDay.map((d) => ({ label: d.label, value: d.value })) }]}
-                format="count"
+            <div className="flex flex-col gap-3">
+              <FinanceOverview
+                summary={finance.data[0]}
+                monthlyRows={finance.data[1]}
+                showMonthly={cashierPermissions.monthlyResult}
+                monthKey={monthKey}
               />
+              {!cashierPermissions.monthlyResult ? <CashTodayStrip summary={finance.data[0]} /> : null}
             </div>
-            <div className="min-w-0 rounded-2xl border border-line bg-card p-5">
-              {finance && finance.ok && cashierPermissions.charts && cashierPermissions.monthlyResult ? (
-                <InteractiveBarChart
-                  title="Finanzas · últimos 6 meses (NIO)"
-                  emptyText="Sin movimientos financieros registrados."
-                  format="nio-compact"
-                  series={[
-                    {
-                      id: "net",
-                      label: "Resultado",
-                      tone: "ink",
-                      data: finance.data[1].map((m) => ({ label: m.month.slice(0, 7), value: m.incomeNio - m.expenseNio })),
-                    },
-                    {
-                      id: "income",
-                      label: "Ingresos",
-                      tone: "brand",
-                      data: finance.data[1].map((m) => ({ label: m.month.slice(0, 7), value: m.incomeNio })),
-                    },
-                    {
-                      id: "expense",
-                      label: "Egresos",
-                      tone: "alert",
-                      data: finance.data[1].map((m) => ({ label: m.month.slice(0, 7), value: m.expenseNio })),
-                    },
-                  ]}
+          ) : null}
+
+          {operationError ? null : (
+            <div className="grid gap-4 xl:grid-cols-3">
+              <WeeklyActivity days={activityDays} scheduledClasses={scheduledClassCount} />
+              <DigitalActivity bookings={bookingsWeek} messages={messagesWeek} unread={unreadMessages} />
+              {role === "admin" && !demo ? (
+                <ActionCenter
+                  locale={locale}
+                  pendingTrainerRequests={pendingTrainerRequests}
+                  unreadMessages={unreadMessages}
+                  pendingInvoices={finance && finance.ok ? finance.data[0].pendingInvoices : null}
+                  openRegister={finance && finance.ok ? Boolean(finance.data[0].openRegister) : null}
                 />
-              ) : (
-                <p className="py-8 text-sm text-fog">
-                  {demo
-                    ? "Gráfico financiero disponible con Supabase conectado."
-                    : finance && finance.ok
-                      ? "Administración todavía no activó este gráfico financiero para caja."
-                      : "El gráfico financiero no está disponible en este momento."}
-                </p>
-              )}
+              ) : null}
             </div>
-          </div>
+          )}
 
           {/* Módulos */}
           <div>
@@ -371,114 +340,3 @@ function TrainerNotice({ locale }: { locale: Locale }) {
 
 /** Referencia a sesiones: el inicio no las usa todavía, se mantiene la lectura para la semana. */
 export const _dashboardDataKeys = ["getSessionsForWeek"] as const;
-
-const todayFormat = new Intl.DateTimeFormat("es-NI", {
-  timeZone: "America/Managua",
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function AdminToday({
-  locale,
-  cash,
-  pendingTrainerRequests,
-  recentMessages,
-}: {
-  locale: Locale;
-  cash: { incomeToday: number; expenseToday: number; netToday: number; txToday: number } | null;
-  pendingTrainerRequests: number | null;
-  recentMessages: { id: string; name: string; createdAt: string }[];
-}) {
-  const quick = [
-    { href: "/panel/clientes", label: "Clientes y personal", icon: UserPlus },
-    { href: "/panel/caja", label: "Caja", icon: Wallet },
-    { href: "/panel/administracion/entrenadores", label: "Asignar cliente", icon: Zap },
-    { href: "/panel/finanzas", label: "Finanzas", icon: Receipt },
-  ];
-  return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5">
-        <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Caja de hoy</p>
-        {cash ? (
-          <dl className="grid grid-cols-3 gap-2">
-            <div>
-              <dt className="text-[0.6875rem] text-fog">Ingresos</dt>
-              <dd className="font-display text-[1.125rem] text-brand tabular-nums">{formatMoney(cash.incomeToday, "NIO", { compact: true })}</dd>
-            </div>
-            <div>
-              <dt className="text-[0.6875rem] text-fog">Egresos</dt>
-              <dd className="font-display text-[1.125rem] text-alert tabular-nums">{formatMoney(cash.expenseToday, "NIO", { compact: true })}</dd>
-            </div>
-            <div>
-              <dt className="text-[0.6875rem] text-fog">Saldo</dt>
-              <dd className="font-display text-[1.125rem] text-ink tabular-nums">{formatMoney(cash.netToday, "NIO", { compact: true })}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="text-sm text-fog">Caja no disponible en este momento.</p>
-        )}
-        <p className="text-[0.75rem] text-mist">{cash ? `${cash.txToday} movimiento${cash.txToday === 1 ? "" : "s"} hoy` : ""}</p>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5">
-        <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Pendientes</p>
-        <Link
-          href={`/${locale}/panel/administracion/entrenadores`}
-          className="flex items-center justify-between gap-3 rounded-xl bg-cloud px-4 py-3 hover:bg-brand/10"
-        >
-          <span className="flex items-center gap-2 text-[0.875rem] text-ink">
-            <Bell className="size-4 text-brand" aria-hidden />
-            Pedidos de entrenadores
-          </span>
-          <span className="font-display text-[1.25rem] text-ink tabular-nums">
-            {pendingTrainerRequests ?? "—"}
-          </span>
-        </Link>
-        <Link
-          href={`/${locale}/panel/administracion/entrenadores`}
-          className="text-[0.75rem] font-semibold text-brand hover:underline"
-        >
-          Revisar y asignar →
-        </Link>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5">
-        <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Accesos rápidos</p>
-        <ul className="grid grid-cols-2 gap-2">
-          {quick.map((q) => (
-            <li key={q.href}>
-              <Link
-                href={`/${locale}${q.href}`}
-                className="flex h-full items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-[0.8125rem] font-semibold text-ink hover:border-brand hover:text-brand-300"
-              >
-                <q.icon className="size-4 text-brand" aria-hidden />
-                {q.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 lg:col-span-3">
-        <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Últimos mensajes del sitio</p>
-        {recentMessages.length === 0 ? (
-          <p className="text-sm text-fog">Todavía no hay mensajes.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {recentMessages.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="flex min-w-0 items-center gap-2 text-[0.875rem] text-ink">
-                  <MessageSquare className="size-4 shrink-0 text-fog" aria-hidden />
-                  <span className="truncate">{m.name}</span>
-                </span>
-                <span className="shrink-0 text-[0.75rem] text-fog">{todayFormat.format(new Date(m.createdAt))}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
