@@ -9,6 +9,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import {
   CalendarCheck,
   CalendarX,
+  ChevronDown,
   Check,
   Clock,
   Loader2,
@@ -179,11 +180,12 @@ export function AccountDashboard({
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div id="mi-resumen" className="account-dashboard flex flex-col gap-6">
       {/* --- Encabezado --- */}
-      <div className="flex flex-col gap-5 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="account-welcome-card account-card-hover flex flex-col gap-5 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="account-welcome-glow" aria-hidden="true" />
         <div className="flex items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-[1.125rem] font-bold text-onbrand">
+          <span className="account-avatar-grid grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-[1.125rem] font-bold text-onbrand">
             {user.fullName
               .split(/\s+/)
               .slice(0, 2)
@@ -192,12 +194,13 @@ export function AccountDashboard({
           </span>
 
           <div className="min-w-0">
-            <h1 className="display-xl text-[1.5rem] leading-none">
+            <p className="account-section-kicker">{locale === "es" ? "TU ESPACIO PERSONAL" : "YOUR PERSONAL SPACE"}</p>
+            <h2 className="display-xl account-welcome-title text-[1.5rem] leading-none">
               {dict.account.greeting.replace(
                 "{name}",
                 user.fullName.split(" ")[0],
               )}
-            </h1>
+            </h2>
             <p className="mt-1.5 truncate text-[0.8125rem] text-fog">
               {user.email}
             </p>
@@ -229,7 +232,7 @@ export function AccountDashboard({
       {editing ? (
         <form
           onSubmit={onSaveProfile}
-          className="grid gap-4 rounded-2xl border border-line bg-card p-6 sm:grid-cols-2"
+          className="account-edit-form grid gap-4 rounded-2xl border border-line bg-card p-6 sm:grid-cols-2"
         >
           <Input
             name="fullName"
@@ -271,11 +274,12 @@ export function AccountDashboard({
       ) : null}
 
       {/* --- Estadísticas --- */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {stats.map(({ label, value, Icon }) => (
+      <section aria-label={locale === "es" ? "Resumen de actividad" : "Activity overview"} className="account-stats-grid grid gap-3 sm:grid-cols-3">
+        {stats.map(({ label, value, Icon }, index) => (
           <div
             key={label}
-            className="flex items-center gap-4 rounded-2xl border border-line bg-card p-5"
+            className="account-stat-card account-card-hover flex items-center gap-4 rounded-2xl border border-line bg-card p-5"
+            style={{ animationDelay: `${index * 90}ms` }}
           >
             <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-paper text-brand">
               <Icon className="size-5" aria-hidden="true" />
@@ -288,10 +292,10 @@ export function AccountDashboard({
             </div>
           </div>
         ))}
-      </div>
+      </section>
 
       {/* --- Plan actual --- */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+      <section id="plan-actual" className="account-plan-card account-card-hover flex flex-col gap-3 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">
             {locale === "es" ? "Plan asignado" : "Assigned plan"}
@@ -340,7 +344,7 @@ export function AccountDashboard({
         >
           {dict.cta.viewPlans}
         </ButtonLink>
-      </div>
+      </section>
 
       {isDemo ? (
         <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.75rem] leading-relaxed text-mist">
@@ -349,10 +353,15 @@ export function AccountDashboard({
       ) : null}
 
       {/* --- Próximas reservas --- */}
-      <section>
-        <h2 className="display-xl mb-4 text-[1.375rem] sm:text-[1.625rem]">
-          {dict.account.upcoming}
-        </h2>
+      <section id="reservas" className="account-content-section">
+        <div className="account-section-heading">
+          <span className="account-section-icon"><CalendarCheck aria-hidden="true" /></span>
+          <div>
+            <p className="account-section-kicker">{locale === "es" ? "TU AGENDA" : "YOUR SCHEDULE"}</p>
+            <h2 className="account-section-title">{dict.account.upcoming}</h2>
+          </div>
+          <span className="account-section-line" aria-hidden="true" />
+        </div>
 
         {demo.loading ? (
           <div className="flex items-center gap-2 rounded-2xl border border-line bg-card px-5 py-8 text-[0.875rem] text-fog">
@@ -360,7 +369,7 @@ export function AccountDashboard({
             {dict.auth.loading}
           </div>
         ) : resolvedUpcoming.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-card px-6 py-14 text-center">
+          <div className="account-empty-state flex flex-col items-center gap-4 rounded-2xl border border-line bg-card px-6 py-14 text-center">
             <CalendarX className="size-8 text-fog" aria-hidden="true" />
             <p className="max-w-sm text-[0.9375rem] text-mist">
               {dict.account.noUpcoming}
@@ -384,19 +393,23 @@ export function AccountDashboard({
         )}
       </section>
 
-      {/* --- Historial (sólo con Supabase) --- */}
+      {/* --- Historial (sólo con Supabase; plegado para dar prioridad a lo próximo) --- */}
       {!isDemo ? (
-        <section>
-          <h2 className="display-xl mb-4 text-[1.375rem] sm:text-[1.625rem]">
-            {dict.account.history}
-          </h2>
+        <details className="account-history-panel">
+          <summary className="account-history-summary">
+            <span>
+              <span className="account-section-kicker">{locale === "es" ? "RESERVAS ANTERIORES" : "PAST BOOKINGS"}</span>
+              <span className="block text-lg font-bold text-ink">{dict.account.history}</span>
+            </span>
+            <ChevronDown className="account-history-chevron size-5" aria-hidden="true" />
+          </summary>
 
           {resolvedHistory.length === 0 ? (
             <p className="rounded-2xl border border-line bg-card px-5 py-8 text-center text-[0.875rem] text-fog">
               {dict.account.noHistory}
             </p>
           ) : (
-            <ul className="flex flex-col gap-2.5">
+            <ul className="mt-4 flex flex-col gap-2.5">
               {resolvedHistory.slice(0, 20).map((booking) => (
                 <BookingRow
                   key={booking.id}
@@ -408,7 +421,7 @@ export function AccountDashboard({
               ))}
             </ul>
           )}
-        </section>
+        </details>
       ) : null}
     </div>
   );
@@ -601,7 +614,7 @@ function BookingRow({
   }
 
   return (
-    <li className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:items-center">
+    <li className="account-booking-row account-card-hover flex flex-col gap-4 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <span
           className="display-xl grid size-12 shrink-0 place-items-center rounded-xl text-[0.875rem]"

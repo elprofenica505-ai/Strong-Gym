@@ -16,9 +16,9 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
   const index = latest ? bmi(latest.weightKg, height) : null;
 
   return (
-    <section id="mi-progreso" className="flex flex-col gap-6">
+    <section id="mi-progreso" className="account-progress-section flex flex-col gap-6">
       <div>
-        <h2 className="text-[1.25rem] font-bold text-ink">Mi progreso</h2>
+        <h3 className="text-[1.25rem] font-bold text-ink">Medidas y rutina</h3>
         <p className="text-[0.875rem] text-mist">Tus medidas, tu meta y tu rutina. Las registra el personal del gimnasio.</p>
       </div>
 
@@ -40,7 +40,7 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
             />
           </div>
 
-          <div className="rounded-2xl border border-line bg-card p-6">
+          <div className="account-progress-card rounded-2xl border border-line bg-card p-6">
             <h3 className="text-[1.0625rem] font-semibold text-ink">Últimas circunferencias</h3>
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
               {MEASURE_SITES.map(site => {
@@ -57,7 +57,7 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
           </div>
 
           {data?.goal && (
-            <div className="rounded-2xl border border-line bg-card p-6">
+            <div className="account-progress-card rounded-2xl border border-line bg-card p-6">
               <h3 className="text-[1.0625rem] font-semibold text-ink">Mi meta</h3>
               <p className="mt-2 text-[0.9375rem] text-ink">
                 {data.goal.goalType === "otra" && data.goal.otherLabel ? data.goal.otherLabel : GOAL_TYPES.find(g => g.key === data.goal?.goalType)?.label}
@@ -73,7 +73,7 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
           )}
 
           {data?.routine && (
-            <div className="rounded-2xl border border-line bg-card p-6">
+            <div className="account-progress-card rounded-2xl border border-line bg-card p-6">
               <h3 className="text-[1.0625rem] font-semibold text-ink">Mi rutina: {data.routine.name}</h3>
               {data.routine.days.length > 0 && (
                 <p className="mt-1 text-[0.875rem] text-mist">Días: {data.routine.days.join(", ")}</p>
@@ -96,7 +96,7 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
             </div>
           )}
 
-          <div className="rounded-2xl border border-line bg-card p-6">
+          <div className="account-progress-card rounded-2xl border border-line bg-card p-6">
             <h3 className="text-[1.0625rem] font-semibold text-ink">Historial de peso</h3>
             <table className="mt-3 w-full text-left text-[0.875rem]">
               <thead className="text-mist">
@@ -124,7 +124,7 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-5">
+    <div className="account-progress-card rounded-2xl border border-line bg-card p-5">
       <p className="text-[0.8125rem] text-mist">{label}</p>
       <p className="mt-1 text-[1.5rem] font-bold text-ink">{value}</p>
       <p className="mt-1 text-[0.75rem] text-mist">{hint}</p>

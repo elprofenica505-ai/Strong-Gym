@@ -2,8 +2,12 @@
 import { useEffect, useState } from "react";
 import { ClientCard } from "./client-card";
 import { useApp } from "@/components/providers/app-provider";
+import { useDictionary } from "@/components/providers/dictionary-provider";
+import { IdCard, ScanLine } from "lucide-react";
 export function ClientPass() {
   const { user, isDemo } = useApp();
+  const { locale } = useDictionary();
+  const isSpanish = locale === "es";
   const [pass, setPass] = useState<{
     name: string;
     number: number;
@@ -18,29 +22,44 @@ export function ClientPass() {
         const body = await r.json();
         if (!r.ok)
           throw new Error(
-            "Carnet no disponible. Pedí búsqueda manual en recepción.",
+            isSpanish
+              ? "Carnet no disponible. Pedí búsqueda manual en recepción."
+              : "Pass unavailable. Please ask reception to find your account manually.",
           );
         setPass(body.data);
         setError("");
       })
       .catch(() => {
         if (!ctl.signal.aborted)
-          setError("Carnet no disponible. Pedí búsqueda manual en recepción.");
+          setError(isSpanish
+            ? "Carnet no disponible. Pedí búsqueda manual en recepción."
+            : "Pass unavailable. Please ask reception to find your account manually.");
       });
     return () => ctl.abort();
-  }, [user?.id, isDemo, user]);
+  }, [user?.id, isDemo, user, isSpanish]);
   if (!user || isDemo) return null;
   return (
-    <section className="container-x my-8 rounded-2xl border border-line bg-card p-5">
-      <h2 className="mb-4 text-xl font-bold">Mi carnet Strong</h2>
-      {pass ? (
-        <ClientCard {...pass} />
-      ) : (
-        <p className="text-sm text-fog">
-          {error ||
-            "Si tu ficha está vinculada a esta cuenta, aquí aparecerá tu carnet. También podés solicitarlo en recepción."}
-        </p>
-      )}
+    <section id="carnet" className="account-pass-panel account-card-hover">
+      <div className="account-pass-heading">
+        <span className="account-pass-icon"><IdCard aria-hidden="true" /></span>
+        <div>
+          <p className="account-section-kicker">{isSpanish ? "MIEMBRO DIGITAL" : "DIGITAL MEMBER"}</p>
+          <h2 className="account-section-title">{isSpanish ? "Mi carnet Strong" : "My Strong pass"}</h2>
+          <p className="account-section-copy">{isSpanish ? "Tu acceso al gimnasio, siempre a mano." : "Your gym pass, always close at hand."}</p>
+        </div>
+        <ScanLine className="account-pass-scan" aria-hidden="true" />
+      </div>
+      <div className="account-pass-content">
+        {pass ? (
+          <ClientCard {...pass} />
+        ) : (
+          <p className="account-pass-empty">
+            {error || (isSpanish
+              ? "Si tu ficha está vinculada a esta cuenta, aquí aparecerá tu carnet. También podés solicitarlo en recepción."
+              : "If your member profile is linked to this account, your pass will appear here. You can also ask for it at reception.")}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

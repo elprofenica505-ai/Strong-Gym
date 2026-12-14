@@ -6,7 +6,7 @@ const fmtDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 export function AttendanceTable({ data, title = "Asistencia" }: { data: AttendanceData | null; title?: string }) {
   if (!data) {
     return (
-      <section id="asistencia" className="rounded-2xl border border-line bg-card p-4 scroll-mt-24">
+      <section id="asistencia" className="account-attendance-card rounded-2xl border border-line bg-card p-4 scroll-mt-24">
         <h2 className="mb-2 text-lg font-bold text-ink">{title}</h2>
         <p className="text-[0.875rem] text-mist">No hay asistencia para mostrar en este momento.</p>
       </section>
@@ -18,7 +18,7 @@ export function AttendanceTable({ data, title = "Asistencia" }: { data: Attendan
   const maxMonth = Math.max(1, ...months.map(m => m.visits));
 
   return (
-    <section id="asistencia" className="scroll-mt-24 flex flex-col gap-4 rounded-2xl border border-line bg-card p-4">
+    <section id="asistencia" className="account-attendance-card scroll-mt-24 flex flex-col gap-4 rounded-2xl border border-line bg-card p-4">
       <h2 className="text-lg font-bold text-ink">{title}</h2>
 
       <div className="grid gap-3 sm:grid-cols-3">
