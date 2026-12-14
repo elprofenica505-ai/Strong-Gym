@@ -255,7 +255,7 @@ export default async function AccountPage({
                 <span className="account-section-icon"><Utensils aria-hidden="true" /></span>
                 <div>
                   <p className="account-section-kicker">{locale === "es" ? "PLANIFICACIÓN Y BIENESTAR" : "PLANNING AND WELLNESS"}</p>
-                  <h2 className="account-section-title">{locale === "es" ? "Nutrición y rutina" : "Nutrition and routine"}</h2>
+                  <h2 className="account-section-title">{locale === "es" ? "Tu plan nutricional y rutina" : "Your nutrition plan and routine"}</h2>
                   <p className="account-section-copy">{locale === "es" ? "Tu plan personalizado, sujeto a revisión del equipo cuando corresponda." : "Your personal plan, subject to staff review when needed."}</p>
                 </div>
                 <span className="account-section-line" aria-hidden="true" />
