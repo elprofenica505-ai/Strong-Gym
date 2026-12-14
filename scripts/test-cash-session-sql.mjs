@@ -194,7 +194,7 @@ ok("no se puede tener dos cajas abiertas", true);
 await insertTx({ amount: 560, concept: "Gimnasio mensual" });
 await insertTx({ amount: 40, concept: "Pase del día" });
 await insertTx({ type: "expense", amount: 100, concept: "Compra de agua" });
-await insertTx({ amount: 10, currency: "USD", account: "caja_fuerte_usd", method: "efectivo_usd", concept: "Boxeo" });
+await insertTx({ amount: 10, currency: "NIO", account: "caja_fuerte_nio", method: "efectivo_nio", concept: "Boxeo" });
 await insertTx({ type: "expense", amount: 5, currency: "USD", account: "caja_fuerte_usd", method: "efectivo_usd", concept: "Varios" });
 // No cuentan: un movimiento de banco, uno cancelado y uno de antes de abrir.
 await insertTx({ amount: 9999, account: "banco_bac_nio", method: "transfer_bac_nio", concept: "Transferencia" });
@@ -202,9 +202,9 @@ await insertTx({ amount: 777, status: "cancelled", concept: "Cobro cancelado" })
 await insertTx({ amount: 888, at: new Date(Date.now() - 86400000), concept: "Cobro de ayer" });
 
 const live = await state();
-ok("ingresos de caja sumados", money(live.open.expectedNio) === 1000);
+ok("ingresos de caja sumados", money(live.open.expectedNio) === 1010);
 ok("egresos de caja restados", money(live.open.movements.expenseNio) === 100);
-ok("el dólar se cuenta aparte", money(live.open.expectedUsd) === 25);
+ok("los saldos de otra moneda se mantienen separados", money(live.open.expectedUsd) === 15);
 ok("sólo se miran movimientos de la cuenta de caja", live.open.movements.count === 5);
 ok(
   "el detalle por cuenta explica el número",
@@ -213,23 +213,23 @@ ok(
 
 // --- 5. Quién puede cerrar ---
 await assert.rejects(
-  close(crypto.randomUUID(), opened.id, 1000, 25, "", otherCashier),
+  close(crypto.randomUUID(), opened.id, 1010, 15, "", otherCashier),
   /CASH_NOT_YOURS/,
 );
 ok("otro cajero no cierra el turno ajeno", true);
 
 // --- 6. Faltante sin motivo ---
 await assert.rejects(
-  close(crypto.randomUUID(), opened.id, 990, 25, ""),
+  close(crypto.randomUUID(), opened.id, 990, 15, ""),
   /CASH_DIFFERENCE_REASON_REQUIRED/,
 );
 ok("un faltante exige motivo escrito", true);
 
 // --- 7. Cierre que cuadra ---
 const closeRequest = crypto.randomUUID();
-const closed = (await close(closeRequest, opened.id, 1000, 25, "")).at(0).value;
-ok("el cierre guarda lo contado", money(closed.countedNio) === 1000 && money(closed.countedUsd) === 25);
-ok("el cierre guarda lo esperado", money(closed.expectedNio) === 1000);
+const closed = (await close(closeRequest, opened.id, 1010, 15, "")).at(0).value;
+ok("el cierre guarda lo contado", money(closed.countedNio) === 1010 && money(closed.countedUsd) === 15);
+ok("el cierre guarda lo esperado", money(closed.expectedNio) === 1010);
 ok("sin diferencia cuando cuadra", money(closed.differenceNio) === 0 && money(closed.differenceUsd) === 0);
 ok("la caja queda cerrada", closed.open === false && closed.closedAt !== null);
 ok("queda quién cerró", closed.closedByName === "caja");
@@ -238,10 +238,10 @@ const after = await state();
 ok("ya no hay caja abierta", after.open === null);
 ok("el cierre aparece en el historial", after.history.length === 1 && after.history[0].id === opened.id);
 
-const closeReplay = (await close(closeRequest, opened.id, 1000, 25, "")).at(0).value;
+const closeReplay = (await close(closeRequest, opened.id, 1010, 15, "")).at(0).value;
 ok("repetir el cierre no cambia el arqueo", closeReplay.id === opened.id);
 await assert.rejects(
-  close(crypto.randomUUID(), opened.id, 1000, 25, ""),
+  close(crypto.randomUUID(), opened.id, 1010, 15, ""),
   /CASH_ALREADY_CLOSED/,
 );
 ok("una caja cerrada no se vuelve a cerrar", true);
@@ -249,7 +249,7 @@ ok("una caja cerrada no se vuelve a cerrar", true);
 // Un movimiento que llega después no reescribe un arqueo firmado.
 await insertTx({ amount: 50, concept: "Cobro posterior al cierre" });
 const signed = (await state()).history[0];
-ok("el arqueo guardado no cambia después", money(signed.expectedNio) === 1000 && money(signed.countedNio) === 1000);
+ok("el arqueo guardado no cambia después", money(signed.expectedNio) === 1010 && money(signed.countedNio) === 1010);
 
 // --- 8. Cierre con sobrante y motivo, hecho por el administrador ---
 const second = (await open(crypto.randomUUID(), 0, 0, "", admin)).at(0).value;

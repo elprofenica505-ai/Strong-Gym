@@ -6,9 +6,7 @@ import { siteConfig } from "@/config/site";
  *
  * El sitio se puede "instalar" en el celu porque cumple los requisitos de
  * una Web App Progresiva: tiene manifest válido, service worker y se sirve
- * por HTTPS. Los íconos grandes son la foto real del emblema del gimnasio
- * (la imagen del cartel iluminado del local); el SVG se conserva como
- * favicon en la pestaña del navegador.
+ * por HTTPS. Los íconos usan el logotipo oficial entregado para esta app.
  *
  * `purpose: "maskable"` cubre Android, que recorta los íconos a un círculo
  * con un margen de seguridad interno (el emblema ya tiene padding).
@@ -35,9 +33,7 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "ltr",
     categories: ["health", "fitness", "sports"],
     icons: [
-      // SVG liviano para la pestaña y los lugares que acepten vectorial.
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
-      // Foto real del emblema, en todos los tamaños que pide la spec.
+      // Variantes raster de la imagen oficial de marca.
       {
         src: "/icons/icon-192.png",
         sizes: "192x192",

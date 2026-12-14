@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAttributes, profitOf, dataUrlBytes, productSchema, actionSchema, productFailureMessage, saleCatalogSchema, saleSchema, CUSTOMER_NAME_MAX, MAX_IMAGE_CHARS } from '../src/lib/products/rules.ts';
+import { inferOnlineStoreCategory } from '../src/lib/products/storefront.ts';
 
 test('atributos: una línea por dato, ignora líneas sin clave o valor', () => {
   assert.deepEqual(parseAttributes('Sabor: chocolate\n\n: sin clave\nTamaño: 2 lb\nvacío:   \n'), { Sabor: 'chocolate', 'Tamaño': '2 lb' });
@@ -23,6 +24,22 @@ test('producto válido y precio con más de dos decimales rechazado', () => {
   assert.ok(productSchema.safeParse(base).success);
   assert.equal(productSchema.safeParse({ ...base, price: 35.123 }).success, false);
   assert.equal(productSchema.safeParse({ ...base, price: -1 }).success, false);
+});
+
+test('la promoción online requiere marca y categoría; ocultar conserva ficha válida', () => {
+  const product = '22222222-2222-4222-8222-222222222222';
+  assert.equal(actionSchema.safeParse({ action: 'storefront', storefront: { product, brand: '', category: 'suplementos', enabled: true } }).success, false);
+  assert.equal(actionSchema.safeParse({ action: 'storefront', storefront: { product, brand: 'Marca', category: null, enabled: true } }).success, false);
+  assert.ok(actionSchema.safeParse({ action: 'storefront', storefront: { product, brand: 'Marca', category: 'equipamiento', enabled: true } }).success);
+  assert.ok(actionSchema.safeParse({ action: 'storefront', storefront: { product, brand: '', category: null, enabled: false } }).success);
+});
+
+test('las categorías de inventario comunes se asignan a la vitrina correcta', () => {
+  assert.equal(inferOnlineStoreCategory('Suplementos'), 'suplementos');
+  assert.equal(inferOnlineStoreCategory('Bebidas'), 'bebidas');
+  assert.equal(inferOnlineStoreCategory('Accesorios'), 'equipamiento');
+  assert.equal(inferOnlineStoreCategory('Ropa deportiva'), 'ropa-deportiva');
+  assert.equal(inferOnlineStoreCategory('Otro'), '');
 });
 
 test('la imagen debe ser JPEG en base64 y no pasar el límite', () => {

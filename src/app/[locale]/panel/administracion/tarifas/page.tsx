@@ -12,11 +12,15 @@ import { readData } from "@/lib/data/read-result";
 import {
   getCurrentUser,
   getGymTariffsAdmin,
+  getPlans,
   type PlanTariffAdmin,
 } from "@/lib/data/queries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { SectionHeading } from "@/components/ui/section";
 import { DEMO_MODE } from "@/lib/supabase/env";
+import { formatMoney } from "@/lib/finance/format-money";
+import { formatPrice } from "@/config/site";
+import { DEFAULT_FX } from "@/lib/finance/accounts";
 
 const EXPECTED_TARIFFS = [
   { slug: "pase-del-dia", fallbackName: "Pase del día", placeholder: "40" },
@@ -64,6 +68,16 @@ export default async function TarifasPage({
   }
 
   const result = DEMO_MODE ? null : await readData(() => getGymTariffsAdmin());
+  const boxingResult = await readData(() => getPlans());
+  const boxingPlan = boxingResult.ok
+    ? boxingResult.data.find((plan) => plan.slug === "boxeo" && plan.is_active)
+    : undefined;
+  const boxingPrice = boxingPlan?.price_nio != null
+    ? formatMoney(Number(boxingPlan.price_nio), "NIO")
+    : boxingPlan?.price != null
+      ? formatPrice(Number(boxingPlan.price))
+      : null;
+  const boxingCurrency = boxingPlan?.price_nio != null ? "NIO" : "USD";
   const tariffsBySlug = new Map(
     result?.ok ? result.data.map((tariff) => [tariff.slug, tariff]) : [],
   );
@@ -90,7 +104,21 @@ export default async function TarifasPage({
         </div>
       </section>
       <section className="py-8 sm:py-10">
-        <div className="container-x">
+        <div className="container-x space-y-5">
+          <aside className="rounded-2xl border border-brand/30 bg-brand/[0.06] p-5" aria-label="Tarifa de Boxeo, solo lectura">
+            <p className="text-xs font-semibold tracking-[0.14em] text-brand-300 uppercase">Tarifa separada · Boxeo</p>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <strong className="display-xl text-2xl text-ink">{boxingPrice ?? "Consultar"}</strong>
+              <span className="text-sm text-mist">{boxingPlan?.period === "month" ? "por mes" : "tarifa mensual"}{boxingPrice ? ` · ${boxingCurrency}` : ""}</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-fog">
+              Se lee del plan público vigente. La tarifa y su moneda se editan en Planes y modalidades; la tasa base para nuevos movimientos es C${DEFAULT_FX.toFixed(2)} por US$1 y cada operación conserva la tasa aplicada.
+              {!boxingResult.ok ? " No se pudo verificar la lectura en este momento." : ""}
+            </p>
+            <Link href={`/${locale}/panel/administracion/planes`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-brand/40 px-3 py-2 text-sm font-semibold text-brand-300 hover:bg-brand/10">
+              Editar tarifa de Boxeo en Planes y modalidades →
+            </Link>
+          </aside>
           {DEMO_MODE ? (
             <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.8125rem] text-mist">
               Modo demo: cambiar las tarifas requiere Supabase conectado.

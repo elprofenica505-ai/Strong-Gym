@@ -8,18 +8,18 @@ import { getCoaches } from "@/lib/data/queries";
 import { siteConfig } from "@/config/site";
 import { Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
+import { cn } from "@/lib/utils";
 import type { PublicDisciplineVisibility } from "@/lib/public-disciplines";
 
 const factIcons = [Users, Dumbbell, Hand];
 
 /**
- * Sección Equipo (#equipo).
+ * Sección Equipo (#equipo) — tarjetas con presencia.
  *
- * Todavía no hay nombres reales de entrenadores cargados, así que NO se
- * inventan personas, fotos ni títulos: se muestra sólo lo ya confirmado
- * (entrenador en cada clase de boxeo y orientación del personal para
- * usar las máquinas). Cuando haya entrenadores cargados en la base,
- * aparecen sus tarjetas automáticamente, como antes.
+ * Cuando hay entrenadores cargados muestra sus tarjetas con avatar,
+ * rol, bio y redes. Sin nombres confirmados, muestra sólo lo ya
+ * confirmado (entrenador en cada clase de boxeo y orientación del
+ * personal). No se inventan personas, fotos ni títulos.
  */
 export async function Coaches({
   locale,
@@ -42,9 +42,13 @@ export async function Coaches({
     .filter(({ index }) => showBoxing || index !== 0);
 
   return (
-    <Section id="equipo" className="border-b border-line">
+    <Section
+      id="equipo"
+      className="border-b border-line bg-night bg-[radial-gradient(900px_420px_at_50%_-10%,rgba(216,26,34,0.14),transparent_70%)]"
+    >
       <SectionHeading
-        eyebrow={dict.nav.coaches}
+        light
+        eyebrow={dict.coaches.eyebrow}
         title={dict.coaches.title}
         subtitle={
           showBoxing ? dict.coaches.subtitle : dict.coaches.subtitleGeneral
@@ -56,17 +60,23 @@ export async function Coaches({
           {facts.map(({ fact, index }) => {
             const Icon = factIcons[index % factIcons.length];
             return (
-              <Reveal key={fact.title} delay={index * 60} className="h-full">
-                <article className="flex h-full flex-col rounded-2xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40">
-                  <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand-300">
-                    <Icon className="size-5" aria-hidden="true" />
+              <Reveal key={fact.title} delay={index * 70} className="h-full">
+                <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_24px_60px_-32px_rgba(216,26,34,0.55)] sm:p-7">
+                  <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand-300 ring-1 ring-brand/20 transition-all duration-300 group-hover:bg-brand group-hover:text-onbrand">
+                    <Icon className="size-5.5" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-5 text-[1.0625rem] font-semibold text-ink">
+                  <h3 className="display-xl mt-5 text-[1.25rem] leading-none text-ink">
                     {fact.title}
                   </h3>
-                  <p className="mt-2.5 text-[0.875rem] leading-relaxed text-fog">
+                  <p className="mt-3 text-[0.875rem] leading-relaxed text-fog">
                     {fact.text}
                   </p>
+                  <span
+                    className={cn(
+                      "mt-5 h-px w-full origin-left scale-x-0 bg-brand transition-transform duration-500 group-hover:scale-x-100",
+                    )}
+                    aria-hidden="true"
+                  />
                 </article>
               </Reveal>
             );
@@ -79,8 +89,8 @@ export async function Coaches({
             const bio = locale === "es" ? coach.bio_es : coach.bio_en;
 
             return (
-              <Reveal key={coach.id} delay={index * 60} className="h-full">
-                <article className="group flex h-full flex-col rounded-2xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40">
+              <Reveal key={coach.id} delay={index * 70} className="h-full">
+                <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_24px_60px_-32px_rgba(216,26,34,0.55)] sm:p-7">
                   <div className="flex items-center gap-4">
                     {/* Avatar con iniciales */}
                     <span

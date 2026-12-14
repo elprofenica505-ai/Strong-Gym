@@ -13,7 +13,7 @@ import {
 } from "@/components/admin/dashboard-overview";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canAccessPanel } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { LinkPending } from "@/components/ui/link-pending";
 import { panelAccess, visibleModules, type PanelModule } from "@/lib/admin/modules";
 import { CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, Users } from "lucide-react";
@@ -186,7 +186,7 @@ export default async function PanelHomePage({
 
   /* ---------- Administración: pendientes de entrenadores ---------- */
   let pendingTrainerRequests: number | null = null;
-  if (!demo && role === "admin") {
+  if (!demo && isAdminRole(role)) {
     const access = await readData(() => getTrainerAccessAdmin());
     if (access.ok) pendingTrainerRequests = access.data.requests.filter((r) => r.status === "pending").length;
   }
@@ -273,7 +273,7 @@ export default async function PanelHomePage({
             <div className="grid gap-4 xl:grid-cols-3">
               <WeeklyActivity days={activityDays} scheduledClasses={scheduledClassCount} />
               <DigitalActivity bookings={bookingsWeek} messages={messagesWeek} unread={unreadMessages} />
-              {role === "admin" && !demo ? (
+              {isAdminRole(role) && !demo ? (
                 <ActionCenter
                   locale={locale}
                   pendingTrainerRequests={pendingTrainerRequests}

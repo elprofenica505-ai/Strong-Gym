@@ -568,4 +568,13 @@ ok('el catálogo de venta trae la clave image_data y sigue sin costo ni ganancia
 ok('entrenador sigue sin ver el catálogo de venta tras la 00060',
   await denied(as(trainer, 'aal2', 'select public.product_sale_catalog()'), /AUTH/));
 
-console.log(`\n${checks} comprobaciones PASS (00042 productos, stock, ventas, categoría; 00043-00055 plan de nutrición, registro, edad, consentimiento, aprobación, edad calculada, personal, coaches, altura y menores en rutas del personal; 00059 cobro combinado con productos; 00060 imagen en el catálogo de venta)`);
+// ===== 00114: sólo el personal autorizado puede crear planes nutricionales
+await db.exec(sql('supabase/migrations/00114_nutrition_plans_staff_only.sql'));
+ok('la migración 00114 revoca al cliente el RPC de auto-cálculo',
+  await denied(selfCalc(member, 'aal1'), /permission denied|42501/));
+ok('el administrador conserva la creación de planes con nutrition_save',
+  (await staffSave(admin, 'aal2', adultClient))[0].id === adultClient);
+ok('el entrenador autorizado conserva la creación de planes con nutrition_save',
+  (await staffSave(trainer, 'aal2', adultClient))[0].id === adultClient);
+
+console.log(`\n${checks} comprobaciones PASS (00042 productos, stock, ventas, categoría; 00043-00055 plan de nutrición, registro, edad, consentimiento, aprobación, edad calculada, personal, coaches, altura y menores en rutas del personal; 00059 cobro combinado con productos; 00060 imagen en catálogo; 00114 creación nutricional sólo por entrenador/admin)`);

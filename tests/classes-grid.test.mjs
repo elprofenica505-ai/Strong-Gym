@@ -15,6 +15,8 @@ const load = createLoader({
     export const Reveal=({children,className})=>React.createElement("div",{className},children);`,
   "@/components/ui/reload-button": `import React from ${JSON.stringify(import.meta.resolve("react"))};
     export const ReloadButton=({label})=>React.createElement("button",null,label);`,
+  "@/components/ui/gym-photo": `import React from ${JSON.stringify(import.meta.resolve("react"))};
+    export const GymPhoto=({alt=""})=>React.createElement("img",{alt});`,
   "next/link": `import React from ${JSON.stringify(import.meta.resolve("react"))};
     export default function Link({children,...props}) { return React.createElement("a",props,children); }`,
 });

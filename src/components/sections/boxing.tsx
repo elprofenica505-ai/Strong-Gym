@@ -1,19 +1,36 @@
 import { Clock, Users } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getPlans } from "@/lib/data/queries";
+import { readData } from "@/lib/data/read-result";
+import { formatMoney } from "@/lib/finance/format-money";
 import type { Locale } from "@/i18n/config";
-import { whatsappLink } from "@/config/site";
+import { formatPrice, whatsappLink } from "@/config/site";
 import { Section } from "@/components/ui/section";
 import { Reveal } from "@/components/ui/reveal";
 import { ButtonLink } from "@/components/ui/button";
 import { GymPhoto } from "@/components/ui/gym-photo";
 
 /**
- * Boxeo: la clase dirigida del gimnasio. Martes, miércoles y jueves,
- * tres horarios al día, $20 al mes y para todas las edades.
- * Las fotos son del área de boxeo real (boxeo.jpg y sacos.jpg).
+ * Boxeo — la clase dirigida del gimnasio, con impacto visual.
+ *
+ * No es un bloque de texto: un panel rojo a la izquierda con la
+ * información (días, precio, horarios) y un sistema de fotos del
+ * área de boxeo a la derecha con zoom y glow. Las fotos son del
+ * área real (boxeo.jpg y sacos.jpg).
  */
-export function Boxing({ locale }: { locale: Locale }) {
+export async function Boxing({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
+  const plansResult = await readData(() => getPlans());
+  const boxingPlan = plansResult.ok
+    ? plansResult.data.find((plan) => plan.slug === "boxeo" && plan.is_active)
+    : undefined;
+  const price =
+    boxingPlan && boxingPlan.price_nio != null && Number.isFinite(Number(boxingPlan.price_nio))
+      ? formatMoney(Number(boxingPlan.price_nio), "NIO")
+      : boxingPlan && boxingPlan.price != null && Number.isFinite(Number(boxingPlan.price))
+        ? (formatPrice(Number(boxingPlan.price)) ?? dict.plans.consult)
+        : dict.plans.consult;
+  const priceWithPeriod = `${price} ${locale === "es" ? "al mes" : "per month"}`;
 
   const message =
     locale === "es"
@@ -21,13 +38,16 @@ export function Boxing({ locale }: { locale: Locale }) {
       : "Hi, I would like information about the boxing classes.";
 
   return (
-    <Section id="boxeo" className="border-y border-line">
+    <Section
+      id="boxeo"
+      className="border-y border-line bg-vitrine"
+    >
       <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
-        {/* Texto */}
+        {/* Panel rojo con la información */}
         <div className="lg:col-span-6">
           <Reveal>
-            <span className="eyebrow">
-              <span className="h-px w-6 bg-brand" aria-hidden="true" />
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-brand/40 bg-brand/15 px-3.5 py-1.5 text-[0.6875rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+              <span className="size-1.5 rounded-full bg-brand animate-pulse" aria-hidden="true" />
               {dict.boxing.eyebrow}
             </span>
 
@@ -53,12 +73,12 @@ export function Boxing({ locale }: { locale: Locale }) {
                 </dd>
               </div>
 
-              <div className="rounded-2xl border border-line bg-card p-5">
-                <dt className="text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">
+              <div className="rounded-2xl border border-brand/30 bg-brand-soft p-5">
+                <dt className="text-[0.6875rem] font-semibold tracking-[0.14em] text-brand-300 uppercase">
                   {dict.boxing.priceLabel}
                 </dt>
-                <dd className="display-xl mt-1 text-[2rem] leading-none text-brand">
-                  {dict.boxing.price}
+                <dd className="display-xl mt-1 text-[2rem] leading-none text-brand-300">
+                  {priceWithPeriod}
                 </dd>
               </div>
             </dl>
@@ -75,7 +95,7 @@ export function Boxing({ locale }: { locale: Locale }) {
               {dict.boxing.sessions.map((session) => (
                 <li
                   key={session.name}
-                  className="rounded-xl border border-line bg-card px-4 py-3 transition-colors hover:border-brand/60"
+                  className="rounded-xl border border-line bg-card px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand/60 hover:bg-card-2"
                 >
                   <span className="block text-[0.6875rem] tracking-[0.12em] text-fog uppercase">
                     {session.name}
@@ -108,26 +128,29 @@ export function Boxing({ locale }: { locale: Locale }) {
           </Reveal>
         </div>
 
-        {/* Fotos del área de boxeo */}
+        {/* Fotos del área de boxeo con glow y zoom */}
         <Reveal delay={120} className="lg:col-span-6">
-          <div className="grid grid-cols-5 gap-3">
-            <figure className="relative col-span-3 aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-night-2">
-              <GymPhoto
-                src="/images/boxeo.jpg"
-                alt={dict.boxing.title}
-                sizes="(max-width: 1024px) 60vw, 30vw"
-                className="object-cover"
-              />
-            </figure>
+          <div className="relative">
+            <div className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-brand/20 blur-[60px]" aria-hidden="true" />
+            <div className="grid grid-cols-5 gap-3">
+              <figure className="group relative col-span-3 aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-night-2">
+                <GymPhoto
+                  src="/images/boxeo.jpg"
+                  alt={dict.boxing.title}
+                  sizes="(max-width: 1024px) 60vw, 30vw"
+                  className="object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+                />
+              </figure>
 
-            <figure className="relative col-span-2 mt-10 aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-night-2">
-              <GymPhoto
-                src="/images/sacos.jpg"
-                alt={locale === "es" ? "Sacos de boxeo" : "Heavy bags"}
-                sizes="(max-width: 1024px) 40vw, 20vw"
-                className="object-cover"
-              />
-            </figure>
+              <figure className="group relative col-span-2 mt-10 aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-night-2">
+                <GymPhoto
+                  src="/images/sacos.jpg"
+                  alt={locale === "es" ? "Sacos de boxeo" : "Heavy bags"}
+                  sizes="(max-width: 1024px) 40vw, 20vw"
+                  className="object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+                />
+              </figure>
+            </div>
           </div>
         </Reveal>
       </div>

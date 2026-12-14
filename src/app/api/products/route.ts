@@ -102,6 +102,15 @@ export async function GET(request: Request) {
 
 async function run(db: NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>, body: ProductAction) {
   switch (body.action) {
+    case "storefront": {
+      const p = body.storefront;
+      return db.rpc("product_storefront_set", {
+        p_product: p.product,
+        p_brand: p.brand,
+        p_category: p.category,
+        p_enabled: p.enabled,
+      });
+    }
     case "save": {
       const p = body.product;
       return db.rpc("product_save", {

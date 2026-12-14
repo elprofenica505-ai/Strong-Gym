@@ -120,7 +120,6 @@ async function buildLedgerWorkbook(data: FinanceReportData, now: Date, filters: 
     ...monthLines,
     ["Comisión estimada histórica (NIO)", totals.commissionNio, "Estimada con el porcentaje por método. No se descuenta de la caja."],
     ["Deuda pendiente (NIO)", totals.pendingDebtNio, "Suma de saldos de deuda por cliente en córdobas."],
-    ["Deuda pendiente (USD)", totals.pendingDebtUsd, "Se muestra en dólares; no se convierte."],
     ["Clientes con saldo pendiente", pending.length, "Ver hoja Pagos pendientes."],
     ["Movimientos registrados", rows.length, filters ? "Con los filtros aplicados. Incluye pendientes y anulados." : "Incluye pendientes y anulados."],
   ], [1, 2]);

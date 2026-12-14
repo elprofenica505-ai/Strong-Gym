@@ -184,8 +184,20 @@ test("cancelar confirmación no guarda ni envía", async () => {
 test("tasa vacía no se reemplaza por 1, rechazo/response inválida conserva referencia", async () => {
   const { posts } = mount(() => json({}));
   await fill();
-  assert.equal(screen.getByLabelText("Tasa NIO por 1 USD").defaultValue, "");
-  fireEvent.click(screen.getByRole("button", { name: "Confirmar gasto" }));
+  fireEvent.change(screen.getByLabelText("Tasa NIO por 1 USD"), {
+    target: { value: "" },
+  });
+  const submitButton = screen.getByRole("button", { name: "Confirmar gasto" });
+  const form = submitButton.closest("form");
+  assert.equal(screen.getByLabelText("Tasa NIO por 1 USD").value, "");
+  fireEvent.submit(form);
+  assert.ok(screen.getByText(/Revisá los campos, decimales y tasa/));
+  assert.equal(posts.length, 0);
+
+  fireEvent.change(screen.getByLabelText("Tasa NIO por 1 USD"), {
+    target: { value: "36.70" },
+  });
+  fireEvent.submit(form);
   await screen.findByText(/Conservá esta referencia/);
   assert.equal(posts.length, 1);
   assert.ok(sessionStorage.getItem(key));

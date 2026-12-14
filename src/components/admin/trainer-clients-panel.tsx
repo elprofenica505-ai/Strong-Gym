@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 import { CalendarCheck, Dumbbell, Search, UserPlus, Users } from "lucide-react";
 import type { TrainerRosterRow } from "@/lib/data/queries";
 
@@ -249,7 +250,17 @@ export function TrainerClientsPanel({
 
             {results ? (
               results.length === 0 ? (
-                <p className="text-[0.8125rem] text-mist">No encontramos clientes activos con ese nombre.</p>
+                <AdminEmpty
+                  inset
+                  text="No encontramos clientes activos con ese nombre."
+                  action={{
+                    label: "Limpiar búsqueda",
+                    onClick: () => {
+                      setQuery("");
+                      setResults(null);
+                    },
+                  }}
+                />
               ) : (
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {results.map((item) => {

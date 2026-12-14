@@ -1,0 +1,30 @@
+name: Alertas de Vercel
+
+# GitHub recibe estos eventos cuando Vercel crea o actualiza un deployment.
+# Sólo avisamos por fallos de producción; los previews fallidos ya se muestran
+# en el PR y no deben inundar el Telegram.
+on:
+  deployment_status:
+
+jobs:
+  avisar-fallo-produccion:
+    name: Notificar fallo de Vercel en producción
+    if: >-
+      ${{
+        (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') &&
+        github.event.deployment.environment == 'Production'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el notificador
+        uses: actions/checkout@v5
+      - name: Enviar alerta de despliegue fallido
+        env:
+          ALERT_SOURCE: vercel
+          ALERT_STATE: failed
+          ALERT_JOB: "Producción"
+          ALERT_DETAIL: ${{ github.event.deployment_status.target_url }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.mjs

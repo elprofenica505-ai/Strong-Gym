@@ -12,9 +12,12 @@ export function Testimonials({ locale }: { locale: Locale }) {
   if (dict.testimonials.items.length === 0) return null;
 
   return (
-    <Section id="opiniones" className="border-b border-line bg-cloud">
+    <Section
+      id="opiniones"
+      className="border-b border-white/10 bg-night bg-[radial-gradient(900px_420px_at_50%_115%,rgba(216,26,34,0.16),transparent_70%)]"
+    >
       <SectionHeading
-        eyebrow={dict.nav.home}
+        light
         title={dict.testimonials.title}
         subtitle={dict.testimonials.subtitle}
       />
@@ -22,7 +25,7 @@ export function Testimonials({ locale }: { locale: Locale }) {
       <div className="mt-10 grid gap-4 sm:mt-14 lg:grid-cols-3">
         {dict.testimonials.items.map((item, index) => (
           <Reveal key={item.name} delay={index * 80} className="h-full">
-            <figure className="flex h-full flex-col rounded-2xl border border-line bg-card p-6 sm:p-7">
+            <figure className="flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 backdrop-blur-sm sm:p-7">
               <div className="flex gap-1" aria-label="5/5">
                 {Array.from({ length: 5 }).map((_, starIndex) => (
                   <Star
@@ -34,7 +37,7 @@ export function Testimonials({ locale }: { locale: Locale }) {
               </div>
 
               <blockquote className="mt-5 flex-1">
-                <p className="text-[0.9375rem] leading-relaxed text-mist">
+                <p className="text-[0.9375rem] leading-relaxed text-white/70">
                   <span className="display-xl mr-1 text-[1.5rem] leading-none text-brand/60" aria-hidden="true">
                     &ldquo;
                   </span>
@@ -42,15 +45,15 @@ export function Testimonials({ locale }: { locale: Locale }) {
                 </p>
               </blockquote>
 
-              <figcaption className="mt-6 flex items-center gap-3 border-t border-line pt-5">
+              <figcaption className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/15 text-[0.75rem] font-bold text-brand-300">
                   {item.name.charAt(0)}
                 </span>
                 <span>
-                  <span className="block text-[0.875rem] font-semibold text-ink">
+                  <span className="block text-[0.875rem] font-semibold text-white">
                     {item.name}
                   </span>
-                  <span className="block text-[0.75rem] text-fog">{item.role}</span>
+                  <span className="block text-[0.75rem] text-white/50">{item.role}</span>
                 </span>
               </figcaption>
             </figure>

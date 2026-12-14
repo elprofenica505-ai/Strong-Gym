@@ -189,7 +189,7 @@ export default async function AccountPage({
               ))}
               {user && !isStaffRole(user.role) && (
                 <div className="mt-8 grid gap-4">
-                  <h2 className="text-xl font-bold text-ink">Calculadora, plan nutricional y rutina</h2>
+                  <h2 className="text-xl font-bold text-ink">Tu plan nutricional y rutina</h2>
                   <NutritionCalculator mode="client" />
                 </div>
               )}
