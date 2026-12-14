@@ -51,7 +51,7 @@ export function ClientPass() {
       </div>
       <div className="account-pass-content">
         {pass ? (
-          <ClientCard {...pass} />
+          <ClientCard {...pass} allowPhoto />
         ) : (
           <p className="account-pass-empty">
             {error || (isSpanish
