@@ -2,12 +2,15 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { AdminEmpty } from "@/components/admin/admin-empty";
 import Link from "next/link";
 import {
   Activity,
+  ArrowUpRight,
   CalendarCheck,
   ChevronRight,
+  Dumbbell,
   CircleAlert,
   Search,
   Sparkles,
@@ -81,6 +84,7 @@ export function TrainerClientsPanel({
   const attendedToday = initialRoster.filter((r) => r.visitedToday).length;
   const totalVisits = initialRoster.reduce((sum, r) => sum + r.visits30d, 0);
   const followUpClients = initialRoster.filter((r) => r.visits30d === 0);
+  const attendanceRate = initialRoster.length ? Math.round((attendedToday / initialRoster.length) * 100) : 0;
   const averageVisits = initialRoster.length ? Math.round((totalVisits / initialRoster.length) * 10) / 10 : 0;
   const filteredRoster = [...initialRoster]
     .filter((row) => row.fullName.toLocaleLowerCase("es").includes(rosterQuery.trim().toLocaleLowerCase("es")))
@@ -155,38 +159,94 @@ export function TrainerClientsPanel({
         </p>
       ) : null}
 
-      <section className="overflow-hidden rounded-3xl border border-brand/20 bg-gradient-to-br from-card via-card to-brand/10 p-5 sm:p-7" aria-labelledby="mi-dia-titulo">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.16em] text-brand-300 uppercase">
-              <Sparkles className="size-4" aria-hidden="true" /> Tu espacio de trabajo
-            </p>
-            <h2 id="mi-dia-titulo" className="mt-2 text-2xl font-bold text-ink sm:text-3xl">
-              {initialRoster.length > 0 ? "Tu día empieza aquí" : "Bienvenido a tu panel de entrenador"}
+      <section className="trainer-dashboard-hero relative isolate overflow-hidden rounded-[1.75rem] border border-brand/25 bg-gradient-to-br from-night via-card to-night p-5 shadow-[0_24px_70px_-38px_rgba(216,26,34,0.5)] sm:p-7 lg:p-8" aria-labelledby="mi-dia-titulo">
+        <div className="trainer-dashboard-glow pointer-events-none absolute top-[-6rem] left-[-5rem] z-0 size-72 rounded-full bg-brand/15 opacity-60 blur-3xl" />
+        <div className="grid items-center gap-6 lg:grid-cols-[1.05fr_.95fr] lg:gap-8">
+          <div className="relative z-10">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+                <Sparkles className="size-3.5" aria-hidden="true" /> Tu espacio de trabajo
+              </p>
+              <span className="text-xs font-medium capitalize text-mist">
+                {new Intl.DateTimeFormat("es-NI", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  timeZone: "America/Managua",
+                }).format(new Date())}
+              </span>
+            </div>
+            <h2 id="mi-dia-titulo" className="mt-4 max-w-xl text-3xl leading-tight font-black tracking-tight text-white sm:text-4xl lg:text-[2.7rem]">
+              {initialRoster.length > 0 ? (
+                <>Entrená con <span className="text-brand-300">propósito.</span></>
+              ) : (
+                <>Tu próxima <span className="text-brand-300">gran rutina</span> empieza aquí.</>
+              )}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-mist">
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-mist sm:text-[0.95rem]">
               {initialRoster.length > 0
-                ? "Revisá quién asistió hoy, acompañá a tus clientes y detectá a quién conviene dar seguimiento."
-                : "Cuando te asignen clientes, verás aquí su asistencia y progreso. Mientras tanto, podés solicitar acceso a un cliente."}
+                ? "Revisá la asistencia, acompañá el progreso de tu equipo y encontrá rápido a quién darle seguimiento."
+                : "Prepará tu espacio de trabajo. Cuando te asignen clientes, tendrás su asistencia, medidas y rutinas a un toque."}
             </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href="#mis-clientes" className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/20 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
+                <Users className="size-4" aria-hidden="true" /> Ver mis clientes
+                <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+              </a>
+              {searchEnabled ? (
+                <a href="#pedir-acceso" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:border-brand/40 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
+                  <UserPlus className="size-4" aria-hidden="true" /> Pedir acceso
+                </a>
+              ) : (
+                <Link href={`/${locale}/panel/progreso`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:border-brand/40 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
+                  <Dumbbell className="size-4" aria-hidden="true" /> Ver progreso
+                </Link>
+              )}
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[0.75rem] text-mist">
+              <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-brand shadow-[0_0_12px_rgba(255,70,78,.8)]" aria-hidden="true" /> {initialRoster.length} {initialRoster.length === 1 ? "cliente asignado" : "clientes asignados"}</span>
+              <span className="inline-flex items-center gap-2"><CalendarCheck className="size-3.5 text-brand-300" aria-hidden="true" /> {attendedToday} asistieron hoy</span>
+            </div>
           </div>
-          <div className="rounded-2xl border border-line bg-paper/70 px-4 py-3 text-right">
-            <p className="text-[0.65rem] font-semibold tracking-[0.12em] text-fog uppercase">Hoy</p>
-            <p className="mt-1 text-sm font-bold text-ink">
-              {new Intl.DateTimeFormat("es-NI", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                timeZone: "America/Managua",
-              }).format(new Date())}
-            </p>
+
+          <div className="trainer-dashboard-photo relative aspect-[16/10] min-h-56 overflow-hidden rounded-2xl border border-white/10 bg-night-3 shadow-2xl sm:aspect-[16/9] lg:aspect-[5/4]">
+            <Image
+              src="/images/trainer-dashboard-hero.jpg"
+              alt="Entrenador acompañando a una clienta durante un ejercicio de fuerza"
+              fill
+              priority
+              sizes="(min-width: 1024px) 45vw, 100vw"
+              className="trainer-dashboard-photo-image object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-night via-night/15 to-night/5" aria-hidden="true" />
+            <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-white/15 bg-night/75 p-4 shadow-xl backdrop-blur-md sm:inset-x-5 sm:bottom-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[0.65rem] font-bold tracking-[0.15em] text-brand-300 uppercase">Asistencia de hoy</p>
+                  <p className="mt-1 text-sm font-semibold text-white">
+                    {initialRoster.length > 0
+                      ? `${attendedToday} de ${initialRoster.length} ${initialRoster.length === 1 ? "cliente" : "clientes"}`
+                      : "Tu equipo aparecerá aquí"}
+                  </p>
+                </div>
+                <span className="grid size-12 shrink-0 place-items-center rounded-full border border-brand/35 bg-brand/10 text-sm font-black tabular-nums text-white">
+                  {attendanceRate}%
+                </span>
+              </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${attendanceRate}% de asistencia de clientes hoy`}>
+                <div className="h-full rounded-full bg-gradient-to-r from-brand to-brand-300 transition-[width] duration-700" style={{ width: `${attendanceRate}%` }} />
+              </div>
+            </div>
+            <div className="absolute top-4 right-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-night/65 px-3 py-1.5 text-[0.65rem] font-semibold text-white shadow-lg backdrop-blur-md">
+              <Dumbbell className="size-3.5 text-brand-300" aria-hidden="true" /> Entrenamiento personalizado
+            </div>
           </div>
         </div>
         {followUpClients.length > 0 ? (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] p-4">
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-200/[0.07] p-4 sm:ml-0 sm:max-w-2xl">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-amber-300" aria-hidden="true" />
             <p className="text-[0.8125rem] leading-relaxed text-mist">
-              <strong className="text-ink">{followUpClients.length} {followUpClients.length === 1 ? "cliente sin visitas registradas" : "clientes sin visitas registradas"}</strong> en los últimos 30 días. Podés revisar sus fichas y darles seguimiento.
+              <strong className="text-white">{followUpClients.length} {followUpClients.length === 1 ? "cliente sin visitas registradas" : "clientes sin visitas registradas"}</strong> en los últimos 30 días. Revisá sus fichas y planificá un seguimiento.
             </p>
           </div>
         ) : null}
@@ -199,7 +259,7 @@ export function TrainerClientsPanel({
         <SummaryCard icon={CircleAlert} label="Para dar seguimiento" value={followUpClients.length} />
       </section>
 
-      <section aria-labelledby="asignados-titulo" className="flex flex-col gap-4">
+      <section id="mis-clientes" aria-labelledby="asignados-titulo" className="flex scroll-mt-24 flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[0.7rem] font-bold tracking-[0.14em] text-brand-300 uppercase">Tu equipo</p>
@@ -420,7 +480,7 @@ function SummaryCard({
   accent?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
+    <div className="trainer-summary-card flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-[0_14px_38px_-32px_rgba(0,0,0,0.8)]">
       <span className={accent ? "grid size-9 place-items-center rounded-xl bg-brand text-white" : "grid size-9 place-items-center rounded-xl bg-brand/10 text-brand"}>
         <Icon className="size-4.5" aria-hidden />
       </span>

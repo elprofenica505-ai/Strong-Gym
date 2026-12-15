@@ -7,6 +7,7 @@ import { createLoader } from "./helpers/react-loader.mjs";
 const load = createLoader({
   "next/navigation": `export const useRouter=()=>({refresh(){}});`,
   "next/link": `import React from "${import.meta.resolve("react")}"; export default function Link({href,children,...props}){return React.createElement("a",{href,...props},children);}`,
+  "next/image": `import React from "${import.meta.resolve("react")}"; export default function Image({fill,priority,sizes,...props}){return React.createElement("img",props);}`,
 });
 const { TrainerClientsPanel } = await load("components/admin/trainer-clients-panel.tsx");
 const render = (initialRoster, searchEnabled = true) =>
@@ -25,7 +26,9 @@ const roster = [
 
 test("el panel del entrenador ofrece resumen del día y seguimiento accionable", () => {
   const html = render(roster);
-  assert.match(html, /Tu día empieza aquí/);
+  assert.match(html, /Entrená con/);
+  assert.match(html, /trainer-dashboard-hero\.jpg/);
+  assert.match(html, /Asistencia de hoy/);
   assert.match(html, /Asistieron hoy/);
   assert.match(html, /Para dar seguimiento/);
   assert.match(html, /1 cliente sin visitas registradas/);
@@ -45,7 +48,7 @@ test("cada tarjeta de cliente abre su ficha de progreso y muestra actividad", ()
 
 test("un entrenador sin clientes recibe orientación y no una lista vacía sin contexto", () => {
   const html = render([]);
-  assert.match(html, /Bienvenido a tu panel de entrenador/);
+  assert.match(html, /Tu próxima/);
   assert.match(html, /Tu lista aparecerá aquí/);
   assert.match(html, /Buscar un cliente/);
   assert.match(html, /Pedir acceso a otro cliente/);
