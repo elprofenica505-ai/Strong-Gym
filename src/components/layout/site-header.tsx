@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "./language-switcher";
 import { Logo } from "./logo";
 import { CartButton } from "@/components/cart/cart-button";
+import { InstallAppButton } from "./install-app-button";
 
 /** La paleta de búsqueda sólo se descarga cuando se abre la primera vez. */
 const PanelCommandPalette = dynamic(
@@ -108,7 +109,12 @@ export function SiteHeader({
 
             {/* En la computadora el logo ya está en el panel lateral */}
             <span className="lg:hidden">
-              <Logo locale={locale} name={dict.nav.home} tone="dark" />
+              <Logo
+                locale={locale}
+                name={dict.nav.home}
+                tone="dark"
+                className="site-header-mobile-logo"
+              />
             </span>
           </div>
 
@@ -155,6 +161,7 @@ export function SiteHeader({
               </button>
             ) : null}
 
+            <InstallAppButton />
             <LanguageSwitcher locale={locale} label={dict.nav.language} />
 
             {/* La visibilidad pertenece al contenedor: ButtonLink usa inline-flex
