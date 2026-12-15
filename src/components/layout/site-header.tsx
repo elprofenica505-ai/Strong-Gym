@@ -109,7 +109,12 @@ export function SiteHeader({
 
             {/* En la computadora el logo ya está en el panel lateral */}
             <span className="lg:hidden">
-              <Logo locale={locale} name={dict.nav.home} tone="dark" />
+              <Logo
+                locale={locale}
+                name={dict.nav.home}
+                tone="dark"
+                className="site-header-mobile-logo"
+              />
             </span>
           </div>
 

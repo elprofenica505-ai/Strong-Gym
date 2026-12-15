@@ -1684,6 +1684,12 @@ body::after {
   box-shadow: inset 0 1px rgb(255 255 255 / 0.04), 0 16px 36px -34px #000;
 }
 
+/* En teléfonos muy angostos, el isotipo conserva el enlace al inicio sin competir
+   con los controles de idioma e instalación del encabezado. */
+@media (max-width: 379px) {
+  .site-header-mobile-logo > span { display: none; }
+}
+
 /* Installación guiada de la PWA en Chromium y pasos manuales para iOS/Safari. */
 .pwa-install-dialog {
   position: fixed;
