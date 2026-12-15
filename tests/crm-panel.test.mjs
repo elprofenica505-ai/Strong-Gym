@@ -329,6 +329,8 @@ test("refresh conserva referencia de cobro y oculta carnet obsoleto hasta confir
   assert.ok(
     await screen.findByRole("button", { name: "Imprimir / guardar PDF" }),
   );
+  assert.ok(screen.getByRole("button", { name: "Descargar foto" }));
+  assert.ok(screen.getByRole("button", { name: "Descargar PDF" }));
   await openModule("Cobrar un servicio");
   assert.ok(screen.getByText(`Referencia de intento: ${other}`));
 });

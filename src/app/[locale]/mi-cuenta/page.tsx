@@ -3,7 +3,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { ClientPass } from "@/components/crm/client-pass";
 import type { Metadata } from "next";
 import { AccountDashboard } from "@/components/account/account-dashboard";
-import { SectionHeading } from "@/components/ui/section";
+import { Activity, CalendarDays, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getCurrentUser, getMyBookings, getPlans, getMyAssignedPlan } from "@/lib/data/queries";
@@ -85,118 +85,186 @@ export default async function AccountPage({
   const ageError = ageResult && !ageResult.ok ? ageResult.code : null;
   const ageStatus = ageResult && ageResult.ok ? ageResult.data : null;
 
+  const showClientNavigation = Boolean(
+    user && !isStaffRole(user.role) && ageStatus !== "minor" && !ageError,
+  );
+  const accountSections = [
+    { id: "carnet", label: locale === "es" ? "Carnet" : "Member pass", Icon: IdCard },
+    { id: "plan-actual", label: locale === "es" ? "Mi plan" : "My plan", Icon: Activity },
+    { id: "reservas", label: locale === "es" ? "Clases" : "Classes", Icon: CalendarDays },
+    { id: "entrenamiento", label: locale === "es" ? "Entrenamiento" : "Training", Icon: Dumbbell },
+    { id: "progreso", label: locale === "es" ? "Progreso" : "Progress", Icon: Target },
+    { id: "nutricion", label: locale === "es" ? "Nutrición" : "Nutrition", Icon: Utensils },
+  ];
+
   return (
-    <>
-      <section className="relative overflow-hidden border-b border-brand/25 bg-cloud pt-12 pb-10 sm:pt-16 sm:pb-12 lg:pt-20">
-        <div
-          className="absolute inset-0 bg-grid opacity-50"
-          aria-hidden="true"
-        />
-        <div className="container-x relative">
-          <SectionHeading
-            eyebrow={dict.nav.account}
-            title={dict.account.title}
-            subtitle={dict.account.subtitle}
-          />
+    <main className="account-app">
+      <section className="account-hero">
+        <div className="account-hero-grid" aria-hidden="true" />
+        <div className="container-x account-hero-inner">
+          <div className="account-hero-copy">
+            <span className="account-hero-eyebrow">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              {locale === "es" ? "STRONG · ÁREA DE SOCIO" : "STRONG · MEMBER SPACE"}
+            </span>
+            <h1 className="display-xl account-hero-title">
+              {locale === "es" ? <>Tu espacio<span> de entrenamiento</span></> : <>Your training<span> space</span></>}
+            </h1>
+            <p className="account-hero-subtitle">{dict.account.subtitle}</p>
+            <div className="account-hero-status">
+              <span className="account-status-dot" aria-hidden="true" />
+              {locale === "es" ? "CLASES · PROGRESO · BIENESTAR" : "CLASSES · PROGRESS · WELLNESS"}
+            </div>
+          </div>
+          <div className="account-hero-art" aria-hidden="true">
+            <div className="account-orbit account-orbit--one" />
+            <div className="account-orbit account-orbit--two" />
+            <div className="account-orb-core"><Dumbbell /></div>
+            <span className="account-orb-spark account-orb-spark--one" />
+            <span className="account-orb-spark account-orb-spark--two" />
+          </div>
         </div>
       </section>
 
+      {showClientNavigation ? (
+        <nav className="container-x account-anchor-nav" aria-label={locale === "es" ? "Secciones de Mi cuenta" : "My account sections"}>
+          <div className="account-anchor-track">
+            {accountSections.map(({ id, label, Icon }) => (
+              <a key={id} href={`#${id}`} className="account-anchor-link">
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </a>
+            ))}
+          </div>
+        </nav>
+      ) : null}
+
       {user && isStaffRole(user.role) && user.mfa !== "ok" && (
-        <section className="container-x pt-10">
+        <section className="container-x pt-8">
           <MfaSetup locale={locale} role={user.role ?? ""} initialState={user.mfa} />
         </section>
       )}
 
       {user && isStaffRole(user.role) ? (
-        // El personal (entrenador, caja, administración) no es cliente: no ve pase, reservas ni plan de socio.
-        <section className="py-10 sm:py-12 lg:py-14">
-          <div className="container-x">
-            <div className="flex max-w-xl flex-col gap-4 rounded-2xl border border-line bg-card p-6">
-              <h2 className="text-[1.0625rem] font-semibold text-ink">Cuenta de personal</h2>
-              <p className="text-[0.875rem] leading-relaxed text-mist">
-                Tu cuenta es de personal, no de cliente: no tiene pase ni reservas.{user.role === "trainer" ? " Tus clientes asignados y su asistencia están en Mis clientes." : " Tu acceso está en el panel de gestión."}
-              </p>
-              <div>
-                <ButtonLink href={`/${locale}${user.role === "trainer" ? "/panel/entrenador" : "/panel"}`} size="lg">
-                  {user.role === "trainer" ? "Ir a Mis clientes" : "Ir al panel"}
-                </ButtonLink>
-              </div>
-            </div>
+        <section className="container-x account-flow account-state-card">
+          <div className="account-state-icon"><Activity aria-hidden="true" /></div>
+          <div>
+            <p className="account-section-kicker">{locale === "es" ? "CUENTA DE PERSONAL" : "STAFF ACCOUNT"}</p>
+            <h2 className="account-section-title">{locale === "es" ? "Tu espacio de trabajo" : "Your workspace"}</h2>
+            <p className="account-section-copy">
+              {locale === "es"
+                ? `Tu cuenta es de personal, no de cliente: no tiene pase ni reservas.${user.role === "trainer" ? " Tus clientes asignados y su asistencia están en Mis clientes." : " Tu acceso está en el panel de gestión."}`
+                : `This is a staff account, not a member account: it has no pass or bookings.${user.role === "trainer" ? " Your assigned clients and attendance are in My clients." : " Your tools are in the management panel."}`}
+            </p>
+            <ButtonLink href={`/${locale}${user.role === "trainer" ? "/panel/entrenador" : "/panel"}`} size="lg" className="mt-5">
+              {user.role === "trainer" ? (locale === "es" ? "Ir a Mis clientes" : "Go to My clients") : (locale === "es" ? "Ir al panel" : "Open dashboard")}
+            </ButtonLink>
           </div>
         </section>
       ) : ageError !== null ? (
-        <section className="container-x py-12">
-          <DataUnavailable locale={locale} code={ageError} />
+        <section className="container-x account-flow account-state-card">
+          <div className="account-state-icon"><Activity aria-hidden="true" /></div>
+          <div>
+            <p className="account-section-kicker">{locale === "es" ? "ESTADO DE LA CUENTA" : "ACCOUNT STATUS"}</p>
+            <h2 className="account-section-title">{locale === "es" ? "No pudimos verificar tu edad" : "We could not verify your age"}</h2>
+            <DataUnavailable locale={locale} code={ageError} />
+          </div>
         </section>
       ) : ageStatus === "minor" ? (
-        <section className="py-10 sm:py-12 lg:py-14">
-          <div className="container-x">
-            <div className="flex max-w-xl flex-col gap-4 rounded-2xl border border-line bg-card p-6">
-              <h2 className="text-[1.0625rem] font-semibold text-ink">Tu cuenta está activa</h2>
-              <p className="text-[0.875rem] leading-relaxed text-mist">
-                Esta cuenta es para mayores de 18 años. Mientras tanto no tenés acceso al pase, las reservas, el progreso, la asistencia ni la calculadora. Si tenés dudas, acercate al gimnasio.
-              </p>
-            </div>
+        <section className="container-x account-flow account-state-card">
+          <div className="account-state-icon"><Activity aria-hidden="true" /></div>
+          <div>
+            <p className="account-section-kicker">{locale === "es" ? "ESTADO DE LA CUENTA" : "ACCOUNT STATUS"}</p>
+            <h2 className="account-section-title">{locale === "es" ? "Tu cuenta está activa" : "Your account is active"}</h2>
+            <p className="account-section-copy">
+              {locale === "es"
+                ? "Esta cuenta es para mayores de 18 años. Mientras tanto no tenés acceso al pase, las reservas, el progreso, la asistencia ni la calculadora. Si tenés dudas, acercate al gimnasio."
+                : "This account is for adults 18 and older. Until then, the pass, bookings, progress, attendance and calculator are unavailable. Please ask the gym if you have questions."}
+            </p>
           </div>
         </section>
       ) : (
-        <>
+        <div className="container-x account-flow">
           <ClientPass />
-          <section className="py-10 sm:py-12 lg:py-14">
-            <div className="container-x">
-              <AccountDashboard initialBookings={bookings} plans={plans}
-                accountPlan={user && assignedPlan ? { userId: user.id, ...assignedPlan } : null} />
-            </div>
+
+          <section className="account-dashboard-zone" aria-label={locale === "es" ? "Resumen de cuenta y reservas" : "Account and booking overview"}>
+            <AccountDashboard
+              initialBookings={bookings}
+              plans={plans}
+              accountPlan={user && assignedPlan ? { userId: user.id, ...assignedPlan } : null}
+            />
           </section>
-          <section className="pb-6">
-            <div className="container-x">
-              <Link
-                href={`/${locale}/mi-cuenta/ejercicios`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-5 transition-colors hover:border-brand"
-              >
-                <div className="min-w-0">
-                  <p className="text-[0.65rem] font-bold tracking-[0.18em] text-brand-300 uppercase">
-                    Biblioteca
-                  </p>
-                  <h2 className="mt-1 text-xl font-bold text-ink">Ejercicios y rutinas</h2>
-                  <p className="mt-1 text-sm text-fog">
-                    Cómo se hace cada ejercicio, qué músculo trabaja, con qué
-                    máquina y cuántas series y repeticiones. Guardá los tuyos en
-                    «Mi rutina».
-                  </p>
+
+          <section id="entrenamiento" className="account-feature-card account-card-hover">
+            <div className="account-feature-art" aria-hidden="true">
+              <div className="account-feature-ring" />
+              <Dumbbell className="account-feature-dumbbell" />
+            </div>
+            <div className="account-feature-copy">
+              <p className="account-section-kicker">{locale === "es" ? "BIBLIOTECA INTERACTIVA" : "INTERACTIVE LIBRARY"}</p>
+              <h2 className="account-section-title">{locale === "es" ? "Ejercicios y rutinas" : "Exercises and routines"}</h2>
+              <p className="account-section-copy">
+                {locale === "es"
+                  ? "Explorá cómo se hace cada ejercicio, qué músculos trabaja y con qué equipo. Guardá tus favoritos en tu rutina personal."
+                  : "Explore how each exercise is done, the muscles it works and the equipment used. Save favorites to your personal routine."}
+              </p>
+            </div>
+            <Link href={`/${locale}/mi-cuenta/ejercicios`} className="account-feature-action">
+              {locale === "es" ? "Abrir biblioteca" : "Open library"}
+              <span aria-hidden="true">↗</span>
+            </Link>
+          </section>
+
+          <section className="account-data-zone" aria-label={locale === "es" ? "Seguimiento personal" : "Personal tracking"}>
+            <div id="progreso" className="account-content-section">
+              <div className="account-section-heading">
+                <span className="account-section-icon"><Target aria-hidden="true" /></span>
+                <div>
+                  <p className="account-section-kicker">{locale === "es" ? "SEGUIMIENTO PERSONAL" : "PERSONAL TRACKING"}</p>
+                  <h2 className="account-section-title">{locale === "es" ? "Tu progreso" : "Your progress"}</h2>
                 </div>
-                <span className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-onbrand">
-                  Abrir biblioteca
-                </span>
-              </Link>
-            </div>
-          </section>
-          <section className="pb-10 sm:pb-12 lg:pb-14">
-            <div className="container-x">
+                <span className="account-section-line" aria-hidden="true" />
+              </div>
               {myProgress && myProgress.ok ? (
                 <MyProgress data={myProgress.data} />
               ) : myProgress && !myProgress.ok ? (
-                <p className="rounded-2xl border border-line bg-card p-6 text-[0.9375rem] text-mist">
-                  Tu progreso no se pudo cargar en este momento. Intentá de nuevo más tarde.
-                </p>
+                <p className="account-message-card">{locale === "es" ? "Tu progreso no se pudo cargar en este momento. Intentá de nuevo más tarde." : "Your progress could not be loaded right now. Please try again later."}</p>
               ) : null}
-              {myAttendance && (myAttendance.ok ? (
-                <div className="mt-8"><AttendanceTable data={myAttendance.data} title="Mi asistencia" /></div>
-              ) : (
-                <p className="mt-8 rounded-2xl border border-line bg-card p-6 text-[0.9375rem] text-mist">
-                  Tu asistencia no se pudo cargar en este momento. Intentá de nuevo más tarde.
-                </p>
-              ))}
-              {user && !isStaffRole(user.role) && (
-                <div className="mt-8 grid gap-4">
-                  <h2 className="text-xl font-bold text-ink">Tu plan nutricional y rutina</h2>
-                  <NutritionCalculator mode="client" />
+            </div>
+
+            <div className="account-content-section">
+              <div className="account-section-heading">
+                <span className="account-section-icon"><CalendarDays aria-hidden="true" /></span>
+                <div>
+                  <p className="account-section-kicker">{locale === "es" ? "CONSTANCIA" : "CONSISTENCY"}</p>
+                  <h2 className="account-section-title">{locale === "es" ? "Mi asistencia" : "My attendance"}</h2>
                 </div>
-              )}
+                <span className="account-section-line" aria-hidden="true" />
+              </div>
+              {myAttendance && (myAttendance.ok ? (
+                <AttendanceTable data={myAttendance.data} title={locale === "es" ? "Visitas registradas" : "Recorded visits"} />
+              ) : (
+                <p className="account-message-card">{locale === "es" ? "Tu asistencia no se pudo cargar en este momento. Intentá de nuevo más tarde." : "Your attendance could not be loaded right now. Please try again later."}</p>
+              ))}
             </div>
           </section>
-        </>
+
+          {user && !isStaffRole(user.role) ? (
+            <section id="nutricion" className="account-nutrition-panel">
+              <div className="account-section-heading">
+                <span className="account-section-icon"><Utensils aria-hidden="true" /></span>
+                <div>
+                  <p className="account-section-kicker">{locale === "es" ? "PLANIFICACIÓN Y BIENESTAR" : "PLANNING AND WELLNESS"}</p>
+                  <h2 className="account-section-title">{locale === "es" ? "Tu plan nutricional y rutina" : "Your nutrition plan and routine"}</h2>
+                  <p className="account-section-copy">{locale === "es" ? "Tu plan personalizado, sujeto a revisión del equipo cuando corresponda." : "Your personal plan, subject to staff review when needed."}</p>
+                </div>
+                <span className="account-section-line" aria-hidden="true" />
+              </div>
+              <NutritionCalculator mode="client" />
+            </section>
+          ) : null}
+        </div>
       )}
-    </>
+    </main>
   );
 }
