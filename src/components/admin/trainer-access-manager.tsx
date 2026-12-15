@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { UserCheck, UserPlus, Users } from "lucide-react";
-import type { TrainerAccessRow, TrainerAccessStatus } from "@/lib/data/queries";
+import type { PersonalTrainingAdminSetting, TrainerAccessRow, TrainerAccessStatus } from "@/lib/data/queries";
 
 const STATUS_LABEL: Record<TrainerAccessStatus, string> = {
   pending: "Pendiente",
@@ -48,11 +48,15 @@ export function TrainerAccessManager({
   initialRequests,
   trainers,
   clients,
+  personalTraining,
+  trainerShifts,
 }: {
   initialEnabled: boolean;
   initialRequests: TrainerAccessRow[];
   trainers: TrainerOption[];
   clients: ClientOption[];
+  personalTraining: PersonalTrainingAdminSetting[];
+  trainerShifts: Array<{ trainerId: string; shift: "morning" | "evening" }>;
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initialEnabled);
@@ -76,9 +80,10 @@ export function TrainerAccessManager({
       ...t,
       approved: rows
         .filter((r) => r.trainerId === t.id && r.status === "approved")
-        .map((r) => ({ key: r.id, name: r.clientName })),
+        .map((r) => ({ key: r.clientId, name: r.clientName })),
+      shift: trainerShifts.find((s) => s.trainerId === t.id)?.shift ?? "morning",
     }));
-  }, [trainers, rows]);
+  }, [trainers, rows, trainerShifts]);
 
   async function post(key: string, payload: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
     setBusy(key);
@@ -133,6 +138,26 @@ export function TrainerAccessManager({
         ? "Los entrenadores ya pueden buscar y pedir clientes. Cada pedido igual lo aprobás vos."
         : "Los entrenadores ya no pueden buscar ni pedir clientes. Los clientes ya aprobados siguen asignados.",
     });
+  }
+
+  async function saveShift(trainerId: string, shift: "morning" | "evening") {
+    const result = await post(`shift-${trainerId}`, { action: "set_shift", trainerId, shift });
+    if (!result.ok) setNotice({ tone: "error", text: result.message });
+    else { setNotice({ tone: "ok", text: "Turno habitual actualizado; el servicio personal se imparte en el turno contrario." }); router.refresh(); }
+  }
+
+  async function updatePersonalTraining(trainerId: string, clientId: string, field: "active" | "routine" | "goal" | "measurements", value: boolean) {
+    const current = personalTraining.find((s) => s.clientId === clientId);
+    const next = {
+      active: current?.active ?? false,
+      routine: current?.routine ?? false,
+      goal: current?.goal ?? false,
+      measurements: current?.measurements ?? false,
+      [field]: value,
+    };
+    const result = await post(`personal-${clientId}`, { action: "personal_training", trainerId, clientId, ...next });
+    if (!result.ok) setNotice({ tone: "error", text: result.message });
+    else { setNotice({ tone: "ok", text: "Servicio y permisos del entrenamiento personal actualizados." }); router.refresh(); }
   }
 
   async function decide(row: TrainerAccessRow, decision: "approved" | "rejected" | "revoked") {
@@ -281,15 +306,43 @@ export function TrainerAccessManager({
                     </p>
                   </div>
                 </header>
+                <label className="grid gap-1 text-xs text-mist">
+                  Turno laboral habitual
+                  <select aria-label={`Turno habitual de ${t.fullName}`} value={t.shift}
+                    onChange={(e) => saveShift(t.id, e.target.value as "morning" | "evening")}
+                    className="h-9 rounded-lg border border-line bg-card px-2 text-sm text-ink">
+                    <option value="morning">Matutino → servicio vespertino</option>
+                    <option value="evening">Vespertino → servicio matutino</option>
+                  </select>
+                </label>
                 {t.approved.length === 0 ? (
                   <p className="text-[0.8125rem] text-mist">Sin clientes asignados todavía.</p>
                 ) : (
-                  <ul className="flex flex-wrap gap-2">
-                    {t.approved.map((c) => (
-                      <li key={c.key} className="rounded-full bg-cloud px-3 py-1 text-[0.75rem] text-ink">
-                        {c.name}
-                      </li>
-                    ))}
+                  <ul className="grid gap-3">
+                    {t.approved.map((c) => {
+                      const setting = personalTraining.find((s) => s.clientId === c.key);
+                      const active = setting?.active ?? false;
+                      return (
+                        <li key={c.key} className="rounded-xl border border-line bg-cloud/60 p-3">
+                          <p className="mb-2 text-sm font-semibold text-ink">{c.name}</p>
+                          <div className="grid gap-2 text-xs text-mist">
+                            {([
+                              ["active", "Entrenamiento personal contratado y activo", active],
+                              ["routine", "Puede asignar rutina personalizada", setting?.routine ?? false],
+                              ["goal", "Puede gestionar metas", setting?.goal ?? false],
+                              ["measurements", "Puede registrar medidas", setting?.measurements ?? false],
+                            ] as const).map(([field, labelText, checked]) => (
+                              <label key={field} className="flex items-start gap-2">
+                                <input type="checkbox" checked={checked} disabled={busy === `personal-${c.key}` || (field !== "active" && !active)}
+                                  onChange={(e) => updatePersonalTraining(t.id, c.key, field, e.target.checked)} className="mt-0.5 accent-brand" />
+                                <span>{labelText}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <p className="mt-2 text-[0.6875rem] text-fog">Sesiones personales: turno contrario al laboral del entrenador.</p>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </article>

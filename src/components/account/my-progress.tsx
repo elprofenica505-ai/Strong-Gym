@@ -96,6 +96,18 @@ export function MyProgress({ data }: { data: MyProgressData | null }) {
             </div>
           )}
 
+          {data?.personalRoutine && (
+            <div className="account-progress-card rounded-2xl border border-brand/30 bg-card p-6">
+              <h3 className="text-[1.0625rem] font-semibold text-ink">Mi rutina personalizada: {data.personalRoutine.name}</h3>
+              <p className="mt-1 text-[0.875rem] text-mist">Días: {data.personalRoutine.days.join(", ")}</p>
+              <ul className="mt-3 flex flex-col gap-1.5 text-[0.9375rem] text-ink">
+                {data.personalRoutine.exercises.map((e, i) => (
+                  <li key={i}>{e.ejercicio}{e.series ? ` · ${e.series} series` : ""}{e.reps ? ` · ${e.reps} repeticiones` : ""}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="account-progress-card rounded-2xl border border-line bg-card p-6">
             <h3 className="text-[1.0625rem] font-semibold text-ink">Historial de peso</h3>
             <table className="mt-3 w-full text-left text-[0.875rem]">

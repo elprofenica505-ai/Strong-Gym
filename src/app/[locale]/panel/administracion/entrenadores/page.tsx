@@ -67,7 +67,7 @@ export default async function EntrenadoresAccesoPage({
           <SectionHeading
             eyebrow="Administración · Entrenadores"
             title="Entrenadores y accesos"
-            subtitle="Decidí qué clientes ve cada entrenador. Sólo vos aprobás; caja registra pedidos pero no aprueba."
+            subtitle="Aprobá el acceso, confirmá el servicio contratado y definí el turno laboral. La rutina, las metas y las medidas tienen permisos independientes por socio."
           />
         </div>
       </section>
@@ -112,6 +112,8 @@ export default async function EntrenadoresAccesoPage({
                   initialRequests={result.data.requests}
                   trainers={trainers}
                   clients={clients}
+                  personalTraining={result.data.personalTraining}
+                  trainerShifts={result.data.trainerShifts}
                 />
               </section>
             </div>

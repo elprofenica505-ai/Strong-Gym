@@ -37,6 +37,11 @@ const bodySchema = z.discriminatedUnion("action", [
     trainerId: z.string().uuid(),
     clientId: z.string().uuid(),
   }),
+  z.object({ action: z.literal("set_shift"), trainerId: z.string().uuid(), shift: z.enum(["morning", "evening"]) }),
+  z.object({
+    action: z.literal("personal_training"), trainerId: z.string().uuid(), clientId: z.string().uuid(),
+    active: z.boolean(), routine: z.boolean(), goal: z.boolean(), measurements: z.boolean(),
+  }),
 ]);
 
 const messages: Record<string, [string, number]> = {
@@ -46,6 +51,8 @@ const messages: Record<string, [string, number]> = {
   INVALID_DECISION: ["Decisión no válida.", 422],
   INVALID_TRAINER: ["Esa cuenta no es de entrenador.", 409],
   INACTIVE_CLIENT: ["Ese cliente no está activo.", 409],
+  ACCESS_NOT_APPROVED: ["Primero debe aprobarse el acceso del entrenador a este cliente.", 409],
+  INVALID_SHIFT: ["Elegí un turno laboral válido.", 422],
 };
 
 /**
@@ -96,6 +103,19 @@ export async function POST(request: Request) {
     });
     if (error) return failure(error, "admin/trainer-access assign");
     return NextResponse.json({ ok: true, requestId: data, status: "approved" }, { headers });
+  }
+  if (body.action === "set_shift") {
+    const { error } = await supabase.rpc("admin_set_trainer_shift", { p_trainer: body.trainerId, p_shift: body.shift });
+    if (error) return failure(error, "admin/trainer-access shift");
+    return NextResponse.json({ ok: true }, { headers });
+  }
+  if (body.action === "personal_training") {
+    const { error } = await supabase.rpc("admin_set_personal_training", {
+      p_trainer: body.trainerId, p_client: body.clientId, p_active: body.active,
+      p_routine: body.routine, p_goal: body.goal, p_measurements: body.measurements,
+    });
+    if (error) return failure(error, "admin/trainer-access personal training");
+    return NextResponse.json({ ok: true }, { headers });
   }
 
   // Interruptores de staff_permissions: entrenadores y permisos de caja.

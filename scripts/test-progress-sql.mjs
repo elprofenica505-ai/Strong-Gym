@@ -177,4 +177,43 @@ const ajeno = (await as(trainer2, 'aal2', 'select public.my_progress() as p'))[0
 ok('otra cuenta no recibe la altura ajena', ajeno === null || ajeno.ficha_height_cm == null);
 ok('anon sigue sin poder llamar my_progress (00054)', await denied(as(null, null, 'select public.my_progress()'), /permission denied|42501/));
 
-console.log(`\n${checks} comprobaciones PASS (00039 medidas, metas y rutinas)`);
+// 10) Entrenamiento personal: aprobación/access + permiso explícito + turno contrario
+await db.exec(sql('supabase/migrations/00100_entrenamiento_personal.sql'));
+ok('00100 se aplica sobre el esquema vigente', true);
+ok('admin configura turno laboral matutino', (await as(admin, 'aal2', "select public.admin_set_trainer_shift($1, 'morning')", [trainer])).length === 1);
+ok('servicio sin activar no permite rutina personalizada', await denied(as(trainer, 'aal2',
+  "select public.set_client_personal_routine($1,'Personal',ARRAY['lunes'],$2)", [ana, JSON.stringify([{ ejercicio: 'Peso muerto', series: 3, reps: '8', descanso_s: 90 }])])));
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,false,false,false)", [trainer, ana]);
+ok('servicio activo sin permiso de rutina sigue bloqueando escritura', await denied(as(trainer, 'aal2',
+  "select public.set_client_personal_routine($1,'Personal',ARRAY['lunes'],$2)", [ana, JSON.stringify([{ ejercicio: 'Peso muerto', series: 3, reps: '8', descanso_s: 90 }])])));
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,true,false,false)", [trainer, ana]);
+ok('entrenador aprobado con servicio y permiso asigna rutina personal', (await as(trainer, 'aal2',
+  "select public.set_client_personal_routine($1,'Personal',ARRAY['lunes'],$2)", [ana, JSON.stringify([{ ejercicio: 'Peso muerto', series: 3, reps: '8', descanso_s: 90 }])])).length === 1);
+ok('rutina base existente permanece activa junto con la personalizada',
+  (await as(admin, 'aal2', "select count(*)::int as n from client_routines where client_id=$1 and status='activa'", [ana]))[0].n === 2);
+ok('sólo existe una rutina activa por categoría',
+  (await as(admin, 'aal2', "select count(*)::int as n from client_routines where client_id=$1 and routine_type='personalized' and status='activa'", [ana]))[0].n === 1);
+ok('sin permiso separado el entrenador no cambia metas', await denied(as(trainer, 'aal2',
+  "select public.set_client_goal($1,'ganancia',null,$2,$3,75)", [ana, today, borde.limite])));
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,true,true,true)", [trainer, ana]);
+ok('permiso de meta separado habilita al entrenador', (await as(trainer, 'aal2',
+  "select public.set_client_goal($1,'ganancia',null,$2,$3,75)", [ana, today, borde.limite])).length === 1);
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,true,true,false)", [trainer, ana]);
+ok('sin permiso separado el entrenador no registra medidas', await denied(as(trainer, 'aal2',
+  "select public.record_body_measurement($1,$2,70,null,'{}'::jsonb,null)", [ana, today])));
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,true,true,true)", [trainer, ana]);
+ok('permiso de medición separado habilita al entrenador', (await as(trainer, 'aal2',
+  "select public.record_body_measurement($1,$2,70,null,'{}'::jsonb,null)", [ana, today])).length === 1);
+const status = (await as(trainer, 'aal2', 'select public.personal_training_status($1) as s', [ana]))[0].s;
+ok('estado del entrenador informa el turno personal vespertino opuesto', status.personal_shift === 'evening' && status.routine === true);
+await db.query(`insert into trainer_client_access(trainer_id, client_id, status, requested_via) values ($1, $2, 'approved', 'trainer')`, [trainer, memberClient]);
+await as(admin, 'aal2', "select public.admin_set_personal_training($1,$2,true,true,false,false)", [trainer, memberClient]);
+await as(admin, 'aal2', "select public.set_client_routine($1,'Sistema',ARRAY['martes'],$2)", [memberClient, JSON.stringify([{ ejercicio: 'Remo', series: 3, reps: '10' }])]);
+await as(trainer, 'aal2', "select public.set_client_personal_routine($1,'Personal del socio',ARRAY['jueves'],$2)", [memberClient, JSON.stringify([{ ejercicio: 'Sentadilla', series: 3, reps: '8' }])]);
+const myPersonal = (await as(member, 'aal1', 'select public.my_progress() as p'))[0].p;
+ok('el socio consulta su rutina personalizada sin perder la estándar',
+  myPersonal.routine?.name === 'Sistema' && myPersonal.personal_routine?.name === 'Personal del socio');
+ok('otro entrenador no puede configurar el servicio de este cliente', await denied(as(trainer2, 'aal2',
+  "select public.set_client_personal_routine($1,'Ajena',ARRAY['lunes'],$2)", [ana, JSON.stringify([{ ejercicio: 'Press', series: 2, reps: '10' }])])));
+
+console.log(`\n${checks} comprobaciones PASS (00039 + 00100 progreso y entrenamiento personal)`);

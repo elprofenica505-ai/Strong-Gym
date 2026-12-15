@@ -61,12 +61,20 @@ export default async function ProgresoClientePage({
   if (!DEMO_MODE && (!user || !isStaffRole(user.role) || user.mfa !== "ok")) {
     redirect(`/${locale}/panel`);
   }
-  const canRecord = DEMO_MODE ? false : isStaffRole(user?.role);
-  const canManage = DEMO_MODE ? false : isAdminRole(user?.role) || user?.role === "trainer";
   const canCreateNutritionPlan = DEMO_MODE ? false : isAdminRole(user?.role) || user?.role === "trainer";
 
   const result = DEMO_MODE || !/^[0-9a-f-]{36}$/i.test(id) ? null : await readData(() => getClientProgress(id));
   const data: ClientProgress | null = result && result.ok ? result.data : null;
+  let trainerSettings: { routine?: boolean; goal?: boolean; measurements?: boolean; personal_shift?: string | null } = {};
+  if (!DEMO_MODE && data && user?.role === "trainer") {
+    const db = await getSupabaseServerClient();
+    const { data: settings } = db ? await db.rpc("personal_training_status", { p_client: id }) : { data: null };
+    trainerSettings = (settings ?? {}) as typeof trainerSettings;
+  }
+  const canManageRoutine = !DEMO_MODE && (isAdminRole(user?.role) || (user?.role === "trainer" && trainerSettings.routine === true));
+  const canManageGoal = !DEMO_MODE && (isAdminRole(user?.role) || (user?.role === "trainer" && trainerSettings.goal === true));
+  const canRecord = !DEMO_MODE && (isAdminRole(user?.role) || user?.role === "cashier" || (user?.role === "trainer" && trainerSettings.measurements === true));
+  const personalShiftLabel = trainerSettings.personal_shift === "morning" ? "matutino" : trainerSettings.personal_shift === "evening" ? "vespertino" : null;
   const attResult = DEMO_MODE || !/^[0-9a-f-]{36}$/i.test(id) ? null : await readData(() => getClientAttendance(id));
   const attendance = attResult && attResult.ok ? attResult.data : null;
   const today = managuaToday();
@@ -135,7 +143,7 @@ export default async function ProgresoClientePage({
             ) : (
               <>
                 {category && <p className="rounded-xl border border-line bg-card px-4 py-3 text-[0.9rem] text-ink">Categoría: <strong>{category}</strong></p>}
-                <ProgressView data={data} today={today} canRecord={canRecord} canManage={canManage} isAdmin={isAdminRole(user?.role)} attendance={attendance} attendanceFailed={!!(attResult && !attResult.ok)} />
+                <ProgressView data={data} today={today} canRecord={canRecord} canManageGoal={canManageGoal} canManageRoutine={canManageRoutine} isTrainer={user?.role === "trainer"} personalShiftLabel={personalShiftLabel} isAdmin={isAdminRole(user?.role)} attendance={attendance} attendanceFailed={!!(attResult && !attResult.ok)} />
                 {canCreateNutritionPlan && (<section className="grid gap-3"><h2 className="text-xl font-bold text-ink">Plan nutricional y rutina</h2><NutritionCalculator mode="staff" clientId={data.clientId} isAdmin={isAdminRole(user?.role)} /></section>)}
               </>
             )
@@ -147,8 +155,8 @@ export default async function ProgresoClientePage({
 }
 
 function ProgressView({
-  data, today, canRecord, canManage, isAdmin, attendance, attendanceFailed,
-}: { data: ClientProgress; today: string; canRecord: boolean; canManage: boolean; isAdmin: boolean; attendance: AttendanceData | null; attendanceFailed: boolean }) {
+  data, today, canRecord, canManageGoal, canManageRoutine, isTrainer, personalShiftLabel, isAdmin, attendance, attendanceFailed,
+}: { data: ClientProgress; today: string; canRecord: boolean; canManageGoal: boolean; canManageRoutine: boolean; isTrainer: boolean; personalShiftLabel: string | null; isAdmin: boolean; attendance: AttendanceData | null; attendanceFailed: boolean }) {
   const last = data.measurements[0];
   const withHeight = data.measurements.find((m) => m.heightCm !== null);
   const height = data.fichaHeightCm ?? withHeight?.heightCm ?? null;
@@ -166,20 +174,35 @@ function ProgressView({
     : null;
   const goalLabel = data.goal ? GOAL_TYPES.find((g) => g.key === data.goal?.goalType)?.label : null;
   const routineGroups = data.routine ? groupRoutineByDay(data.routine.exercises) : [];
+  const personalRoutineGroups = data.personalRoutine ? groupRoutineByDay(data.personalRoutine.exercises) : [];
+  const availableActions = [
+    canRecord ? "registrar mediciones" : null,
+    canManageGoal ? "gestionar metas" : null,
+    canManageRoutine ? (isTrainer ? "asignar rutina personalizada" : "cambiar rutina") : null,
+  ].filter(Boolean).join(", ");
 
   return (
     <>
       {isAdmin && <HeightCorrectionForm clientId={data.clientId} currentHeight={height} />}
-      {(canRecord || canManage) && (
+      {isTrainer && (
+        <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-sm text-mist">
+          {personalShiftLabel
+            ? `Servicio personal autorizado en turno ${personalShiftLabel}, opuesto a tu horario laboral habitual.`
+            : "El entrenamiento personal y sus permisos aún no están habilitados por administración."}
+        </p>
+      )}
+      {(canRecord || canManageGoal || canManageRoutine) && (
         <details className="rounded-2xl border border-brand/30 bg-card p-4">
           <summary className="cursor-pointer text-lg font-bold text-ink">
-            + Registrar medición{canManage ? ", cambiar meta o rutina" : ""}
+            + {availableActions}
           </summary>
           <div className="mt-4">
             <ProgressForms
               clientId={data.clientId}
               canRecord={canRecord}
-              canManage={canManage}
+              canManageGoal={canManageGoal}
+              canManageRoutine={canManageRoutine}
+              personalizedRoutine={isTrainer}
               today={today}
               maxTargetDate={addMonths(today, 12)}
             />
@@ -255,6 +278,24 @@ function ProgressView({
           <p className="text-sm text-fog">Sin rutina activa.</p>
         )}
       </section>
+
+      {data.personalRoutine && (
+        <section className="rounded-2xl border border-brand/30 bg-card p-4">
+          <h2 className="mb-2 text-lg font-bold text-ink">Rutina personalizada del entrenador</h2>
+          <p className="text-sm text-fog"><span className="font-semibold text-ink">{data.personalRoutine.name}</span> · desde {data.personalRoutine.startsOn}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {data.personalRoutine.days.map((d) => <span key={d} className="rounded-full border border-brand/40 bg-brand/[0.08] px-3 py-1 text-xs font-semibold text-ink">{d}</span>)}
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {personalRoutineGroups.map((g) => (
+              <div key={g.day} className="rounded-xl border border-line p-3">
+                <h3 className="font-semibold text-ink">{g.day}</h3>
+                {g.items.map((it, i) => <p key={`${g.day}-${i}`} className="mt-2 text-sm text-mist">{it.name} · {formatSeries(it.series)} · {it.reps ?? "—"}</p>)}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-line bg-card p-4">
         <h2 className="mb-2 text-lg font-bold text-ink">Historial de mediciones</h2>
