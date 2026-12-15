@@ -21,10 +21,11 @@ import {
   type ExportFilters,
 } from "./export-filter.ts";
 import type { FinanceReportData } from "./load";
+import { siteConfig } from "../../config/site.ts";
 import { presentSheet } from "./present.ts";
 
 /** Nombre fijo: el Excel maestro siempre se llama igual y se regenera con datos actuales. */
-export const MASTER_FILENAME = "Strong-Gym-Maestro.xlsx";
+export const MASTER_FILENAME = `${siteConfig.fileSlug}-Maestro.xlsx`;
 
 const stampFmt = new Intl.DateTimeFormat("es-NI", {
   timeZone: "America/Managua",
@@ -81,7 +82,7 @@ export async function buildFilteredWorkbook(data: FinanceReportData, filters: Ex
 
 async function buildLedgerWorkbook(data: FinanceReportData, now: Date, filters: ExportFilters | null): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Strong Gym";
+  wb.creator = siteConfig.brandLabel;
   wb.created = now;
   const today = managuaDay(now);
   const rows = filters ? filterLedger(data.rows, filters) : data.rows;

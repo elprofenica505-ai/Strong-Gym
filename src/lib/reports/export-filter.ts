@@ -8,6 +8,7 @@
  * - La deuda por cliente se calcula siempre con todo el historial; el filtro de fechas no cambia saldos.
  *   Los filtros de cliente sí aplican a la lista de pagos pendientes.
  */
+import { siteConfig } from "../../config/site.ts";
 import { KIND_LABEL, managuaDay, type DebtEntryRow, type LedgerRow, type NameMaps, type PendingClient } from "./finance-report.ts";
 
 export type ExportKind = "all" | "income" | "expense";
@@ -142,7 +143,7 @@ export function describeFilters(f: ExportFilters, maps: NameMaps): [string, stri
 export function exportFilename(f: ExportFilters, ext: "xlsx" | "csv"): string {
   const from = f.from ?? "inicio";
   const to = f.to ?? "hoy";
-  return `Strong-Gym-Reporte_${from}_a_${to}.${ext}`;
+  return `${siteConfig.fileSlug}-Reporte_${from}_a_${to}.${ext}`;
 }
 
 const stampFmt = new Intl.DateTimeFormat("sv-SE", {

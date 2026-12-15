@@ -28,20 +28,24 @@ select id, full_name, email, role from public.profiles where role = 'admin';
 
 
 -- ------------------------------------------------------------
---  2 · CAJA: LAS DOS CUENTAS DE EFECTIVO
+--  2 · CAJA: CUENTA PRINCIPAL DE EFECTIVO (SÓLO CÓRDOBAS - NIO)
 -- ------------------------------------------------------------
---  Sin esto la pantalla de Caja no tiene dónde abrir turno.
---  Los bancos se agregan después desde Administración → Dinero,
---  con los números reales del gimnasio.
+--  Conforme a la normativa monetaria de Nicaragua, todos los precios,
+--  cobros y cuentas activas operan exclusivamente en Córdobas (C$).
+--  Sin esta cuenta la pantalla de Caja no tiene dónde abrir turno.
+--  Los bancos en Córdobas se agregan después desde Administración →
+--  Dinero, con los números reales del gimnasio.
 
 insert into public.accounts (id, slug, name, kind, currency, holder_name)
 values
-  ('acc_cash_nio', 'caja-cordobas',  'Caja fuerte (C$)',  'cash', 'NIO', '<<NOMBRE DEL GIMNASIO>>'),
-  ('acc_cash_usd', 'caja-dolares',   'Caja fuerte (US$)', 'cash', 'USD', '<<NOMBRE DEL GIMNASIO>>')
+  ('acc_cash_nio', 'caja-cordobas', 'Caja fuerte (C$)', 'cash', 'NIO', '<<NOMBRE DEL GIMNASIO>>')
 on conflict (id) do update set
   name        = excluded.name,
   holder_name = excluded.holder_name,
   is_active   = true;
+
+-- Garantizar que ninguna cuenta en dólares quede activa.
+update public.accounts set is_active = false where currency <> 'NIO';
 
 select id, name, kind, currency, is_active from public.accounts order by id;
 

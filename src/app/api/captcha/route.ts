@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, rateLimited, WRITE_RULES } from "@/lib/security/rate-limit";
 import { sameOrigin } from "@/lib/security/same-origin";
 import {
   clientIpFromRequest,
@@ -35,16 +36,20 @@ export async function POST(request: Request) {
     }
 
     const ip = clientIpFromRequest(request);
+    const limit = await checkRateLimit({
+      scope: "captcha",
+      raw: ip ?? "unknown",
+      rule: WRITE_RULES.booking,
+    });
+    if (!limit.allowed) {
+      return rateLimited(limit.retryAfterSeconds);
+    }
+
     const result = await verifyTurnstileToken(parsed.data.token, ip);
 
     if (result.skipped) {
-      // Sin clave secreta: no podemos verificar. Permitimos (no bloqueamos)
-      // pero informamos que el captcha no está activo server-side.
-      return NextResponse.json({
-        ok: true,
-        skipped: true,
-        note: "TURNSTILE_SECRET_KEY no configurada",
-      });
+      // Sin clave secreta: no podemos verificar. No exponemos detalles internos de configuración.
+      return NextResponse.json({ ok: true, skipped: true });
     }
 
     if (!result.ok) {

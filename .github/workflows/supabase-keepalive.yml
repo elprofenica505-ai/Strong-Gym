@@ -1,57 +1,68 @@
 # Keep-Alive + Respaldo: mantiene el proyecto de Supabase ACTIVO y lo respalda
-# (sin pagar Pro).
+# sin depender de puertos Postgres externos.
 #
-# 1) Keep-Alive: Supabase apaga (pausa) los proyectos gratuitos tras 7 días
-#    sin actividad real de base. Un ping a la tabla `classes` (lectura
-#    pública) cada 2 días reinicia ese reloj y evita que la app se apague.
-# 2) Respaldo: como el plan Free de Supabase NO tiene respaldos automáticos
-#    y NO expone los puertos directos de Postgres, se extrae cada tabla por
-#    la REST API (HTTPS) con el service_role y se genera un dump SQL
-#    diario que se guarda como artifact de GitHub (retención 90 días).
+# 1) Keep-Alive: un ping a `classes` (lectura pública) cada 2 días evita que
+#    Supabase Free pause el proyecto por inactividad (7 días).
+# 2) Respaldo: extrae todas las tablas `public` por REST API (HTTPS) una vez al
+#    día y guarda el dump como artifact de GitHub (retención 30 días para
+#    respetar el tope de 500 MB de almacenamiento en GitHub Free privado).
+#    NOTA: Por seguridad, el job de respaldo ABORTA si el repositorio no es
+#    privado. Además, si define el secreto opcional `BACKUP_ENCRYPTION_KEY`, el
+#    archivo se cifra con AES-256-CBC + PBKDF2 antes de subirlo.
 #
-# Es automático, cuesta $0 (GitHub Actions en este uso es gratuito).
-#
-# Secretos necesarios (en Settings -> Secrets -> Actions, NO en el código):
-#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE
-#   - SUPABASE_SERVICE_ROLE es la clave de administrador (sensible): se usa
-#     solo para el respaldo, cifrada en GitHub, sin imprimir en logs.
+# Secretos necesarios (Settings -> Secrets -> Actions, NUNCA en el código):
+#   - SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE
+# Secretos opcionales:
+#   - BACKUP_ENCRYPTION_KEY (frase larga para cifrar el respaldo antes de subirlo)
 
 name: Supabase Keep-Alive
 
 on:
   schedule:
-    # El PING corre cada 2 días (basta para el reloj de 7 días de Supabase).
-    # El BACKUP corre cada día (cron separado) para tener un histórico diario.
-    - cron: "17 3 */2 * *" # ping: cada 2 días
-    - cron: "30 3 * * *" # backup: todos los días a las 03:30 UTC
-  workflow_dispatch: {} # Permite ejecutarlo manualmente desde la pestaña Actions.
+    - cron: "17 3 */2 * *" # ping: cada 2 días (~16 min/mes)
+    - cron: "30 3 * * *"   # backup: diario a las 03:30 UTC (~31 min/mes)
+  workflow_dispatch: {}    # Permite ejecutar ambos manualmente desde Actions.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-keepalive-${{ github.event.schedule || 'manual' }}
+  cancel-in-progress: false
 
 jobs:
   ping:
     name: Ping a la base de Supabase
+    if: github.event_name != 'schedule' || github.event.schedule == '17 3 */2 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Consultar la tabla pública classes
-        # Una lectura real que llega a Postgres. El anon key tiene SELECT
-        # sobre `classes`, así que la petición es válida y reinicia el timer.
         run: |
           curl -sS -f -X GET \
             "${SUPABASE_URL}/rest/v1/classes?select=id&limit=1" \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            -H "Content-Type: application/json"
-          echo " -> Keep-Alive OK: actividad de base registrada."
+            -H "Content-Type: application/json" > /dev/null
+          echo "Keep-Alive OK: actividad de base registrada."
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
 
   backup:
     name: Respaldo de la base de datos
+    if: github.event_name != 'schedule' || github.event.schedule == '30 3 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Corre diario (schedule) y también por comando manual (workflow_dispatch).
     steps:
+      - name: Verificar que el repositorio es privado
+        run: |
+          if [ "${{ github.event.repository.private }}" != "true" ]; then
+            echo "::error::Respaldo cancelado: el repositorio es PÚBLICO. Cámbiarlo a privado antes de guardar artifacts con datos."
+            exit 1
+          fi
+          echo "Repositorio privado verificado."
+
       - name: Descargar el código
         uses: actions/checkout@v5
 
@@ -61,21 +72,37 @@ jobs:
           node-version: 22
 
       - name: Crear copia completa por REST API
-        # Los proyectos Free de Supabase no exponen los puertos directos de
-        # Postgres (5432/6543) a acceso externo, así que pg_dump no puede
-        # conectar. La REST API sí responde por HTTPS. El script extrae cada
-        # tabla con el service_role (ve todo, ignora RLS) y genera un dump
-        # SQL con INSERTs.
         run: node scripts/supabase-backup-api.mjs
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
 
+      - name: Comprimir (y cifrar si BACKUP_ENCRYPTION_KEY está definida)
+        id: pack
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          gzip -9 /tmp/supabase-backup.sql
+          chmod 600 /tmp/supabase-backup.sql.gz
+          if [ -n "${BACKUP_ENCRYPTION_KEY}" ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+              -in /tmp/supabase-backup.sql.gz \
+              -out /tmp/supabase-backup.sql.gz.enc \
+              -pass env:BACKUP_ENCRYPTION_KEY
+            rm -f /tmp/supabase-backup.sql.gz
+            chmod 600 /tmp/supabase-backup.sql.gz.enc
+            echo "artifact_path=/tmp/supabase-backup.sql.gz.enc" >> "$GITHUB_OUTPUT"
+            echo "Respaldo comprimido y cifrado (AES-256-CBC + PBKDF2)."
+          else
+            echo "::warning::BACKUP_ENCRYPTION_KEY no está configurada; el respaldo se guarda sólo comprimido (sin cifrado adicional)."
+            echo "artifact_path=/tmp/supabase-backup.sql.gz" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Guardar el respaldo como artifact
-        # El dump SQL queda guardado en GitHub con retención de 90 dias.
         uses: actions/upload-artifact@v4
         with:
           name: supabase-backup-${{ github.run_id }}
-          path: /tmp/supabase-backup.sql
-          retention-days: 90
+          path: ${{ steps.pack.outputs.artifact_path }}
+          retention-days: 30
           if-no-files-found: error

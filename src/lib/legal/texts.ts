@@ -163,7 +163,7 @@ export const TERMS: Record<Locale, LegalDocument> = {
         "Before starting any diet or exercise plan, consult your doctor if you have a health condition, an injury, are pregnant or take medication. If you feel pain, dizziness or discomfort, stop the activity and seek medical care.",
       ] },
       { title: "4. Plans, bookings and payments", paragraphs: [
-        "Plans, prices, schedules, places, cancellations and balances are governed by the gym's rules in force at the time of purchase or booking [commercial rules to be confirmed]. Prices are shown in US dollars; córdoba charges follow the reference exchange rate of the day [to be confirmed].",
+        "Plans, prices, schedules, places, cancellations and balances are governed by the gym's rules in force at the time of purchase or booking [commercial rules to be confirmed]. All prices and charges are stated and settled in córdobas (C$), in accordance with applicable monetary legislation.",
       ] },
       { title: "5. Conduct and use of the gym", paragraphs: [
         "You must follow the gym's rules, use equipment properly and not share your access. The gym may suspend accounts for misuse or breach of these terms.",

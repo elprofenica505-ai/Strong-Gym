@@ -41,9 +41,9 @@ export async function verifyTurnstileToken(
 ): Promise<TurnstileVerification> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
 
-  // Sin clave secreta: no podemos verificar. No aceptamos el token.
+  // Sin clave secreta: no podemos verificar. No aceptamos el token ni exponemos el nombre de la variable.
   if (!secret) {
-    return { ok: false, skipped: true, error: "TURNSTILE_SECRET_KEY no configurada" };
+    return { ok: false, skipped: true, error: "captcha no configurado" };
   }
   if (!token || typeof token !== "string" || token.length < 10) {
     return { ok: false, skipped: false, error: "token ausente o inválido" };

@@ -82,12 +82,14 @@ texto viejo dice «pendiente».
 
 ## Cómo correrlo en tu computadora
 
-Necesitás **Node.js 20.9 o superior** ([descargar](https://nodejs.org)).
+> **Uso interno restringido:** este repositorio es privado y de licencia propietaria.
+> Sólo el titular autorizado (`elprofenica505@gmail.com`) está facultado para clonar
+> o descargar el código fuente. Consultá [LICENSE](./LICENSE).
+
+Necesitás **Node.js 22 o superior** (`>=22 <25`).
 
 ```bash
-git clone https://github.com/elprofenica505-ai/Strong-Gym.git
-cd Strong-Gym
-npm install
+npm ci
 npm run dev
 ```
 
@@ -246,9 +248,11 @@ Resumen:
 Sólo como demostración local de lectura con opt-in y `npm run dev`. Producción sin
 configuración muestra indisponibilidad y responde503 en rutas de operación/API, no simula operaciones.
 
-**¿Cuánto cuesta?**
-Vercel (plan Hobby) y Supabase (plan Free) alcanzan de sobra para un gimnasio. Los dos son
-gratis hasta límites muy altos.
+**¿Cuánto cuesta la infraestructura?**
+Depende del uso y los términos vigentes de cada proveedor. Para operación **comercial**
+en producción, revisá los planes pagos aplicables (por ejemplo, Vercel Hobby está
+limitado por sus términos a uso personal/no comercial, y Supabase Free no incluye
+respaldos automáticos de Postgres/Auth).
 
 **¿Cómo cambio el idioma por defecto?**
 `src/i18n/config.ts` → `defaultLocale`.
@@ -288,7 +292,9 @@ All UI copy lives in `src/i18n/dictionaries/es.ts` and `en.ts`. Business details
 
 ## Licencia
 
-MIT. Usalo, cambialo y publicalo como quieras.
+Software propietario. Todos los derechos reservados © 2026 **El Profe Nica 505**
+(`elprofenica505@gmail.com`). Únicamente el titular autorizado puede clonar, copiar o
+distribuir este repositorio. Ver [LICENSE](./LICENSE).
 
 ## Clientes y recepción (FASE 2)
 

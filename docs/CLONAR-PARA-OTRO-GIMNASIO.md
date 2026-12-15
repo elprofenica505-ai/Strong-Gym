@@ -165,3 +165,31 @@ Un arreglo que sirve para los dos se hace dos veces. Para que no se pierda:
 
 Regla de corte: cuando un mismo cambio haya que hacerlo tres veces, dejar de
 copiar y armar un núcleo compartido. Con dos clientes no hace falta.
+
+---
+
+## 7 · Referencias de marca centralizadas y pendientes manuales
+
+La mayoría de las etiquetas visibles y exportaciones se controlan desde
+`src/config/site.ts` (`name`, `shortName`, `brandLabel`, `fileSlug`,
+`developerBrand`, `currency` — siempre `NIO` / `C$` en Nicaragua). Al clonar
+para otro gimnasio, revisá también estas referencias que se mantienen en su
+archivo original por compatibilidad con pruebas o versiones de consentimiento:
+
+- `src/i18n/dictionaries/es.ts` y `en.ts` (título SEO, pie de galería y saludo
+  del asistente).
+- `src/components/layout/install-app-button.tsx` (y la aserción en
+  `tests/pwa-install.test.mjs`).
+- `src/components/layout/logo.tsx` y `src/components/layout/storm-transition.tsx`.
+- `src/components/admin/panel-bottom-nav.tsx`, `leads-inbox.tsx`,
+  `category-rules.tsx` (y `tests/category-rules.test.mjs`), `product-manager.tsx`
+  y `src/components/arm/arm-widget.tsx`.
+- `src/components/crm/{client-card,client-pass,qr-scanner}.tsx` y `src/lib/crm/types.ts`.
+- `src/lib/arm/{brain,knowledge}.ts`, `src/lib/data/tienda.ts` (demo),
+  `src/app/api/alerts/sentry/route.ts`, `src/app/api/admin/categories/route.ts` y
+  `src/proxy.ts`.
+- `src/lib/nutrition/consent.ts` (**no cambiar** el texto sin incrementar
+  `HEALTH_CONSENT_VERSION`, ligado a la migración `00047`).
+- La clave interna `strong_gym` en `category_rules` y las migraciones históricas
+  **no se renombran** (sólo se cambia la etiqueta visible).
+

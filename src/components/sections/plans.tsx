@@ -3,7 +3,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
-import { formatPrice, whatsappLink } from "@/config/site";
+import { whatsappLink } from "@/config/site";
 import { getPlans } from "@/lib/data/queries";
 import { formatMoney } from "@/lib/finance/format-money";
 import { Section, SectionHeading } from "@/components/ui/section";
@@ -74,7 +74,7 @@ export async function Plans({
           const features =
             locale === "es" ? plan.features_es : plan.features_en;
 
-          // La tarifa NIO está separada del precio histórico en USD.
+          // Sólo se muestran tarifas en Córdobas (NIO); sin price_nio se muestra "Consultar".
           const nioPrice =
             plan.price_nio === null || plan.price_nio === undefined
               ? null
@@ -82,7 +82,7 @@ export async function Plans({
           const price =
             nioPrice !== null && Number.isFinite(nioPrice) && nioPrice > 0
               ? formatMoney(nioPrice, "NIO")
-              : formatPrice(plan.price);
+              : null;
           const visibleFeatures = price
             ? features.filter(
                 (feature) =>

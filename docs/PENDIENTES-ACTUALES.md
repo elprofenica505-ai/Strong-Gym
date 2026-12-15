@@ -8,7 +8,7 @@ pueden explicar decisiones, guías de uso o cómo se construyó una parte, pero 
 crean tareas nuevas.
 
 Última auditoría completa: **1 de noviembre de 2026**, sobre producción
-`main@08fc0da` (PR #125) y Supabase `hcnuepdxmbsmlzdmvwhx`.
+`main@08fc0da` (PR #125) y Supabase `<SUPABASE_PROJECT_REF>`.
 
 ## Cómo mantener esta lista
 
