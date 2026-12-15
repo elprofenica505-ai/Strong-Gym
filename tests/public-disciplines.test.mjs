@@ -55,15 +55,15 @@ const classFixture = (slug) => ({
   is_active: true,
 });
 
-const planFixture = (slug, name) => ({
+const planFixture = (slug, name, { price = null, price_nio = 734 } = {}) => ({
   id: `pln_${slug}`,
   slug,
   name_es: name,
   name_en: name,
   tagline_es: "Plan EJEMPLO",
   tagline_en: "EXAMPLE plan",
-  price: 20,
-  price_nio: null,
+  price,
+  price_nio,
   period: "month",
   features_es: ["Detalle EJEMPLO"],
   features_en: ["EXAMPLE detail"],
@@ -184,7 +184,17 @@ test("landing: Precios oculta la tarjeta Boxeo si la disciplina está inactiva",
     await Plans({ locale: "es", activeClassSlugs: ["boxeo"] }),
   );
   assert.match(visible.body.textContent, /Boxeo/);
-  assert.match(visible.body.textContent, /\$20/);
+  assert.match(visible.body.textContent, /C\$734/);
+
+  // Sin price_nio nunca muestra el campo legado en USD.
+  globalThis.__pdPlans = [
+    planFixture("boxeo", "Boxeo", { price: 20, price_nio: null }),
+  ];
+  const legacyOnly = rendered(
+    await Plans({ locale: "es", activeClassSlugs: ["boxeo"] }),
+  );
+  assert.doesNotMatch(legacyOnly.body.textContent, /\$20/);
+  assert.match(legacyOnly.body.textContent, /Consultar/);
 });
 
 test("landing: Equipo, FAQ y pie no promocionan disciplinas inactivas", async () => {
