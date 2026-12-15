@@ -1,6 +1,7 @@
 // Prueba local de la Fase B (00034) sobre una copia de la base con la cadena de migraciones
 // y el estado ya aplicado: 00030, crm_is_staff de 00031, 00032 y 00033.
 // Casos positivos y negativos para administrador, caja, entrenador, cliente y visitante.
+// Al final carga 00099 (rol superadmin) y prueba superconjunto de admin y SUPERADMIN_ONLY.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -486,5 +487,124 @@ ok('la prueba de 00058 restaura las tarifas aprobadas y Boxeo sigue intacto',
   storedGymTariffs.every((row, index) =>
     Number(row.price_nio) === expectedGymTariffs[index][2]) &&
   Number(storedBoxing.price) === 20 && storedBoxing.price_nio === null);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 13) Superadmin (00099): superconjunto estricto de admin y sólo un
+//     superadmin puede otorgar o quitar el rol superadmin.
+// ─────────────────────────────────────────────────────────────────────────────
+await db.exec(sql('supabase/migrations/00099_superadmin.sql'));
+ok('00099 se aplica sin error', true);
+
+const superadmin = await makeUser('superadmin@test.invalid', 'superadmin');
+const member2 = await makeUser('cliente2@test.invalid', null);
+
+const roleErr = async (actor, aal, id, role) => {
+  try {
+    await as(actor, aal, 'select public.admin_set_role($1, $2)', [id, role]);
+    return null;
+  } catch (e) { return e; }
+};
+const errText = e => `${e?.code ?? ''} ${e?.message ?? ''}`;
+
+// Enum y guardias: superadmin entra en admin/staff con MFA y se queda fuera sin MFA.
+const enumLabels = (await db.query(
+  "select e.enumlabel l from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'user_role' order by e.enumsortorder",
+)).rows.map((r) => r.l);
+ok('el enum user_role contiene superadmin', enumLabels.includes('superadmin'));
+ok('superadmin con MFA es admin (is_admin)', await fn(superadmin, 'aal2', 'is_admin') === true);
+ok('superadmin sin MFA NO es admin', await fn(superadmin, 'aal1', 'is_admin') === false);
+ok('admin con MFA sigue siendo admin', await fn(admin, 'aal2', 'is_admin') === true);
+ok('superadmin con MFA es personal (is_staff)', await fn(superadmin, 'aal2', 'is_staff') === true);
+ok('superadmin con MFA pasa crm_is_staff', await fn(superadmin, 'aal2', 'crm_is_staff') === true);
+ok('superadmin NO es cajero (mismo criterio que admin)',
+  await fn(superadmin, 'aal2', 'is_cashier') === false && await fn(admin, 'aal2', 'is_cashier') === false);
+ok('is_superadmin: superadmin sí, admin no, sin MFA no',
+  await fn(superadmin, 'aal2', 'is_superadmin') === true &&
+  await fn(admin, 'aal2', 'is_superadmin') === false &&
+  await fn(superadmin, 'aal1', 'is_superadmin') === false);
+ok('la ficha de un superadmin cuenta como personal (is_staff_profile)',
+  (await as(superadmin, 'aal2', 'select public.is_staff_profile($1) x', [superadmin]))[0].x === true &&
+  (await as(superadmin, 'aal2', 'select public.is_staff_profile($1) x', [member]))[0].x === false);
+
+// RLS: superadmin escribe perfiles con MFA (política is_staff); sin MFA o sin
+// rol de personal, 0 filas. (plans sólo tiene GRANT de SELECT: la escritura de
+// planes va por RPC security definer, no por UPDATE directo.)
+ok('superadmin con MFA actualiza perfiles (RLS is_staff)',
+  (await as(superadmin, 'aal2', 'update profiles set full_name = full_name where id = $1 returning id', [member2])).length === 1);
+ok('superadmin sin MFA NO actualiza perfiles (0 filas)',
+  (await as(superadmin, 'aal1', 'update profiles set full_name = full_name where id = $1 returning id', [member2])).length === 0);
+ok('cliente NO actualiza perfiles de otros (0 filas)',
+  (await as(member, 'aal2', 'update profiles set full_name = full_name where id = $1 returning id', [member2])).length === 0);
+
+// admin_set_role: SUPERADMIN_ONLY protege otorgar y quitar superadmin.
+ok('admin NO puede otorgar superadmin (SUPERADMIN_ONLY)',
+  /SUPERADMIN_ONLY/.test(errText(await roleErr(admin, 'aal2', member2, 'superadmin'))));
+ok('admin NO puede degradar a un superadmin (SUPERADMIN_ONLY)',
+  /SUPERADMIN_ONLY/.test(errText(await roleErr(admin, 'aal2', superadmin, 'member'))));
+ok('superadmin sí puede otorgar superadmin a un cliente',
+  (await roleErr(superadmin, 'aal2', member2, 'superadmin')) === null);
+ok('otorgar superadmin queda en la bitácora role_changes',
+  (await db.query('select old_role, new_role from role_changes where target_id = $1 order by id desc limit 1', [member2])).rows[0]?.new_role === 'superadmin');
+ok('superadmin sí puede degradar a otro superadmin',
+  (await roleErr(superadmin, 'aal2', member2, 'member')) === null);
+ok('admin sigue pudiendo promover clientes (regresión)',
+  (await roleErr(admin, 'aal2', member, 'trainer')) === null);
+ok('superadmin revierte la promoción a entrenador',
+  (await roleErr(superadmin, 'aal2', member, 'member')) === null);
+ok('caja NO asigna roles (AUTH)',
+  /AUTH/.test(errText(await roleErr(cashier, 'aal2', member2, 'trainer'))));
+ok('cliente NO asigna roles (AUTH)',
+  /AUTH/.test(errText(await roleErr(member, 'aal2', member2, 'trainer'))));
+ok('nadie cambia su propio rol (SELF_ROLE_CHANGE, admin y superadmin)',
+  /SELF_ROLE_CHANGE/.test(errText(await roleErr(admin, 'aal2', admin, 'trainer'))) &&
+  /SELF_ROLE_CHANGE/.test(errText(await roleErr(superadmin, 'aal2', superadmin, 'member'))));
+ok('el allowlist rechaza roles inválidos (INVALID_ROLE)',
+  /INVALID_ROLE/.test(errText(await roleErr(admin, 'aal2', member2, 'staff'))));
+ok('cuenta inexistente da NOT_FOUND',
+  /NOT_FOUND/.test(errText(await roleErr(admin, 'aal2', randomUUID(), 'trainer'))));
+
+// crm_update_client: cambiar categoría es de admin o superadmin (00067 no está
+// en esta cadena, así que se declara plan_local_today para poder ejecutarla).
+await db.exec(`create or replace function public.plan_local_today() returns date language sql stable as $$
+  select (now() at time zone 'America/Managua')::date $$;`);
+await db.query("update gym_clients set category = 'client' where id = $1", [clientId]);
+const updErr = async (actor, aal, category) => {
+  try {
+    await as(actor, aal, 'select public.crm_update_client($1,$2,$3,$4,$5,$6,$7,$8)',
+      [clientId, 'CLIENTE EJEMPLO', '+505 8000 0000', 'cliente-ejemplo@test.invalid', category, 'active', '', null]);
+    return null;
+  } catch (e) { return e; }
+};
+ok('caja NO cambia la categoría (ADMIN_ONLY)', /ADMIN_ONLY/.test(errText(await updErr(cashier, 'aal2', 'friend'))));
+ok('superadmin SÍ cambia la categoría', (await updErr(superadmin, 'aal2', 'family')) === null);
+ok('admin SÍ cambia la categoría (regresión)', (await updErr(admin, 'aal2', 'client')) === null);
+ok('cliente NO llama crm_update_client (AUTH)', /AUTH/.test(errText(await updErr(member, 'aal2', 'friend'))));
+
+// generate_week_sessions: el guardia acepta superadmin (el resto del error, si
+// falta la grilla en esta cadena, no es AUTH).
+ok('cliente NO genera sesiones de la semana (AUTH)',
+  await denied(as(member, 'aal2', "select public.generate_week_sessions(current_date)")));
+let genErr = null;
+try { await as(superadmin, 'aal2', "select public.generate_week_sessions(current_date)"); }
+catch (e) { genErr = e; }
+ok('superadmin supera el guardia de generate_week_sessions',
+  genErr === null || !/AUTH/.test(errText(genErr)));
+
+// Protocolo de deudas: apertura sólo admin/superadmin y canOpen en el detalle.
+const debtOpen = async (actor, aal, open) => {
+  try {
+    await as(actor, aal, 'select public.finance_debt_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [randomUUID(), 'opening', clientId, null, null, 'APERTURA EJEMPLO', null, null, null, open]);
+    return null;
+  } catch (e) { return e; }
+};
+ok('caja NO abre saldo inicial (ADMIN_REQUIRED)', /ADMIN_REQUIRED/.test(errText(await debtOpen(cashier, 'aal2', null))));
+const superOpenErr = await debtOpen(superadmin, 'aal2', null);
+ok('superadmin pasa el control de rol de la apertura (no ADMIN_REQUIRED)',
+  superOpenErr === null || !/ADMIN_REQUIRED/.test(errText(superOpenErr)));
+const canOpenOf = async actor => (await as(actor, 'aal2', 'select public.finance_debt_detail($1) x', [clientId]))[0].x.canOpen;
+ok('el detalle de la ficha abre para superadmin', await canOpenOf(superadmin) === true);
+ok('el detalle de la ficha abre para admin (regresión)', await canOpenOf(admin) === true);
+ok('el detalle de la ficha NO abre para caja', await canOpenOf(cashier) === false);
 
 console.log(`\nPASS ${checks} comprobaciones de Fase B`);

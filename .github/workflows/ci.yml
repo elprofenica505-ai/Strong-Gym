@@ -6,10 +6,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      probar_alerta:
+        description: "Enviar un mensaje de prueba al canal de alertas (no marca CI como fallido)"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
     name: Tipos y build
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.probar_alerta != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -59,6 +67,7 @@ jobs:
 
   sql:
     name: Base de datos
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.probar_alerta != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -114,6 +123,7 @@ jobs:
 
   finance-concurrency:
     name: Concurrencia PostgreSQL
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.probar_alerta != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -142,3 +152,39 @@ jobs:
         env:
           # Credenciales públicas del contenedor desechable; nunca Supabase.
           TEST_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/strong_gym_test_concurrency
+
+  # --- ALERTA PROACTIVA ---
+  # Si CUALQUIERA de los jobs anteriores falla, se avisa al usuario por su
+  # canal (Slack/Discord/Telegram/generic) con el job, rama, autor y link.
+  # Se activa con el secret ALERT_WEBHOOK_URL (ver scripts/notify.mjs).
+  alerta:
+    name: Alerta de fallo
+    runs-on: ubuntu-latest
+    if: ${{ failure() && !(github.event_name == 'workflow_dispatch' && inputs.probar_alerta == true) }}
+    needs: [build, sql, finance-concurrency]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Notificar al usuario
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_JOB: ${{ format('Build={0}; Base={1}; Concurrencia={2}', needs.build.result, needs.sql.result, needs.finance-concurrency.result) }}
+        run: node scripts/notify.mjs
+
+  # Prueba manual aislada: no ejecuta las suites ni simula un fallo del CI.
+  # En Actions → CI → Run workflow, seleccionar «Enviar un mensaje de prueba».
+  test-alerta:
+    name: Prueba manual de alerta
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.probar_alerta == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enviar mensaje de prueba al canal configurado
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_TEST_MODE: "true"
+          ALERT_JOB: "Prueba manual de conexión"
+        run: node scripts/notify.mjs

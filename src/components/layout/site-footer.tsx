@@ -45,7 +45,7 @@ export function SiteFooter({
       ? [{ href: `/${locale}#boxeo`, label: dict.nav.boxing }]
       : []),
     { href: `/${locale}#planes`, label: dict.nav.plans },
-    { href: `/${locale}#suplementos`, label: dict.nav.supplements },
+    { href: `/${locale}#tienda`, label: dict.tienda.title },
     { href: `/${locale}#contacto`, label: dict.nav.contact },
   ];
 

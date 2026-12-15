@@ -3,7 +3,8 @@ import { z } from "zod";
 const fields = {
   requestId: z.string().uuid(),
   amount: z.number().positive().max(99999999).multipleOf(0.01),
-  currency: z.enum(["NIO", "USD"]),
+  // La app solo registra movimientos en córdobas (Ley Monetaria art. 3).
+  currency: z.literal("NIO"),
   method: z.string().min(1).max(80),
   account: z.string().min(1).max(80),
   concept: z.string().trim().min(2).max(200),

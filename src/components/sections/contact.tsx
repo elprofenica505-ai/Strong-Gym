@@ -58,7 +58,6 @@ export function Contact({
   return (
     <Section id="contacto" className="border-b border-line">
       <SectionHeading
-        eyebrow={dict.nav.contact}
         title={dict.contact.title}
         subtitle={dict.contact.subtitle}
       />

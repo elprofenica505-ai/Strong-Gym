@@ -121,11 +121,13 @@ test("contenedores de gráficos permiten encoger el grid sin trasladar el ancho 
       isDemo: false,
     }),
   );
-  const clientChargeLink = [...container.querySelectorAll("a")].find((link) =>
-    link.textContent.includes("Cobrar o registrar entrada"),
+  const inPersonSalesLink = [...container.querySelectorAll("a")].find((link) =>
+    link.textContent.includes("¿Atención presencial? Abrir ventas"),
   );
-  assert.ok(clientChargeLink.classList.contains("bg-brand"));
-  assert.ok(clientChargeLink.querySelector("svg"));
+  assert.ok(inPersonSalesLink);
+  assert.equal(inPersonSalesLink.getAttribute("href"), "/es/panel/ventas/presencial");
+  assert.ok(inPersonSalesLink.classList.contains("border-brand/30"));
+  assert.ok(inPersonSalesLink.querySelector("svg"));
   fireEvent.click(screen.getByRole("button", { name: /^Gráficos/ }));
   const charts = [...container.querySelectorAll("section[aria-label]")].filter(
     (section) =>
@@ -284,10 +286,11 @@ test("Caja por módulos: el historial se busca y se pagina en el servidor", asyn
     assert.ok(screen.getAllByText("Saldo informado").length > 0);
     assert.match(document.body.textContent, /12[,.]345/);
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    fireEvent.click(screen.getByRole("button", { name: "USD" }));
+    assert.equal(screen.queryByRole("button", { name: "USD" }), null);
+    fireEvent.click(screen.getByRole("button", { name: "NIO" }));
     fireEvent.click(screen.getByRole("button", { name: "Ver cuentas" }));
-    assert.ok(screen.getByText("Banco Dólares"));
-    assert.equal(screen.queryByText("Caja principal"), null);
+    assert.ok(screen.getByText("Caja principal"));
+    assert.equal(screen.queryByText("Banco Dólares"), null);
   } finally {
     globalThis.fetch = previousFetch;
   }

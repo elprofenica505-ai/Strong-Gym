@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ClientCategoryPanel } from "@/components/crm/client-category";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import {
   calculatedCategories,
@@ -121,7 +122,9 @@ function findClassTariffs(plans: CrmOptions["plans"]): QuickTariff[] {
     if (plan.access !== "class" || !plan.class_id || !plan.duration_days) continue;
     const amount = Number(plan.validity_amount);
     const currency = plan.validity_currency;
-    if (!currency || !Number.isFinite(amount) || amount <= 0) continue;
+    // El panel oculta cobros en USD; no convertir una tarifa USD a córdobas
+    // ni mostrar, por ejemplo, «C$20» cuando el catálogo dice «US$20».
+    if (currency !== "NIO" || !Number.isFinite(amount) || amount <= 0) continue;
     tariffs.push({
       plan,
       amount,
@@ -235,11 +238,17 @@ const fmt = (value: string) =>
 export function ClientsPanel({
   isAdmin,
   isDemo,
+  initialQuery = "",
+  initialIntent = "manage",
   staffIds = [],
   staffDirectory,
 }: {
   isAdmin: boolean;
   isDemo: boolean;
+  /** Búsqueda inicial (p. ej. desde la paleta del panel: /panel/clientes?q=…). */
+  initialQuery?: string;
+  /** Flujo que inició la navegación desde Recepción o Ventas. */
+  initialIntent?: "manage" | "sale" | "new-sale" | "checkin" | "new";
   /** Cuentas de personal: nunca se muestran como clientes ni en la búsqueda. */
   staffIds?: string[];
   /** Directorio del personal: se oculta mientras una ficha está abierta. */
@@ -247,13 +256,14 @@ export function ClientsPanel({
 }) {
   const staffSet = new Set(staffIds);
   const { locale } = useDictionary();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [scanToken, setScanToken] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [workflow, setWorkflow] = useState(initialIntent);
+  const [creating, setCreating] = useState(initialIntent === "new" || initialIntent === "new-sale");
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -514,7 +524,7 @@ export function ClientsPanel({
                   onClick={() => armPlan(row.tariff!, false, Date.now())}
                 >
                   Cobrar {row.label} ·{" "}
-                  {formatMoney(row.tariff.amount, row.tariff.currency)}
+                  {formatMoney(row.tariff.amount, "NIO")}
                 </Button>
               ) : (
                 <p className="text-xs text-fog">
@@ -531,8 +541,10 @@ export function ClientsPanel({
     setEntryFeedback(null);
     setQuickTariffPreset(null);
     setRegisterEntryAfterQuickTariff(true);
-    // Si quedó un intento sin confirmar, su módulo se abre solo al entrar.
-    setOpenModule(pendingModuleFor(id));
+    // Continúa el recorrido iniciado: venta abre cobro; recepción abre entrada.
+    // Si hay un intento sin confirmar, se conserva por encima del flujo nuevo.
+    const pending = pendingModuleFor(id);
+    setOpenModule(pending ?? (workflow === "sale" || workflow === "new-sale" ? "cobrar" : workflow === "checkin" ? "entrada" : null));
     setEntryChargeClientId(null);
     setShowAllVisits(false);
     setSelected(id);
@@ -639,7 +651,7 @@ export function ClientsPanel({
                 {selectedQuickTariff.plan.name_es} listo para cobrar.
               </strong>{" "}
               El monto de{" "}
-              {formatMoney(selectedQuickTariff.amount, selectedQuickTariff.currency)}{" "}
+              {formatMoney(selectedQuickTariff.amount, "NIO")}{" "}
               y el concepto ya están cargados; elegí método, cuenta y tasa como
               siempre.{" "}
               {selectedQuickTariff.isClass
@@ -691,7 +703,9 @@ export function ClientsPanel({
             }
             initialCurrency={
               quickTariffArmed && selectedQuickTariff
-                ? selectedQuickTariff.currency
+                ? selectedQuickTariff.currency === "NIO"
+                  ? "NIO"
+                  : undefined
                 : undefined
             }
             defaultConcept={
@@ -776,25 +790,41 @@ export function ClientsPanel({
     ) : null;
   return (
     <div className="container-x space-y-6 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 rounded-[1.5rem] border border-line bg-gradient-to-br from-card to-paper p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
-          <p className="eyebrow">Clientes · Personal</p>
-          <h1 className="display-xl mt-3 text-3xl sm:text-4xl">
-            Clientes y recepción
-          </h1>
+          <p className="eyebrow">Recepción · Clientes</p>
+          <h1 className="display-xl mt-2 text-3xl sm:text-4xl">Clientes y recepción</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fog">
+            Busca primero por nombre, teléfono o número. Desde la ficha puedes cobrar, registrar la entrada, revisar historial o actualizar datos.
+          </p>
         </div>
-        <Link
-          href={`/${locale}/panel/caja`}
-          className="text-brand-300 underline"
-        >
-          Ir a caja
-        </Link>
+        {!focusDetail && workflow === "manage" ? (
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <Link href={`/${locale}/panel/clientes?intent=checkin`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-paper px-4 text-sm font-semibold text-ink transition hover:border-brand">
+              Registrar entrada
+            </Link>
+            <Button type="button" variant="outline" disabled={isDemo || busy} onClick={() => { setWorkflow("new"); setCreating(true); setSelected(null); }}>
+              Nuevo cliente
+            </Button>
+            <Link href={`/${locale}/panel/ventas/presencial`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-onbrand shadow-[0_10px_26px_-16px_rgba(190,24,33,0.9)] transition hover:bg-brand-600">
+              Venta presencial
+            </Link>
+          </div>
+        ) : null}
       </div>
-      <p className="max-w-3xl text-sm text-fog">
-        Sin celular, sin correo o sin carnet: siempre podés buscar al cliente
-        manualmente. Las etiquetas sirven para futuras promociones; no cambian
-        precios ni se asignan por frecuencia automáticamente.
-      </p>
+      {workflow !== "manage" && !focusDetail ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand/5 p-4">
+          <div>
+            <p className="text-sm font-bold text-ink">
+              {workflow === "sale" ? "Venta presencial · elige el cliente" : workflow === "new-sale" ? "Venta presencial · crea la ficha" : workflow === "checkin" ? "Recepción · registra una entrada" : "Clientes · nueva ficha"}
+            </p>
+            <p className="mt-1 text-xs text-fog">El cobro y la asistencia son acciones distintas; una visita no se marca automáticamente por pagar.</p>
+          </div>
+          <Link href={`/${locale}/panel/clientes`} className="rounded-full border border-line bg-paper px-4 py-2 text-xs font-semibold text-mist hover:border-brand hover:text-ink" onClick={() => { setWorkflow("manage"); setCreating(false); }}>
+            Salir del flujo
+          </Link>
+        </div>
+      ) : null}
       {isDemo && (
         <p className="rounded-xl border border-brand/40 bg-card p-5 text-brand-300">
           Este despliegue está en modo demo sin base configurada: no guarda
@@ -920,8 +950,26 @@ export function ClientsPanel({
               ? "No se pudo confirmar el listado. No vuelvas a registrar clientes por este aviso."
               : `${directory.total} ${directory.total === 1 ? "cliente" : "clientes"} · hasta 30 por página`}
         </p>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
+        <div
+          className="grid gap-3 lg:grid-cols-2"
+          aria-busy={loading || undefined}
+        >
+          {loading && directory.rows.length === 0 ? (
+            // Skeleton mientras carga el directorio: en vez de un vacío
+            // que parpadea, se ven las tarjetas que están por llegar.
+            Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={`skeleton-${i}`}
+                aria-hidden="true"
+                className="animate-pulse rounded-xl border border-line bg-paper p-4"
+              >
+                <div className="h-4 w-1/2 rounded bg-cloud" />
+                <div className="mt-3 h-3 w-2/5 rounded bg-cloud" />
+                <div className="mt-2 h-3 w-2/3 rounded bg-cloud" />
+              </div>
+            ))
+          ) : (
+          directory.rows.filter((c) => !(c.profile_id && staffSet.has(c.profile_id))).map((c) => (
             <button
               disabled={busy}
               key={c.id}
@@ -953,13 +1001,36 @@ export function ClientsPanel({
                 {c.last_visit ? fmt(c.last_visit) : "Sin registro"}
               </p>
             </button>
-          ))}
+          ))
+          )}
         </div>
         {!loading && !directoryResource.error && !directory.rows.length && (
-          <p className="py-5 text-fog">
-            No hay resultados. Revisá otro nombre antes de crear una ficha
-            nueva.
-          </p>
+          <AdminEmpty
+            inset
+            text={
+              search.trim() || category
+                ? "No hay clientes con ese nombre o categoría. Probá con otra cosa, o creá la ficha igual."
+                : "Todavía no hay clientes cargados. Creá la primera ficha para empezar."
+            }
+            action={
+              search.trim() || category
+                ? {
+                    label: "Limpiar búsqueda",
+                    onClick: () => {
+                      setSearch("");
+                      setQuery("");
+                      setCategory("");
+                      setOffset(0);
+                      setRevision((n) => n + 1);
+                    },
+                  }
+                : {
+                    label: "Nuevo cliente",
+                    onClick: () => setCreating(true),
+                    disabled: isDemo,
+                  }
+            }
+          />
         )}
         <div className="flex justify-between gap-3">
           <Button
@@ -1004,15 +1075,6 @@ export function ClientsPanel({
         )}
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button
-          disabled={isDemo || busy}
-          onClick={() => {
-            setCreating(!creating);
-            setSelected(null);
-          }}
-        >
-          Nuevo cliente
-        </Button>
         <Button
           variant="outline"
           disabled={isDemo || busy}
@@ -1200,16 +1262,9 @@ export function ClientsPanel({
                 {row.label}: {row.value}
               </span>
             ))}
-            {headerDebt &&
-              (headerDebt.debt_nio > 0 || headerDebt.debt_usd > 0) && (
+            {headerDebt && headerDebt.debt_nio > 0 && (
                 <span className="rounded-full border border-alert/50 px-2.5 py-1 text-alert">
-                  Debe
-                  {headerDebt.debt_nio > 0
-                    ? ` C$ ${headerDebt.debt_nio.toFixed(2)}`
-                    : ""}
-                  {headerDebt.debt_usd > 0
-                    ? ` · US$ ${headerDebt.debt_usd.toFixed(2)}`
-                    : ""}
+                  Debe C$ {headerDebt.debt_nio.toFixed(2)}
                 </span>
               )}
           </div>
@@ -1719,7 +1774,7 @@ function PaymentForm({
     }
   });
   const intent = useRef<PaymentIntent | null>(pending);
-  const [currency, setCurrency] = useState(pending?.currency ?? "NIO");
+  const [currency, setCurrency] = useState(pending?.currency === "USD" ? "NIO" : pending?.currency ?? "NIO");
   const [message, setMessage] = useState("");
   async function pay(body: PaymentIntent) {
     onBusy(true);
@@ -1810,7 +1865,6 @@ function PaymentForm({
               onChange={(e) => setCurrency(e.target.value)}
             >
               <option>NIO</option>
-              <option>USD</option>
             </select>
           </Field>
           <Field label="Método de pago">
@@ -1822,9 +1876,7 @@ function PaymentForm({
             >
               <option value="">Elegí método</option>
               {options.methods
-                .filter((m) =>
-                  currency === "NIO" ? m.accepts_nio : m.accepts_usd,
-                )
+                .filter((m) => m.accepts_nio)
                 .map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name_es}
@@ -1841,7 +1893,7 @@ function PaymentForm({
             >
               <option value="">Elegí cuenta</option>
               {options.accounts
-                .filter((a) => a.currency === currency)
+                .filter((a) => a.currency === "NIO")
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -1849,20 +1901,6 @@ function PaymentForm({
                 ))}
             </select>
           </Field>
-          {currency === "USD" && (
-            <Field label="Tipo de cambio: NIO por 1 USD (confirmado en caja)">
-              <input
-                name="fx"
-                className={input}
-                type="number"
-                min="0.0001"
-                max="10000"
-                step="0.0001"
-                required
-                defaultValue={pending?.fx}
-              />
-            </Field>
-          )}
           <Field label="Concepto">
             <input
               name="concept"

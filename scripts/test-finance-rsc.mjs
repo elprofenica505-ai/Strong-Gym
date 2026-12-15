@@ -36,6 +36,7 @@ try {
         strict: true,
         noEmit: true,
         allowJs: true,
+        allowImportingTsExtensions: true,
         isolatedModules: true,
         incremental: true,
         skipLibCheck: true,
@@ -175,7 +176,7 @@ export const getPaymentMethodsBreakdown=async()=>empty?[]:[{paymentMethodId:null
     );
     if (empty === "0") assert.match(comprobante, /No es factura fiscal/);
     if (empty === "0") {
-      assert.match(cuentas, /Deuda informada USD/);
+      assert.doesNotMatch(cuentas, /Deuda informada USD|US\$3/);
       assert.match(cuentas, /Facturas no informadas/);
       assert.match(reportes, /Sin método informado/);
       assert.match(reportes, /Ingresos NIO/);

@@ -193,7 +193,7 @@ values
             idempotencia.
           </li>
           <li>
-            Deudas y créditos separados en NIO y USD, con vencimientos
+            Deudas y créditos en córdobas (NIO), con vencimientos
             conocidos.
           </li>
           <li>
@@ -234,7 +234,7 @@ export default function AyudaPage() {
         {STEPS.map(({ n, title, body, icon: Icon }) => (
           <li
             key={n}
-            className="grid gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-[auto,1fr] sm:items-start"
+            className="grid min-w-0 gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-[auto,minmax(0,1fr)] sm:items-start"
           >
             <div className="flex items-center gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-onbrand">
@@ -244,14 +244,14 @@ export default function AyudaPage() {
                 Paso {n}
               </span>
             </div>
-            <div>
+            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
               <p className="hidden text-[0.6875rem] font-semibold uppercase tracking-wider text-fog sm:block">
                 Paso {n}
               </p>
               <h2 className="mt-0.5 text-[1.0625rem] font-semibold text-ink">
                 {title}
               </h2>
-              <div className="mt-2 text-[0.875rem] leading-relaxed text-mist [&_p+p]:mt-2 [&_ul]:mt-2">
+              <div className="mt-2 min-w-0 text-[0.875rem] leading-relaxed text-mist [overflow-wrap:anywhere] [&_p+p]:mt-2 [&_ul]:mt-2 [&_code]:break-all [&_pre]:max-w-full [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_ul]:pl-5">
                 {body}
               </div>
             </div>

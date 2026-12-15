@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ONLINE_STORE_CATEGORIES } from "./storefront.ts";
 
 /** Límite de la imagen: 600 KiB binarios ≈ 819 200 caracteres en base64 (la base de datos admite 820 000). */
 export const MAX_IMAGE_BYTES = 600 * 1024;
@@ -127,8 +128,23 @@ export const adjustSchema = z.object({
   note: z.string().trim().min(3, "Explicá el ajuste (mín. 3 letras).").max(200),
 });
 
+const storefrontSchema = z.object({
+  product: z.string().uuid(),
+  brand: z.string().trim().max(80),
+  category: z.enum(ONLINE_STORE_CATEGORIES).nullable(),
+  enabled: z.boolean(),
+}).superRefine((value, ctx) => {
+  if (value.enabled && !value.brand) {
+    ctx.addIssue({ code: "custom", path: ["brand"], message: "Escribí la marca antes de promover el producto." });
+  }
+  if (value.enabled && !value.category) {
+    ctx.addIssue({ code: "custom", path: ["category"], message: "Elegí una categoría de la tienda." });
+  }
+});
+
 export const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), product: productSchema }),
+  z.object({ action: z.literal("storefront"), storefront: storefrontSchema }),
   z.object({ action: z.literal("purchase"), purchase: purchaseSchema }),
   z.object({ action: z.literal("sell"), sale: saleSchema }),
   z.object({ action: z.literal("adjust"), adjust: adjustSchema }),
@@ -138,6 +154,7 @@ export type ProductAction = z.infer<typeof actionSchema>;
 const failures: Record<string, string> = {
   AUTH: "No tenés permiso para cambiar productos o stock.",
   INVALID_IMAGE: "La imagen no es válida. Usá JPG y menos de 600 KB.",
+  INVALID_STOREFRONT: "Revisá la marca y la categoría del carrusel de venta online.",
   INVALID_COST: "Revisá el costo: debe ser mayor que cero y con hasta dos decimales.",
   INVALID_QTY: "La cantidad debe ser mayor que cero.",
   INVALID_REQUEST: "Falta la referencia de la operación. Actualizá la página e intentá de nuevo.",

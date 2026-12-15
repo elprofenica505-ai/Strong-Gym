@@ -172,7 +172,7 @@ for (const variant of ["ejemplo", "vacio", "importes-largos"]) {
     "@/lib/data/queries": `export const getCurrentUser=async()=>({role:'admin',mfa:'ok'});export const getCashierPermissions=async()=>({dailyClose:true,monthlyResult:true,charts:true,accountBalances:true,expenses:true,receivables:true,void:true});export const getMonthlyPnl=async()=>${JSON.stringify(variantMonthly)};export const getPaymentMethodsBreakdown=async()=>${JSON.stringify(variantMethods)};export const getCashSummary=async()=>(${JSON.stringify(variantSummary)});export const getAccounts=async()=>${JSON.stringify(variantAccounts)};export const getRecentTransactions=async()=>${JSON.stringify(variantRecent)};export const getAccountsReceivable=async()=>${JSON.stringify(debts)};export const getExpenseCategories=async()=>${JSON.stringify(categories)};export const getDailyCash=async()=>[];export const getPaymentMethods=async()=>[];export const getRecentVoids=async()=>[];export const getVoidPlanImpact=async()=>[];`,
     "@/components/providers/dictionary-provider": `export const useDictionary=()=>({locale:'es',dict:${JSON.stringify(dict)}});`,
     "@/components/providers/app-provider": `export const useApp=()=>({user:{role:'admin',fullName:'Admin EJEMPLO'},isDemo:false,hydrated:true,bookings:[],signOut(){},toast(){}});`,
-    "next/navigation": `export function notFound(){throw Error("NOT_FOUND")};export const usePathname=()=>'/es/panel/reportes';export const useRouter=()=>({});export function redirect(){throw Error('redirect')}`,
+    "next/navigation": `export function notFound(){throw Error("NOT_FOUND")};export const usePathname=()=>'/es/panel/reportes';export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({});export function redirect(){throw Error('redirect')}`,
   });
   const { RecoveryForm } = await load("components/auth/recovery-form.tsx");
   const { DebtForm } = await load("components/crm/debt-form.tsx");
@@ -193,6 +193,7 @@ for (const variant of ["ejemplo", "vacio", "importes-largos"]) {
   };
   const { SiteShell } = await load("components/layout/site-shell.tsx");
   const { SiteFooter } = await load("components/layout/site-footer.tsx");
+  const { CartProvider } = await load("components/cart/cart-provider.tsx");
   for (const key of [
     "caja",
     "reportes",
@@ -247,11 +248,15 @@ for (const variant of ["ejemplo", "vacio", "importes-largos"]) {
       "</head><body>" +
       renderToStaticMarkup(
         React.createElement(
-          SiteShell,
-          { footer: React.createElement(SiteFooter, { locale: "es" }) },
-          await Page({
-            params: Promise.resolve({ locale: "es", id: exampleReceipt.id }),
-          }),
+          CartProvider,
+          null,
+          React.createElement(
+            SiteShell,
+            { footer: React.createElement(SiteFooter, { locale: "es" }) },
+            await Page({
+              params: Promise.resolve({ locale: "es", id: exampleReceipt.id }),
+            }),
+          ),
         ),
       ) +
       "</body></html>";
@@ -276,10 +281,13 @@ for (const [name, role] of [
     "server-only": "export {};",
     "@/components/providers/dictionary-provider": `export const useDictionary=()=>({locale:'es',dict:${JSON.stringify(dict)}});`,
     "@/components/providers/app-provider": `export const useApp=()=>({user:{role:'${role}',fullName:'EJEMPLO'},isDemo:false,hydrated:true,bookings:[],signOut(){},toast(){}});`,
-    "next/navigation": `export function notFound(){throw Error("NOT_FOUND")};export const usePathname=()=>'/es/horarios';export const useRouter=()=>({});export function redirect(){throw Error('redirect')}`,
+    "next/navigation": `export function notFound(){throw Error("NOT_FOUND")};export const usePathname=()=>'/es/horarios';export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({});export function redirect(){throw Error('redirect')}`,
   });
   const { SiteShell: PublicShell } = await publicLoad(
     "components/layout/site-shell.tsx",
+  );
+  const { CartProvider: PublicCartProvider } = await publicLoad(
+    "components/cart/cart-provider.tsx",
   );
   const { SiteFooter: PublicFooter } = await publicLoad(
     "components/layout/site-footer.tsx",
@@ -290,12 +298,16 @@ for (const [name, role] of [
     "</head><body>" +
     renderToStaticMarkup(
       React.createElement(
-        PublicShell,
-        { footer: React.createElement(PublicFooter, { locale: "es" }) },
+        PublicCartProvider,
+        null,
         React.createElement(
-          "section",
-          { className: "container-x py-8" },
-          "EJEMPLO: página pública",
+          PublicShell,
+          { footer: React.createElement(PublicFooter, { locale: "es" }) },
+          React.createElement(
+            "section",
+            { className: "container-x py-8" },
+            "EJEMPLO: página pública",
+          ),
         ),
       ),
     ) +

@@ -39,6 +39,7 @@ function loader(overrides = {}) {
 const dict = (await loader()("i18n/dictionaries/es.ts")).default;
 const dictionary = `export const useDictionary = () => ({ locale: "es", dict: ${JSON.stringify(dict)} });`;
 const navigation = `export const usePathname = () => "/es/panel";
+export const useSearchParams = () => new URLSearchParams();
 export function redirect(path) { throw new Error("REDIRECT:" + path); }
 export function notFound() { throw new Error("NOT_FOUND"); }`;
 const baseUser = {
@@ -67,23 +68,47 @@ function context(user) {
   };
 }
 
-test("render real admin: inicio con módulos, Finanzas, Operación y Administración", async () => {
+test("render real admin: inicio con arquitectura de módulos y navegación coherente", async () => {
   const load = loader(context({ ...baseUser, role: "admin" }));
   const { default: Page } = await load("app/[locale]/panel/page.tsx");
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
   assert.ok(html.includes("Resumen del gimnasio"));
   assert.ok(html.includes('href="/es/panel/finanzas"'));
   assert.ok(html.includes('href="/es/panel/caja"'));
+  assert.ok(html.includes('href="/es/panel/ventas"'));
+  assert.ok(html.includes('href="/es/panel/ventas/presencial"'));
   assert.ok(html.includes('href="/es/panel/operacion"'));
   assert.ok(html.includes('href="/es/panel/administracion"'));
   assert.ok(html.includes('href="/es/panel/herramientas"'));
   assert.ok(html.includes('href="/es/panel/administracion/roles"'));
-  assert.ok(html.includes("Reservas · esta semana"));
+  assert.ok(html.includes("Reservas y asistencia"));
+  assert.ok(html.includes("Actividad digital"));
+  assert.ok(html.includes("Centro de control"));
   assert.ok(!html.includes(dict.admin.noAccess));
   const { SideNav } = await load("components/layout/side-nav.tsx");
   const menu = renderToStaticMarkup(createElement(SideNav, { open: true, onClose() {} }));
   assert.ok(menu.includes('href="/es/panel"'));
-  assert.ok(menu.includes(dict.nav.admin));
+  assert.ok(menu.includes("Panel de gestión"));
+  assert.ok(menu.includes("Ventas"));
+  assert.ok(menu.includes("Caja"));
+});
+
+test("render real ventas: separa venta presencial, mostrador, pedidos online y seguimiento", async () => {
+  const load = loader(context({ ...baseUser, role: "admin" }));
+  const { default: Page } = await load("app/[locale]/panel/ventas/page.tsx");
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
+  assert.ok(html.includes("¿Qué tipo de venta vas a atender?"));
+  assert.ok(html.includes("href=\"/es/panel/ventas/presencial\""));
+  assert.ok(html.includes("href=\"/es/panel/ventas/productos\""));
+  assert.ok(html.includes("href=\"/es/panel/ventas/online\""));
+
+  const { default: InPersonPage } = await load("app/[locale]/panel/ventas/presencial/page.tsx");
+  const inPerson = renderToStaticMarkup(await InPersonPage({ params: Promise.resolve({ locale: "es" }) }));
+  assert.ok(inPerson.includes("Inicia la atención"));
+  assert.ok(inPerson.includes("Cliente registrado"));
+  assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=sale\""));
+  assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=new-sale\""));
+  assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=checkin\""));
 });
 
 test("render real cashier: inicio sin Administración ni Reportes", async () => {

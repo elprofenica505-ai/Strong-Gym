@@ -82,7 +82,6 @@ test("pagos pendientes: último saldo por cliente, sin compensar monedas", () =>
   assert.equal(p[1].balance.debtNio, 0);
   const t = totalsFor(rows, p, "2026-10-01", "2026-10-31");
   assert.equal(t.pendingDebtNio, 100);
-  assert.equal(t.pendingDebtUsd, 20);
 });
 
 test("comisiones por método en el período", () => {

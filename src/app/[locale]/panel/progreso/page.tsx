@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SectionHeading } from "@/components/ui/section";
+import { AdminEmpty } from "@/components/admin/admin-empty";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { readData } from "@/lib/data/read-result";
 import { getCurrentUser } from "@/lib/data/queries";
@@ -63,9 +64,10 @@ export default async function ProgresoIndexPage({ params }: { params: Promise<{ 
               </ul>
             )
           ) : (
-            <p className="rounded-xl border border-line bg-card p-4 text-mist">
-              Para ver el progreso de un cliente, busca su ficha en <Link className="text-brand-300 underline" href={`/${locale}/panel/clientes`}>Clientes</Link> y ábrela desde allí.
-            </p>
+            <AdminEmpty
+              text="Para ver el progreso de un cliente, abrí su ficha en Clientes y entrá desde ahí."
+              cta={{ href: `/${locale}/panel/clientes`, label: "Ir a Clientes" }}
+            />
           )}
         </div>
       </section>
