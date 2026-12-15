@@ -1311,14 +1311,25 @@ export async function getCashierDailyCloseAdmin(): Promise<boolean> {
   return (await getCashierPermissionsAdmin()).dailyClose;
 }
 
+export interface PersonalTrainingAdminSetting {
+  clientId: string;
+  trainerId: string;
+  active: boolean;
+  routine: boolean;
+  goal: boolean;
+  measurements: boolean;
+}
+
 export async function getTrainerAccessAdmin(): Promise<{
   enabled: boolean;
   requests: TrainerAccessRow[];
+  personalTraining: PersonalTrainingAdminSetting[];
+  trainerShifts: Array<{ trainerId: string; shift: "morning" | "evening" }>;
 }> {
   return checkedRead("TRAINER_ACCESS", async () => {
     const supabase = await getSupabaseServerClient();
-    if (!supabase) return { enabled: false, requests: [] };
-    const [flag, rows] = await Promise.all([
+    if (!supabase) return { enabled: false, requests: [], personalTraining: [], trainerShifts: [] };
+    const [flag, rows, settings, shifts] = await Promise.all([
       supabase
         .from("staff_permissions")
         .select("enabled")
@@ -1333,11 +1344,23 @@ export async function getTrainerAccessAdmin(): Promise<{
         .order("created_at", { ascending: false })
         .limit(300)
         .abortSignal(AbortSignal.timeout(15000)),
+      supabase.from("client_personal_training").select("client_id, trainer_id, service_active, can_manage_routine, can_manage_goal, can_record_measurements").abortSignal(AbortSignal.timeout(15000)),
+      supabase.from("trainer_work_shifts").select("trainer_id, usual_shift").abortSignal(AbortSignal.timeout(15000)),
     ]);
     if (flag.error) throw new DataReadError("TRAINER_ACCESS", flag.error.code);
     if (rows.error) throw new DataReadError("TRAINER_ACCESS", rows.error.code);
+    if (settings.error) throw new DataReadError("TRAINER_ACCESS_SETTINGS", settings.error.code);
+    if (shifts.error) throw new DataReadError("TRAINER_ACCESS_SHIFTS", shifts.error.code);
     return {
       enabled: flag.data?.enabled === true,
+      personalTraining: (settings.data ?? []).map((r) => ({
+        clientId: r.client_id as string, trainerId: r.trainer_id as string,
+        active: r.service_active === true, routine: r.can_manage_routine === true,
+        goal: r.can_manage_goal === true, measurements: r.can_record_measurements === true,
+      })),
+      trainerShifts: (shifts.data ?? []).map((r) => ({
+        trainerId: r.trainer_id as string, shift: r.usual_shift as "morning" | "evening",
+      })),
       requests: ((rows.data ?? []) as Array<Record<string, unknown>>).map((row) => {
         const trainer = row.trainer as unknown as { full_name: string | null } | null;
         const client = row.client as unknown as { full_name: string | null } | null;

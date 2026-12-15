@@ -31,6 +31,7 @@ export interface RoutineRow {
 export interface ClientProgress {
   clientId: string;
   clientName: string;
+  personalRoutine: RoutineRow | null;
   /** Altura guardada en la ficha (única fuente; ver 00052). Null si aún no se registró. */
   fichaHeightCm: number | null;
   measurements: MeasurementRow[];
@@ -68,11 +69,12 @@ export async function getClientProgress(clientId: string): Promise<ClientProgres
     }
     if (!clientName) return null;
 
-    const [measures, goals, routines] = await Promise.all([
+    const [measures, goals, routines, personalRoutines] = await Promise.all([
       supabase.from("body_measurements").select("*").eq("client_id", clientId)
         .order("measured_on", { ascending: false }).order("created_at", { ascending: false }).limit(200),
       supabase.from("client_goals").select("*").eq("client_id", clientId).eq("status", "activa").limit(1),
-      supabase.from("client_routines").select("*").eq("client_id", clientId).eq("status", "activa").limit(1),
+      supabase.from("client_routines").select("*").eq("client_id", clientId).eq("status", "activa").eq("routine_type", "standard").limit(1),
+      supabase.from("client_routines").select("*").eq("client_id", clientId).eq("status", "activa").eq("routine_type", "personalized").limit(1),
     ]);
 
     const measurements = requireRows("PROGRESS_MEASURES", measures).map((r: Record<string, unknown>): MeasurementRow => ({
@@ -91,10 +93,16 @@ export async function getClientProgress(clientId: string): Promise<ClientProgres
 
     const goalRow = requireRows("PROGRESS_GOAL", goals)[0] as Record<string, unknown> | undefined;
     const routineRow = requireRows("PROGRESS_ROUTINE", routines)[0] as Record<string, unknown> | undefined;
+    const personalRoutineRow = requireRows("PROGRESS_PERSONAL_ROUTINE", personalRoutines)[0] as Record<string, unknown> | undefined;
+    const toRoutine = (r?: Record<string, unknown>): RoutineRow | null => r ? {
+      id: r.id as string, name: r.name as string, days: (r.days as string[]) ?? [],
+      exercises: (r.exercises as RoutineRow["exercises"]) ?? [], startsOn: r.starts_on as string,
+    } : null;
 
     return {
       clientId,
       clientName,
+      personalRoutine: toRoutine(personalRoutineRow),
       fichaHeightCm,
       measurements,
       goal: goalRow ? {
@@ -167,16 +175,14 @@ export async function getMyProgress(): Promise<Omit<ClientProgress, "clientId"> 
       targetDate: g.target_date as string,
       targetWeightKg: num(g.target_weight_kg),
     } : null;
-    const r = d.routine as Record<string, unknown> | null;
-    const routine: RoutineRow | null = r ? {
-      id: "rutina",
-      name: r.name as string,
-      days: (r.days ?? []) as string[],
-      exercises: (r.exercises ?? []) as RoutineRow["exercises"],
-      startsOn: r.starts_on as string,
+    const routineFrom = (r: Record<string, unknown> | null, id: string): RoutineRow | null => r ? {
+      id, name: r.name as string, days: (r.days ?? []) as string[],
+      exercises: (r.exercises ?? []) as RoutineRow["exercises"], startsOn: r.starts_on as string,
     } : null;
+    const routine = routineFrom(d.routine as Record<string, unknown> | null, "rutina");
+    const personalRoutine = routineFrom(d.personal_routine as Record<string, unknown> | null, "rutina-personalizada");
     // ficha_height_cm viene de la migración 00054; si la base aún no la tiene,
     // queda null y la vista usa la última medición como respaldo.
-    return { clientName: (d.client_name as string) ?? "", fichaHeightCm: num(d.ficha_height_cm), measurements, goal, routine };
+    return { clientName: (d.client_name as string) ?? "", personalRoutine, fichaHeightCm: num(d.ficha_height_cm), measurements, goal, routine };
   });
 }

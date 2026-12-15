@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     const ex = parseRoutineExercises(body.exercisesText);
     if (!ex.ok) return NextResponse.json({ error: "INVALID", message: ex.errors.join(" ") }, { status: 422, headers });
     rpc = {
-      name: "set_client_routine",
+      name: user.role === "trainer" ? "set_client_personal_routine" : "set_client_routine",
       args: { p_client: body.clientId, p_name: body.name, p_days: body.days, p_exercises: ex.data },
     };
   }

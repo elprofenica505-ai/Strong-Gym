@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TrainerClientsPanel } from "@/components/admin/trainer-clients-panel";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
@@ -41,16 +40,13 @@ export default async function EntrenadorPage({
         <div className="container-x relative">
           <SectionHeading
             eyebrow="Módulo · Entrenador"
-            title="Mis clientes"
-            subtitle="Tus clientes asignados y su asistencia. Para entrenar a otro cliente, pedí acceso: el administrador lo aprueba."
+            title="Panel del entrenador"
+            subtitle="Organizá el seguimiento de tus clientes, revisá su asistencia y abrí sus fichas de progreso."
           />
         </div>
       </section>
       <section className="py-8 sm:py-10">
         <div className="container-x">
-          <p className="mb-6 text-sm text-fog">
-            <Link className="text-brand-300 underline" href={`/${locale}/panel/progreso`}>Ver medidas, metas y rutinas de mis clientes</Link>
-          </p>
           {DEMO_MODE ? (
             <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.8125rem] text-mist">
               Modo demo: los clientes asignados requieren Supabase conectado.
@@ -58,7 +54,11 @@ export default async function EntrenadorPage({
           ) : roster && !roster.ok ? (
             <DataUnavailable locale={locale} code={roster.code} />
           ) : roster && roster.ok && enabled && enabled.ok ? (
-            <TrainerClientsPanel initialRoster={roster.data} searchEnabled={enabled.data} />
+            <TrainerClientsPanel
+              initialRoster={roster.data}
+              searchEnabled={enabled.data}
+              locale={locale}
+            />
           ) : (
             <DataUnavailable locale={locale} code="TRAINER_ROSTER" />
           )}

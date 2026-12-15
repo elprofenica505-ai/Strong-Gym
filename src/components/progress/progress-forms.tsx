@@ -24,19 +24,21 @@ async function send(body: unknown): Promise<{ ok: boolean; status: number; messa
 }
 
 export function ProgressForms({
-  clientId, canRecord, canManage, today, maxTargetDate,
+  clientId, canRecord, canManageGoal, canManageRoutine, personalizedRoutine, today, maxTargetDate,
 }: {
   clientId: string;
   canRecord: boolean;
-  canManage: boolean;
+  canManageGoal: boolean;
+  canManageRoutine: boolean;
+  personalizedRoutine: boolean;
   today: string;
   maxTargetDate: string;
 }) {
   return (
     <div className="grid gap-6">
       {canRecord && <MeasurementForm clientId={clientId} today={today} />}
-      {canManage && <GoalForm clientId={clientId} today={today} maxTargetDate={maxTargetDate} />}
-      {canManage && <RoutineForm clientId={clientId} />}
+      {canManageGoal && <GoalForm clientId={clientId} today={today} maxTargetDate={maxTargetDate} />}
+      {canManageRoutine && <RoutineForm clientId={clientId} personalized={personalizedRoutine} />}
     </div>
   );
 }
@@ -195,7 +197,7 @@ function GoalForm({ clientId, today, maxTargetDate }: { clientId: string; today:
   );
 }
 
-function RoutineForm({ clientId }: { clientId: string }) {
+function RoutineForm({ clientId, personalized }: { clientId: string; personalized: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -214,13 +216,13 @@ function RoutineForm({ clientId }: { clientId: string }) {
     });
     setBusy(false);
     if (!r.ok) { setNotice({ tone: "error", text: r.message }); return; }
-    setNotice({ tone: "ok", text: "Rutina asignada. La anterior quedó cerrada con fecha de fin." });
+    setNotice({ tone: "ok", text: personalized ? "Rutina personalizada guardada en la ficha. La rutina existente se conserva." : "Rutina asignada." });
     router.refresh();
   }
 
   return (
     <section className={card} aria-labelledby="rutina-titulo">
-      <h2 id="rutina-titulo" className="text-lg font-bold text-ink">Rutina</h2>
+      <h2 id="rutina-titulo" className="text-lg font-bold text-ink">{personalized ? "Rutina personalizada" : "Rutina"}</h2>
       <p className="text-sm text-fog">Una línea por ejercicio: <span className="font-mono">Nombre; series; repeticiones; descanso en segundos</span>. Ejemplo: <span className="font-mono">Sentadilla; 4; 8; 90</span>.</p>
       <form onSubmit={submit} className="grid gap-3">
         <label className={label}>Nombre de la rutina
