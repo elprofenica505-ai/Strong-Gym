@@ -33,7 +33,7 @@
 --      el panel del gimnasio, no por SQL.
 --
 --  Generado por scripts/build-install-sql.mjs — no editar a mano.
---  99 migraciones incluidas de 102.
+--  105 migraciones incluidas de 108.
 -- ============================================================
 
 
@@ -1823,6 +1823,49 @@ grant execute on function public.crm_create_client(text,text,text,text,boolean),
 commit;
 
 -- ═══════════════════════════════════════════════════════════
+--  PRERREQUISITO (tablas base antes de 00022_crm_finance_compat.sql)
+-- ═══════════════════════════════════════════════════════════
+
+begin;
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+create table if not exists public.bank_accounts (
+  id text primary key,
+  name text not null,
+  account_type text not null check (account_type in ('caja_fuerte', 'banco', 'billetera')),
+  currency text not null check (currency in ('NIO', 'USD')),
+  bank_name text,
+  account_number text,
+  balance numeric not null default 0,
+  is_active boolean not null default true,
+  display_order integer not null default 0
+);
+create table if not exists public.cash_sessions (
+  id uuid primary key default gen_random_uuid(),
+  opened_by uuid not null references public.profiles (id) on delete restrict,
+  opened_at timestamptz not null default now(),
+  closed_by uuid references public.profiles (id) on delete set null,
+  closed_at timestamptz,
+  opening_balance_nio numeric not null default 0,
+  opening_balance_usd numeric not null default 0,
+  closing_balance_nio numeric,
+  closing_balance_usd numeric,
+  expected_balance_nio numeric,
+  expected_balance_usd numeric,
+  difference_nio numeric,
+  difference_usd numeric,
+  notes text,
+  open_request_id uuid,
+  close_request_id uuid,
+  close_notes text
+);
+commit;
+
+-- ═══════════════════════════════════════════════════════════
 --  00022_crm_finance_compat.sql
 -- ═══════════════════════════════════════════════════════════
 
@@ -3070,7 +3113,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00034 FASE B: separar permisos por función (caja, entrenador, administrador).
--- ESTADO: APLICADO EN SUPABASE (proyecto hcnuepdxmbsmlzdmvwhx). Incluye quitar la política antigua 'Staff can write coaches' tras detectar que caja podía escribir entrenadores.
+-- ESTADO: APLICADO EN SUPABASE (proyecto <SUPABASE_PROJECT_REF>). Incluye quitar la política antigua 'Staff can write coaches' tras detectar que caja podía escribir entrenadores.
 -- Requiere: 00030, 00031 (crm_is_staff), 00032 (aal2) y 00033 (roles cashier/trainer, is_admin, is_cashier, is_trainer).
 -- Aplicar sólo con autorización expresa. Una sentencia por llamada si se usa execute_query.
 --
@@ -3205,7 +3248,7 @@ commit;
 --  00035_asignacion_entrenador.sql
 -- ═══════════════════════════════════════════════════════════
 
--- 00035 ASIGNACIÓN ENTRENADOR-CLIENTE. ESTADO: APLICADO EN SUPABASE (proyecto hcnuepdxmbsmlzdmvwhx) tras prueba local 59/59.
+-- 00035 ASIGNACIÓN ENTRENADOR-CLIENTE. ESTADO: APLICADO EN SUPABASE (proyecto <SUPABASE_PROJECT_REF>) tras prueba local 59/59.
 -- Requiere 00034 (roles caja/entrenador, is_admin/is_cashier/is_trainer, is_staff sin entrenador).
 --
 -- Reglas:
@@ -3562,7 +3605,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00037 CIERRE DEL DÍA PARA CAJA: interruptor del administrador.
--- ESTADO: APLICADO en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) el 2026-10-19 con autorización del dueño. Interruptor apagado.
+-- ESTADO: APLICADO en Supabase (proyecto <SUPABASE_PROJECT_REF>) el 2026-10-19 con autorización del dueño. Interruptor apagado.
 -- Qué hace:
 --   1) Agrega el interruptor `cashier_can_view_daily_close` (apagado por defecto) en staff_permissions.
 --   2) Crea cashier_daily_close_enabled(): devuelve true sólo si el interruptor está activo,
@@ -3595,7 +3638,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00038 CAJA VE EL RESUMEN DE DEUDAS (corrige 00034 para la página de Caja).
--- ESTADO: APLICADO en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) con autorización del dueño. Verificado: usa crm_is_staff; anon sin permiso.
+-- ESTADO: APLICADO en Supabase (proyecto <SUPABASE_PROJECT_REF>) con autorización del dueño. Verificado: usa crm_is_staff; anon sin permiso.
 -- Motivo: 00034 dejó finance_debt_report sólo para administrador, pero la página de Caja
 -- (getCashSummary) lo usa para el resumen. Caja recibía "FIN_DEBT_REPORT_P0001" (AUTH) y no veía nada.
 -- Qué cambia: sólo el permiso de finance_debt_report. Acepta administrador o caja con aal2 (crm_is_staff),
@@ -3621,7 +3664,7 @@ commit;
 --  00039_medidas_metas_rutinas.sql
 -- ═══════════════════════════════════════════════════════════
 
--- 00039 MEDIDAS, METAS Y RUTINAS POR CLIENTE. ESTADO: APLICADO EN SUPABASE (proyecto hcnuepdxmbsmlzdmvwhx, versión 20261020123310, nombre medidas_metas_rutinas) tras prueba local 43/43.
+-- 00039 MEDIDAS, METAS Y RUTINAS POR CLIENTE. ESTADO: APLICADO EN SUPABASE (proyecto <SUPABASE_PROJECT_REF>, versión 20261020123310, nombre medidas_metas_rutinas) tras prueba local 43/43.
 -- Requiere 00033 (is_admin/is_cashier/is_trainer), 00035 (trainer_client_access) y 00036.
 -- Las reglas de negocio están en src/lib/progress/rules.ts; aquí van como restricciones duras.
 --
@@ -3822,7 +3865,7 @@ commit;
 --  00040_mi_progreso_cliente.sql
 -- ═══════════════════════════════════════════════════════════
 
--- 00040 MI PROGRESO PARA EL CLIENTE. ESTADO: APLICADA en Supabase (proyecto hcnuepdxmbsmlzdmvwhx, 2026-10-20).
+-- 00040 MI PROGRESO PARA EL CLIENTE. ESTADO: APLICADA en Supabase (proyecto <SUPABASE_PROJECT_REF>, 2026-10-20).
 -- Requiere 00039. Sólo agrega una función de lectura; no cambia las tablas ni las políticas existentes.
 --
 -- Reglas:
@@ -3961,7 +4004,7 @@ commit;
 --  00042_productos_stock_categorias.sql
 -- ═══════════════════════════════════════════════════════════
 
--- Aplicada en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
+-- Aplicada en Supabase (proyecto <SUPABASE_PROJECT_REF>) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
 -- Requiere 00024 (finance_record_movement), 00039 (progress_can_read_client), 00041 (asistencia).
 --
 -- Reglas:
@@ -4223,7 +4266,7 @@ commit;
 --  00043_plan_nutricion_interruptor.sql
 -- ═══════════════════════════════════════════════════════════
 
--- Aplicada en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
+-- Aplicada en Supabase (proyecto <SUPABASE_PROJECT_REF>) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
 -- Requiere 00039 (progress_can_read_client), 00033 (is_admin, is_cashier, is_trainer) y 00042.
 --
 -- Reglas:
@@ -4354,7 +4397,7 @@ commit;
 --  00044_calculadora_cliente.sql
 -- ═══════════════════════════════════════════════════════════
 
--- Aplicada en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
+-- Aplicada en Supabase (proyecto <SUPABASE_PROJECT_REF>) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
 -- Requiere 00043 (client_nutrition_plans, client_tool_settings, nutrition_save, nutrition_get).
 --
 -- Reglas:
@@ -4493,7 +4536,7 @@ commit;
 --  00045_registro_gimnasio_calculadora.sql
 -- ═══════════════════════════════════════════════════════════
 
--- Aplicada en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
+-- Aplicada en Supabase (proyecto <SUPABASE_PROJECT_REF>) el 2026-10-21 tras pasar scripts/test-productos-sql.mjs.
 -- Requiere 00039 (body_measurements) y 00044 (nutrición del cliente).
 --
 -- Reglas:
@@ -4576,7 +4619,7 @@ commit;
 --  00046_meta_rutina_desde_calculadora.sql
 -- ═══════════════════════════════════════════════════════════
 
--- Aplicada en Supabase (proyecto hcnuepdxmbsmlzdmvwhx) como meta_rutina_desde_calculadora tras pasar scripts/test-productos-sql.mjs (87 PASS).
+-- Aplicada en Supabase (proyecto <SUPABASE_PROJECT_REF>) como meta_rutina_desde_calculadora tras pasar scripts/test-productos-sql.mjs (87 PASS).
 -- Requiere 00039 (client_goals, client_routines) y 00045 (nutrition_submit_to_gym).
 --
 -- Problema: la calculadora guardaba el objetivo y la rutina en client_nutrition_plans, pero el módulo
@@ -4689,7 +4732,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00047 MENORES, CONSENTIMIENTO Y APROBACIÓN DE DIETA/RUTINA.
--- ESTADO: APLICADA EN SUPABASE (proyecto hcnuepdxmbsmlzdmvwhx) tras pasar scripts/test-productos-sql.mjs.
+-- ESTADO: APLICADA EN SUPABASE (proyecto <SUPABASE_PROJECT_REF>) tras pasar scripts/test-productos-sql.mjs.
 -- Requiere 00043 a 00046.
 --
 -- Reglas:
@@ -5063,7 +5106,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00048 EDAD DESDE LA FECHA DE NACIMIENTO (sólo lectura, sin cambios de datos).
--- ESTADO: APLICADA EN SUPABASE (proyecto hcnuepdxmbsmlzdmvwhx) con autorización del dueño.
+-- ESTADO: APLICADA EN SUPABASE (proyecto <SUPABASE_PROJECT_REF>) con autorización del dueño.
 -- Requiere 00047.
 --
 -- El cliente ya no escribe su edad en la calculadora: la calcula el servidor desde gym_clients.birthdate.
@@ -5102,7 +5145,7 @@ commit;
 -- ═══════════════════════════════════════════════════════════
 
 -- 00049 PERSONAL: DATOS FORMALES, ALTA, EDICIÓN Y BAJA (sólo administrador con verificación en dos pasos).
--- ESTADO: APLICADA en producción (hcnuepdxmbsmlzdmvwhx) con autorización del dueño. Verificada: tablas, RLS, funciones y permisos.
+-- ESTADO: APLICADA en producción (<SUPABASE_PROJECT_REF>) con autorización del dueño. Verificada: tablas, RLS, funciones y permisos.
 -- Requiere 00033 (is_admin), 00034 (admin_set_role, role_changes) y 00036 (personal no es cliente).
 --
 -- Reglas:
@@ -19191,6 +19234,228 @@ notify pgrst, 'reload schema';
 commit;
 
 -- ═══════════════════════════════════════════════════════════
+--  00100_entrenamiento_personal.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- 00100 · Entrenamiento personal sobre la ficha/progreso existente.
+-- El administrador confirma contratación, configura permisos independientes y turno habitual.
+-- Las rutinas personales se guardan junto a las rutinas existentes, sin cerrarlas/reemplazarlas.
+begin;
+set local lock_timeout = '5s';
+
+-- Dos canales de rutina en la ficha existente: rutina base y rutina personal del entrenador.
+alter table public.client_routines add column if not exists routine_type text not null default 'standard';
+alter table public.client_routines drop constraint if exists client_routines_routine_type_check;
+alter table public.client_routines add constraint client_routines_routine_type_check
+  check (routine_type in ('standard', 'personalized'));
+drop index if exists public.client_routines_one_active_idx;
+create unique index if not exists client_routines_one_active_per_type_idx
+  on public.client_routines (client_id, routine_type) where status = 'activa';
+
+create table if not exists public.trainer_work_shifts (
+  trainer_id uuid primary key references public.profiles(id) on delete cascade,
+  usual_shift text not null check (usual_shift in ('morning', 'evening')),
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.trainer_work_shifts enable row level security;
+revoke all on public.trainer_work_shifts from public, anon, authenticated;
+
+create table if not exists public.client_personal_training (
+  client_id uuid primary key references public.gym_clients(id) on delete cascade,
+  trainer_id uuid not null references public.profiles(id) on delete cascade,
+  service_active boolean not null default false,
+  can_manage_routine boolean not null default false,
+  can_manage_goal boolean not null default false,
+  can_record_measurements boolean not null default false,
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.client_personal_training enable row level security;
+revoke all on public.client_personal_training from public, anon, authenticated;
+grant select on public.client_personal_training, public.trainer_work_shifts to authenticated;
+drop policy if exists personal_training_admin_read on public.client_personal_training;
+create policy personal_training_admin_read on public.client_personal_training for select to authenticated using (public.is_admin());
+drop policy if exists trainer_shift_admin_read on public.trainer_work_shifts;
+create policy trainer_shift_admin_read on public.trainer_work_shifts for select to authenticated using (public.is_admin());
+
+create or replace function public.personal_training_can(p_client uuid, p_capability text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select public.is_admin() or (
+    public.is_trainer() and exists (
+      select 1 from public.trainer_client_access a
+      join public.client_personal_training p on p.client_id = a.client_id and p.trainer_id = a.trainer_id
+      where a.trainer_id = auth.uid() and a.client_id = p_client and a.status = 'approved'
+        and p.service_active and case p_capability
+          when 'routine' then p.can_manage_routine
+          when 'goal' then p.can_manage_goal
+          when 'measurement' then p.can_record_measurements
+          else false end
+    )
+  );
+$$;
+
+-- El socio ve ambas asignaciones desde su propio progreso; no expone notas internas.
+create or replace function public.my_progress()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_client uuid; v_name text;
+begin
+  if auth.uid() is null then raise exception 'AUTH'; end if;
+  select id, full_name into v_client, v_name from public.gym_clients where profile_id = auth.uid() limit 1;
+  if v_client is null then return null; end if;
+  return jsonb_build_object(
+    'client_name', v_name,
+    'ficha_height_cm', (select height_cm from public.gym_clients where id = v_client),
+    'measurements', coalesce((select jsonb_agg(jsonb_build_object(
+      'measured_on', m.measured_on, 'weight_kg', m.weight_kg, 'height_cm', m.height_cm,
+      'values', jsonb_build_object('cintura_cm', m.cintura_cm, 'pecho_cm', m.pecho_cm,
+        'biceps_relajado_cm', m.biceps_relajado_cm, 'biceps_contraido_cm', m.biceps_contraido_cm,
+        'antebrazo_cm', m.antebrazo_cm, 'gluteo_cm', m.gluteo_cm, 'muslo_cm', m.muslo_cm,
+        'pantorrilla_cm', m.pantorrilla_cm)) order by m.measured_on desc, m.created_at desc)
+      from (select * from public.body_measurements where client_id = v_client order by measured_on desc, created_at desc limit 200) m), '[]'::jsonb),
+    'goal', (select jsonb_build_object('goal_type', g.goal_type, 'other_label', g.other_label,
+      'starts_on', g.starts_on, 'target_date', g.target_date, 'target_weight_kg', g.target_weight_kg)
+      from public.client_goals g where g.client_id = v_client and g.status = 'activa' limit 1),
+    'routine', (select jsonb_build_object('name', r.name, 'days', r.days, 'exercises', r.exercises, 'starts_on', r.starts_on)
+      from public.client_routines r where r.client_id = v_client and r.status = 'activa' and r.routine_type = 'standard' limit 1),
+    'personal_routine', (select jsonb_build_object('name', r.name, 'days', r.days, 'exercises', r.exercises, 'starts_on', r.starts_on)
+      from public.client_routines r where r.client_id = v_client and r.status = 'activa' and r.routine_type = 'personalized' limit 1)
+  );
+end;
+$$;
+revoke all on function public.my_progress() from public, anon;
+grant execute on function public.my_progress() to authenticated;
+
+create or replace function public.personal_training_status(p_client uuid)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_setting public.client_personal_training; v_shift text;
+begin
+  if auth.uid() is null then raise exception 'AUTH'; end if;
+  if not (public.is_admin() or (public.is_trainer() and exists (
+    select 1 from public.trainer_client_access a where a.trainer_id = auth.uid() and a.client_id = p_client and a.status = 'approved'
+  ))) then raise exception 'AUTH'; end if;
+  select * into v_setting from public.client_personal_training where client_id = p_client;
+  select usual_shift into v_shift from public.trainer_work_shifts where trainer_id = coalesce(v_setting.trainer_id, auth.uid());
+  return jsonb_build_object(
+    'active', coalesce(v_setting.service_active, false),
+    'routine', public.personal_training_can(p_client, 'routine'),
+    'goal', public.personal_training_can(p_client, 'goal'),
+    'measurements', public.personal_training_can(p_client, 'measurement'),
+    'usual_shift', v_shift,
+    'personal_shift', case v_shift when 'morning' then 'evening' when 'evening' then 'morning' else null end
+  );
+end;
+$$;
+
+create or replace function public.admin_set_trainer_shift(p_trainer uuid, p_shift text)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  if p_shift not in ('morning', 'evening') then raise exception 'INVALID_SHIFT'; end if;
+  if not exists(select 1 from public.profiles where id = p_trainer and role = 'trainer') then raise exception 'NOT_FOUND'; end if;
+  insert into public.trainer_work_shifts(trainer_id, usual_shift, updated_by, updated_at)
+  values (p_trainer, p_shift, auth.uid(), now())
+  on conflict (trainer_id) do update set usual_shift = excluded.usual_shift, updated_by = excluded.updated_by, updated_at = now();
+end;
+$$;
+
+create or replace function public.admin_set_personal_training(
+  p_trainer uuid, p_client uuid, p_active boolean, p_routine boolean, p_goal boolean, p_measurements boolean)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  if not exists(select 1 from public.profiles where id = p_trainer and role = 'trainer') then raise exception 'NOT_FOUND'; end if;
+  if not exists(select 1 from public.gym_clients where id = p_client and status = 'active') then raise exception 'NOT_FOUND'; end if;
+  if not exists(select 1 from public.trainer_client_access where trainer_id = p_trainer and client_id = p_client and status = 'approved') then
+    raise exception 'ACCESS_NOT_APPROVED';
+  end if;
+  insert into public.trainer_work_shifts(trainer_id, usual_shift, updated_by, updated_at)
+  values (p_trainer, 'morning', auth.uid(), now()) on conflict (trainer_id) do nothing;
+  insert into public.client_personal_training(client_id, trainer_id, service_active, can_manage_routine,
+    can_manage_goal, can_record_measurements, updated_by, updated_at)
+  values (p_client, p_trainer, p_active, p_routine, p_goal, p_measurements, auth.uid(), now())
+  on conflict (client_id) do update set trainer_id = excluded.trainer_id, service_active = excluded.service_active,
+    can_manage_routine = excluded.can_manage_routine, can_manage_goal = excluded.can_manage_goal,
+    can_record_measurements = excluded.can_record_measurements, updated_by = excluded.updated_by, updated_at = now();
+end;
+$$;
+
+-- Los entrenadores sólo pueden crear una rutina personal si administración confirma el servicio y permiso.
+create or replace function public.set_client_personal_routine(
+  p_client uuid, p_name text, p_days text[], p_exercises jsonb)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id uuid; v_today date := (now() at time zone 'America/Managua')::date;
+begin
+  if auth.uid() is null or not public.personal_training_can(p_client, 'routine') then raise exception 'AUTH'; end if;
+  update public.client_routines set status = 'cerrada', ends_on = v_today
+    where client_id = p_client and routine_type = 'personalized' and status = 'activa';
+  insert into public.client_routines(client_id, name, days, exercises, starts_on, assigned_by, routine_type)
+  values (p_client, trim(p_name), p_days, p_exercises, v_today, auth.uid(), 'personalized') returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- La rutina estándar conserva su propio slot; nunca cierra una personalizada.
+create or replace function public.set_client_routine(
+  p_client uuid, p_name text, p_days text[], p_exercises jsonb)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id uuid; v_today date := (now() at time zone 'America/Managua')::date;
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  update public.client_routines set status = 'cerrada', ends_on = v_today
+    where client_id = p_client and routine_type = 'standard' and status = 'activa';
+  insert into public.client_routines(client_id, name, days, exercises, starts_on, assigned_by, routine_type)
+  values (p_client, trim(p_name), p_days, p_exercises, v_today, auth.uid(), 'standard') returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.set_client_goal(
+  p_client uuid, p_goal_type text, p_other_label text, p_starts_on date, p_target_date date, p_target_weight numeric)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id uuid;
+begin
+  if not (public.is_admin() or public.personal_training_can(p_client, 'goal')) then raise exception 'AUTH'; end if;
+  update public.client_goals set status = 'cancelada', closed_at = now() where client_id = p_client and status = 'activa';
+  insert into public.client_goals(client_id, goal_type, other_label, starts_on, target_date, target_weight_kg, created_by)
+  values (p_client, p_goal_type, nullif(trim(coalesce(p_other_label,'')), ''), p_starts_on, p_target_date, p_target_weight, auth.uid())
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.record_body_measurement(
+  p_client uuid, p_measured_on date, p_weight numeric, p_height numeric, p_values jsonb, p_notes text default null)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_id uuid;
+begin
+  if not (public.is_admin() or public.is_cashier() or public.personal_training_can(p_client, 'measurement')) then raise exception 'AUTH'; end if;
+  if p_values is not null and jsonb_typeof(p_values) <> 'object' then raise exception 'VALUES_INVALID'; end if;
+  insert into public.body_measurements(client_id, measured_on, weight_kg, height_cm, cintura_cm, pecho_cm,
+    biceps_relajado_cm, biceps_contraido_cm, antebrazo_cm, gluteo_cm, muslo_cm, pantorrilla_cm, notes, recorded_by)
+  values (p_client, p_measured_on, p_weight, p_height,
+    nullif(p_values->>'cintura_cm','')::numeric, nullif(p_values->>'pecho_cm','')::numeric,
+    nullif(p_values->>'biceps_relajado_cm','')::numeric, nullif(p_values->>'biceps_contraido_cm','')::numeric,
+    nullif(p_values->>'antebrazo_cm','')::numeric, nullif(p_values->>'gluteo_cm','')::numeric,
+    nullif(p_values->>'muslo_cm','')::numeric, nullif(p_values->>'pantorrilla_cm','')::numeric,
+    nullif(trim(coalesce(p_notes,'')), ''), auth.uid()) returning id into v_id;
+  return v_id;
+end;
+$$;
+
+revoke all on function public.personal_training_can(uuid,text), public.personal_training_status(uuid), public.admin_set_trainer_shift(uuid,text),
+  public.admin_set_personal_training(uuid,uuid,boolean,boolean,boolean,boolean),
+  public.set_client_personal_routine(uuid,text,text[],jsonb) from public, anon;
+grant execute on function public.personal_training_status(uuid), public.admin_set_trainer_shift(uuid,text),
+  public.admin_set_personal_training(uuid,uuid,boolean,boolean,boolean,boolean),
+  public.set_client_personal_routine(uuid,text,text[],jsonb) to authenticated;
+revoke all on function public.set_client_goal(uuid,text,text,date,date,numeric),
+  public.record_body_measurement(uuid,date,numeric,numeric,jsonb,text) from public, anon;
+grant execute on function public.set_client_goal(uuid,text,text,date,date,numeric),
+  public.record_body_measurement(uuid,date,numeric,numeric,jsonb,text) to authenticated;
+commit;
+
+-- ═══════════════════════════════════════════════════════════
 --  00100_ventas_embudo.sql
 -- ═══════════════════════════════════════════════════════════
 
@@ -19540,8 +19805,8 @@ create index if not exists arm_knowledge_busqueda_idx
 create table if not exists public.arm_settings (
   id            boolean primary key default true check (id),
   assistant_name text not null default 'ARM',
-  welcome_es    text not null default '¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?',
-  welcome_en    text not null default 'Hi! I am the Strong Fitness Gym assistant. How can I help?',
+  welcome_es    text not null default '¡Hola! Soy el asistente del gimnasio. ¿En qué te puedo ayudar?',
+  welcome_en    text not null default 'Hi! I am the gym assistant. How can I help?',
   fallback_es   text not null default 'Eso te lo confirma el equipo por WhatsApp — no quiero darte datos imprecisos.',
   fallback_en   text not null default 'The team will confirm that on WhatsApp — I would rather not give you wrong details.',
   hours_es      text not null default 'Abrimos 6 días por semana; de lunes a viernes desde las 06:00. El horario exacto del día te lo confirma el equipo por WhatsApp.',
@@ -20162,7 +20427,7 @@ begin
     insert into public.arm_knowledge (locale, question, keywords, answer, sort)
     values ('es', '¿Cómo contacto por WhatsApp?',
             'whatsapp contacto llamar telefono mensaje',
-            'Escríbele por WhatsApp al equipo de Strong Gym: te responden enseguida para aclarar horarios, precios y reservar tu clase.',
+            'Escríbele por WhatsApp al equipo del gimnasio: te responden enseguida para aclarar horarios, precios y reservar tu clase.',
             100);
   end if;
 end $$;
@@ -20217,7 +20482,7 @@ begin
     insert into public.arm_knowledge (locale, question, keywords, answer, sort)
     values ('en', 'How do I contact you on WhatsApp?',
             'whatsapp contact call message',
-            'Message the Strong Gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.',
+            'Message the gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.',
             100);
   end if;
 end $$;
@@ -20228,7 +20493,7 @@ commit;
 --  00104_tienda_publica.sql
 -- ═══════════════════════════════════════════════════════════
 
--- 00104 — Tienda pública (carrito/checkout) para Strong Fitness Gym.
+-- 00104 — Tienda pública (carrito/checkout) para el gimnasio.
 -- Añade las RPC públicas que exponen el catálogo de productos activos con
 -- precio y disponibilidad (stock calculado del ledger) y los métodos de
 -- pago activos, sin exponer datos sensibles (costos internos, notas, IDs
@@ -20307,6 +20572,45 @@ GRANT EXECUTE ON FUNCTION public.tienda_metodos_pago() TO anon, authenticated;
 -- el ledger (sólo aditivo; si ya existe, no se duplica).
 CREATE INDEX IF NOT EXISTS idx_stock_movements_product_created
   ON public.stock_movements (product_id, created_at);
+
+-- ═══════════════════════════════════════════════════════════
+--  PRERREQUISITO (tablas base antes de 00105_embudo_stock_validado.sql)
+-- ═══════════════════════════════════════════════════════════
+
+begin;
+create table if not exists public.embudo_config (
+  key text primary key,
+  value text not null check (length(value) <= 1000),
+  updated_by uuid references public.profiles (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.embudo_orders (
+  id uuid primary key default gen_random_uuid(),
+  public_id text not null unique,
+  status text not null default 'pendiente' check (status in ('pendiente', 'por_verificar', 'pagada', 'cancelada')),
+  full_name text not null check (length(btrim(full_name)) between 2 and 120),
+  phone text not null check (length(btrim(phone)) between 6 and 40),
+  email text check (length(btrim(email)) <= 120 and (email is null or email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$')),
+  member_id uuid references public.profiles (id) on delete set null,
+  client_id uuid references public.gym_clients (id) on delete set null,
+  plan_id text references public.plans (id) on delete set null,
+  plan_name text,
+  plan_amount numeric check (plan_amount is null or plan_amount >= 0),
+  plan_currency text,
+  items jsonb not null default '[]'::jsonb,
+  total numeric not null check (total >= 0),
+  currency text not null default 'NIO',
+  pay_method text not null default 'efectivo_nio' references public.payment_methods (id) on delete restrict,
+  pay_reference text check (length(pay_reference) <= 120),
+  pay_notified_at timestamptz,
+  staff_note text check (length(staff_note) <= 500),
+  source text not null default 'web' check (source in ('web', 'manual', 'whatsapp')),
+  confirmed_by uuid references public.profiles (id) on delete set null,
+  confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+commit;
 
 -- ═══════════════════════════════════════════════════════════
 --  00105_embudo_stock_validado.sql
@@ -22027,6 +22331,962 @@ revoke all on function public.nutrition_self_calculate(
 ) from public, anon, authenticated;
 
 commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00115_seguridad_y_tablas_base.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- ============================================================
+--  00115_seguridad_y_tablas_base.sql
+-- ============================================================
+--  1) Documenta y declara con CREATE TABLE IF NOT EXISTS las 5
+--     tablas que existían en producción sin migración previa:
+--       · public.app_settings
+--       · public.bank_accounts
+--       · public.cash_sessions
+--       · public.embudo_config
+--       · public.embudo_orders
+--     (No modifica ni borra datos existentes.)
+--  2) Garantiza RLS activado en TODAS las tablas base de `public`.
+--  3) Aplica principio de mínimo privilegio (GRANTS) para `anon` y
+--     `authenticated` (revoca TRUNCATE, TRIGGER, REFERENCES y
+--     escrituras sin política RLS).
+--  4) Endurece políticas RLS permisivas (`USING (true)`) en
+--     `bank_accounts`, `expense_categories` y `payment_methods`
+--     para que sólo el personal (`crm_is_staff()`) pueda leerlas
+--     directamente (la tienda pública sigue usando los RPC
+--     SECURITY DEFINER `tienda_*`).
+--  5) Revoca EXECUTE público en funciones internas de trigger.
+--
+--  Es 100% idempotente y no re-ejecuta la migración 00049.
+-- ============================================================
+
+begin;
+set local lock_timeout = '10s';
+
+-- ------------------------------------------------------------
+-- 1) Tablas base faltantes en migraciones históricas
+-- ------------------------------------------------------------
+
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+
+create table if not exists public.bank_accounts (
+  id text primary key,
+  name text not null,
+  account_type text not null
+    constraint bank_accounts_account_type_check
+      check (account_type = any (array['caja_fuerte'::text, 'banco'::text, 'billetera'::text])),
+  currency text not null
+    constraint bank_accounts_currency_check
+      check (currency = any (array['NIO'::text, 'USD'::text])),
+  bank_name text,
+  account_number text,
+  balance numeric not null default 0,
+  is_active boolean not null default true,
+  display_order integer not null default 0
+);
+
+create table if not exists public.cash_sessions (
+  id uuid primary key default gen_random_uuid(),
+  opened_by uuid not null references public.profiles (id) on delete restrict,
+  opened_at timestamptz not null default now(),
+  closed_by uuid references public.profiles (id) on delete set null,
+  closed_at timestamptz,
+  opening_balance_nio numeric not null default 0,
+  opening_balance_usd numeric not null default 0,
+  closing_balance_nio numeric,
+  closing_balance_usd numeric,
+  expected_balance_nio numeric,
+  expected_balance_usd numeric,
+  difference_nio numeric,
+  difference_usd numeric,
+  notes text,
+  open_request_id uuid,
+  close_request_id uuid,
+  close_notes text,
+  approval_status text
+    constraint cash_approval_status_chk
+      check (approval_status is null or approval_status = any (array['pending'::text, 'approved'::text, 'rejected'::text])),
+  approved_by uuid references public.profiles (id) on delete set null,
+  approved_at timestamptz
+);
+
+create unique index if not exists cash_sessions_one_open_key
+  on public.cash_sessions using btree ((true))
+  where (closed_at is null);
+create unique index if not exists cash_sessions_open_request_key
+  on public.cash_sessions using btree (open_request_id)
+  where (open_request_id is not null);
+create unique index if not exists cash_sessions_close_request_key
+  on public.cash_sessions using btree (close_request_id)
+  where (close_request_id is not null);
+create index if not exists idx_cash_sessions_open
+  on public.cash_sessions using btree (opened_at desc)
+  where (closed_at is null);
+
+create table if not exists public.embudo_config (
+  key text primary key,
+  value text not null
+    constraint embudo_config_value_check check (length(value) <= 1000),
+  updated_by uuid references public.profiles (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.embudo_orders (
+  id uuid primary key default gen_random_uuid(),
+  public_id text not null unique,
+  status text not null default 'pendiente'::text
+    constraint embudo_orders_status_check
+      check (status = any (array['pendiente'::text, 'por_verificar'::text, 'pagada'::text, 'cancelada'::text])),
+  full_name text not null
+    constraint embudo_orders_full_name_check
+      check (length(btrim(full_name)) >= 2 and length(btrim(full_name)) <= 120),
+  phone text not null
+    constraint embudo_orders_phone_check
+      check (length(btrim(phone)) >= 6 and length(btrim(phone)) <= 40),
+  email text
+    constraint embudo_orders_email_check check (length(btrim(email)) <= 120)
+    constraint embudo_orders_contact_chk check (email is null or email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text),
+  member_id uuid references public.profiles (id) on delete set null,
+  client_id uuid references public.gym_clients (id) on delete set null,
+  plan_id text references public.plans (id) on delete set null,
+  plan_name text,
+  plan_amount numeric
+    constraint embudo_orders_plan_amount_check check (plan_amount is null or plan_amount >= 0::numeric),
+  plan_currency text,
+  items jsonb not null default '[]'::jsonb,
+  total numeric not null
+    constraint embudo_orders_total_check check (total >= 0::numeric),
+  currency text not null default 'NIO'::text,
+  pay_method text not null default 'efectivo_nio'::text
+    references public.payment_methods (id) on delete restrict,
+  pay_reference text
+    constraint embudo_orders_pay_reference_check check (length(pay_reference) <= 120),
+  pay_notified_at timestamptz,
+  staff_note text
+    constraint embudo_orders_staff_note_check check (length(staff_note) <= 500),
+  source text not null default 'web'::text
+    constraint embudo_orders_source_check
+      check (source = any (array['web'::text, 'manual'::text, 'whatsapp'::text])),
+  confirmed_by uuid references public.profiles (id) on delete set null,
+  confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists embudo_orders_pendientes_idx
+  on public.embudo_orders using btree (status, created_at desc);
+create index if not exists embudo_orders_phone_idx
+  on public.embudo_orders using btree (phone);
+
+-- ------------------------------------------------------------
+-- 2) RLS obligatorio en TODAS las tablas base de `public`
+-- ------------------------------------------------------------
+do $$
+declare
+  r record;
+begin
+  for r in
+    select tablename
+    from pg_tables
+    where schemaname = 'public'
+      and not rowsecurity
+  loop
+    execute format('alter table public.%I enable row level security', r.tablename);
+  end loop;
+end $$;
+
+-- ------------------------------------------------------------
+-- 3) Mínimo privilegio en tablas y vistas para `anon` y `authenticated`
+-- ------------------------------------------------------------
+do $$
+declare
+  t text;
+begin
+  -- Nunca conceder TRUNCATE, REFERENCES ni TRIGGER a anon/authenticated en public
+  for t in
+    select c.relname
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+  loop
+    execute format('revoke truncate, references, trigger on table public.%I from public, anon, authenticated', t);
+  end loop;
+
+  -- Tablas sin acceso directo para `anon` (todo acceso público usa RPCs SECURITY DEFINER)
+  foreach t in array array[
+    'app_settings', 'arm_knowledge', 'arm_messages', 'arm_settings', 'arm_threads',
+    'bank_accounts', 'cash_sessions', 'coaches', 'embudo_config', 'embudo_orders',
+    'expense_categories', 'member_balances', 'payment_methods', 'products',
+    'rate_limits', 'transactions'
+  ] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('revoke all on table public.%I from anon', t);
+    end if;
+  end loop;
+
+  -- Tablas/vistas de sólo lectura para `anon`
+  foreach t in array array['arm_channels', 'classes', 'plans', 'sessions', 'coaches_public', 'session_occupancy'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('revoke all on table public.%I from anon', t);
+      execute format('grant select on table public.%I to anon', t);
+    end if;
+  end loop;
+
+  -- Formularios públicos de sólo inserción para `anon`
+  foreach t in array array['messages', 'subscribers'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('revoke all on table public.%I from anon', t);
+      execute format('grant insert on table public.%I to anon', t);
+    end if;
+  end loop;
+
+  -- Ajuste fino de `authenticated` en tablas ARM, vistas y configuración
+  foreach t in array array['arm_knowledge', 'arm_messages', 'arm_settings', 'app_settings', 'coaches_public', 'session_occupancy'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('revoke all on table public.%I from authenticated', t);
+      execute format('grant select on table public.%I to authenticated', t);
+    end if;
+  end loop;
+
+  foreach t in array array['arm_channels', 'arm_threads'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('revoke all on table public.%I from authenticated', t);
+      execute format('grant select, update on table public.%I to authenticated', t);
+    end if;
+  end loop;
+
+  if to_regclass('public.subscribers') is not null then
+    revoke all on table public.subscribers from authenticated;
+    grant insert on table public.subscribers to authenticated;
+  end if;
+
+  -- Garantizar SELECT autenticado en embudo_* y bank_accounts (las políticas RLS filtran a staff)
+  foreach t in array array['bank_accounts', 'embudo_config', 'embudo_orders'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('grant select on table public.%I to authenticated', t);
+    end if;
+  end loop;
+end $$;
+
+-- ------------------------------------------------------------
+-- 4) Endurecer políticas RLS excesivamente amplias
+-- ------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure('public.crm_is_staff()') is not null then
+    if to_regclass('public.bank_accounts') is not null then
+      drop policy if exists "Authenticated can read bank_accounts" on public.bank_accounts;
+      drop policy if exists "bank_accounts_staff_select_v1" on public.bank_accounts;
+      create policy "bank_accounts_staff_select_v1"
+        on public.bank_accounts as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+
+    if to_regclass('public.expense_categories') is not null then
+      drop policy if exists "Authenticated can read expense_categories" on public.expense_categories;
+      drop policy if exists "expense_categories_staff_select_v1" on public.expense_categories;
+      create policy "expense_categories_staff_select_v1"
+        on public.expense_categories as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+
+    if to_regclass('public.payment_methods') is not null then
+      drop policy if exists "Authenticated can read payment_methods" on public.payment_methods;
+      drop policy if exists "payment_methods_staff_select_v1" on public.payment_methods;
+      create policy "payment_methods_staff_select_v1"
+        on public.payment_methods as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+
+    -- Asegurar políticas de lectura sólo-staff en app_settings y embudo_* (instalaciones nuevas)
+    if to_regclass('public.app_settings') is not null
+       and not exists (
+         select 1 from pg_policies where schemaname = 'public' and tablename = 'app_settings' and cmd = 'SELECT'
+       ) then
+      create policy "app_settings_staff_select_v1"
+        on public.app_settings as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+
+    if to_regclass('public.embudo_config') is not null
+       and not exists (
+         select 1 from pg_policies where schemaname = 'public' and tablename = 'embudo_config' and cmd = 'SELECT'
+       ) then
+      create policy "embudo_config_staff_read"
+        on public.embudo_config as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+
+    if to_regclass('public.embudo_orders') is not null
+       and not exists (
+         select 1 from pg_policies where schemaname = 'public' and tablename = 'embudo_orders' and cmd = 'SELECT'
+       ) then
+      create policy "embudo_orders_staff_read"
+        on public.embudo_orders as permissive
+        for select to authenticated
+        using (public.crm_is_staff());
+    end if;
+  end if;
+
+  -- Acotar política de UPDATE en profiles a `authenticated` (en vez de `public`)
+  if to_regclass('public.profiles') is not null then
+    if exists (
+      select 1 from pg_policies
+      where schemaname = 'public' and tablename = 'profiles' and policyname = 'perfil: editar el propio'
+    ) then
+      drop policy "perfil: editar el propio" on public.profiles;
+      create policy "perfil: editar el propio"
+        on public.profiles as permissive
+        for update to authenticated
+        using (id = (select auth.uid()))
+        with check (id = (select auth.uid()));
+    end if;
+  end if;
+end $$;
+
+-- ------------------------------------------------------------
+-- 5) Revocar EXECUTE público en funciones internas de trigger
+--    (Mantiene `rate_limit_hit`, `arm_*`, `embudo_*`, `tienda_*`
+--     que sí se invocan desde la web pública.)
+-- ------------------------------------------------------------
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array[
+    'public.body_measurements_altura_ficha()',
+    'public.body_measurements_append_only()',
+    'public.exercise_photo_keep()'
+  ] loop
+    if to_regprocedure(fn) is not null then
+      execute format('revoke all on function %s from public, anon, authenticated', fn);
+    end if;
+  end loop;
+end $$;
+
+commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00116_caja_nio_y_visibilidad_inactivos.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- ============================================================
+--  00116_caja_nio_y_visibilidad_inactivos.sql
+-- ============================================================
+--  1) Corrige `finance_cash_approve(uuid)`:
+--       · Deposita en la cuenta principal `caja_fuerte_nio` (NIO)
+--         usando el método `efectivo_nio` (en vez de los IDs
+--         inexistentes `acc_cash_nio` / `pm_cash_nio`).
+--       · Rechaza cualquier cierre con monto USD > 0
+--         (`MONEDA_NO_PERMITIDA`), conforme a operación sólo C$.
+--  2) Oculta cuentas inactivas / USD y métodos de pago inactivos
+--     de la app (en `finance_accounts_state` y en RLS de
+--     `bank_accounts` y `payment_methods`), conservando los
+--     registros en la base por si se reactivan en el futuro.
+--  3) Endurece RLS de `classes`, `plans` y `sessions` para que
+--     cualquier disciplina o plan inactivo quede oculto para todo
+--     el público y personal no administrador (sólo `admin` y
+--     `superadmin` vía `public.is_admin()` pueden verlos y
+--     reactivarlos; al reactivarlos reaparecen automáticamente).
+--  4) Actualiza `arm_datos_publicos()` para emitir únicamente
+--     planes activos en `NIO` (ocultando planes ligados a clases
+--     inactivas y eliminando el fallback a `USD`).
+--  5) Revoca EXECUTE de `public`/`anon` en `set_client_routine`.
+--
+--  100% idempotente. No contiene datos específicos de un gimnasio.
+-- ============================================================
+
+begin;
+set local lock_timeout = '10s';
+
+-- ------------------------------------------------------------
+-- 1) Corregir finance_cash_approve (sólo NIO -> caja_fuerte_nio)
+-- ------------------------------------------------------------
+create or replace function public.finance_cash_approve(p_session uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set lock_timeout = '5s'
+as $function$
+declare
+  v_session public.cash_sessions;
+  v_nio numeric;
+  v_usd numeric;
+  v_request uuid := gen_random_uuid();
+  v_acc_nio public.bank_accounts;
+  v_method_nio text;
+  v_tx_nio uuid;
+  v_at timestamptz := clock_timestamp();
+begin
+  if not public.is_admin() then raise exception 'AUTH'; end if;
+  if p_session is null then raise exception 'INVALID_REQUEST'; end if;
+
+  select * into v_session from public.cash_sessions where id = p_session for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if v_session.closed_at is null then raise exception 'CASH_NOT_CLOSED'; end if;
+  if coalesce(v_session.approval_status, '') = 'approved' then
+    return jsonb_build_object('sessionId', v_session.id, 'approvalStatus', 'approved');
+  end if;
+  if coalesce(v_session.approval_status, '') <> 'pending' then
+    raise exception 'CASH_NOT_PENDING';
+  end if;
+
+  v_nio := coalesce(v_session.closing_balance_nio, 0);
+  v_usd := coalesce(v_session.closing_balance_usd, 0);
+
+  if v_usd > 0 then
+    raise exception 'MONEDA_NO_PERMITIDA';
+  end if;
+
+  if v_nio > 0 then
+    select * into v_acc_nio
+      from public.bank_accounts
+     where id = 'caja_fuerte_nio'
+       and is_active
+       and currency = 'NIO'
+     for update;
+    if not found then raise exception 'SIN_CUENTA_NIO'; end if;
+
+    select id into v_method_nio
+      from public.payment_methods
+     where id = 'efectivo_nio'
+       and is_active
+       and currency = 'NIO'
+     limit 1;
+    if not found then raise exception 'SIN_METODO_NIO'; end if;
+
+    insert into public.transactions(
+      type, status, occurred_at, account_id, method_id, category_id,
+      member_id, client_id, crm_request_id, amount, currency,
+      amount_nio, amount_usd, fx_used, concept, created_by, created_at, updated_at
+    ) values (
+      'income', 'completed', v_at, 'caja_fuerte_nio', v_method_nio, null,
+      null, null, v_request, v_nio, 'NIO',
+      v_nio, 0, 1.0, 'Caja cerrada - aprobación admin', auth.uid(), v_at, v_at
+    ) returning id into v_tx_nio;
+
+    update public.bank_accounts
+       set balance = balance + v_nio
+     where id = 'caja_fuerte_nio';
+  end if;
+
+  update public.cash_sessions
+     set approval_status = 'approved',
+         approved_by = auth.uid(),
+         approved_at = now()
+   where id = v_session.id;
+
+  return jsonb_build_object(
+    'sessionId', v_session.id,
+    'approvalStatus', 'approved',
+    'approvedAt', now(),
+    'summedNio', v_nio,
+    'summedUsd', 0
+  );
+end $function$;
+
+revoke all on function public.finance_cash_approve(uuid) from public, anon, authenticated;
+grant execute on function public.finance_cash_approve(uuid) to authenticated;
+
+-- ------------------------------------------------------------
+-- 2) Ocultar cuentas/métodos inactivos y USD en finance_accounts_state
+-- ------------------------------------------------------------
+create or replace function public.finance_accounts_state(p_limit integer default 20)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 100);
+  v_can_manage boolean := public.is_admin();
+  v_balances boolean := public.is_admin()
+    or public.finance_permission_enabled('cashier_can_view_account_balances');
+  v_accounts jsonb;
+  v_methods jsonb;
+  v_categories jsonb;
+  v_transfers jsonb;
+  v_audit jsonb;
+begin
+  if not public.crm_is_staff() then
+    raise exception 'AUTH';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', a.id,
+      'name', a.name,
+      'accountType', a.account_type,
+      'currency', a.currency,
+      'bankName', a.bank_name,
+      'accountNumber', a.account_number,
+      'isActive', a.is_active,
+      'displayOrder', a.display_order,
+      'balance', case when v_balances then a.balance else null end,
+      'movements', (
+        select count(*)
+        from public.transactions t
+        where t.account_id = a.id or t.destination_account_id = a.id
+      ),
+      'cashOpen', case
+        when a.account_type = 'caja_fuerte'
+          then exists(select 1 from public.cash_sessions c where c.closed_at is null)
+        else false
+      end
+    ) order by a.display_order, a.name, a.id), '[]'::jsonb)
+  into v_accounts
+  from public.bank_accounts a
+  where a.currency = 'NIO'
+    and a.is_active = true
+    and (v_can_manage or a.account_type <> 'caja_fuerte');
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', m.id,
+      'name', m.name,
+      'currency', m.currency,
+      'feePct', m.fee_pct,
+      'isActive', m.is_active,
+      'displayOrder', m.display_order,
+      'movements', (select count(*) from public.transactions t where t.method_id = m.id)
+    ) order by m.display_order, m.name, m.id), '[]'::jsonb)
+  into v_methods
+  from public.payment_methods m
+  where m.currency = 'NIO'
+    and m.is_active = true;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id,
+      'name', c.name,
+      'color', c.color,
+      'budgetMonthly', c.budget_monthly,
+      'isActive', c.is_active,
+      'displayOrder', c.display_order,
+      'movements', (select count(*) from public.transactions t where t.category_id = c.id)
+    ) order by c.display_order, c.name, c.id), '[]'::jsonb)
+  into v_categories
+  from public.expense_categories c;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', t.id,
+      'occurredAt', t.occurred_at,
+      'status', t.status,
+      'fromId', t.account_id,
+      'fromName', f.name,
+      'toId', t.destination_account_id,
+      'toName', d.name,
+      'amountOut', t.amount,
+      'currencyOut', t.currency,
+      'amountIn', case
+        when coalesce(d.currency, t.currency) = 'NIO' then round(t.amount_nio, 2)
+        else round(t.amount_usd, 2)
+      end,
+      'currencyIn', coalesce(d.currency, t.currency),
+      'fx', t.fx_used,
+      'amountNio', t.amount_nio,
+      'concept', t.concept,
+      'createdByName', (select p.full_name from public.profiles p where p.id = t.created_by),
+      'voided', exists(select 1 from public.finance_voids v where v.original_id = t.id),
+      'voidReason', (select v.reason from public.finance_voids v where v.original_id = t.id)
+    ) order by t.occurred_at desc, t.id desc), '[]'::jsonb)
+  into v_transfers
+  from (
+    select *
+    from public.transactions
+    where type = 'transfer'
+    order by occurred_at desc, id desc
+    limit v_limit
+  ) t
+  join public.bank_accounts f on f.id = t.account_id
+  left join public.bank_accounts d on d.id = t.destination_account_id;
+
+  if v_can_manage then
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'id', x.id,
+        'at', x.at,
+        'action', x.action,
+        'target', x.target,
+        'actorName', (select p.full_name from public.profiles p where p.id = x.actor_id),
+        'details', x.details
+      ) order by x.at desc), '[]'::jsonb)
+    into v_audit
+    from (
+      select * from public.finance_settings_audit order by at desc limit 20
+    ) x;
+  end if;
+
+  return jsonb_build_object(
+    'accounts', v_accounts,
+    'methods', v_methods,
+    'categories', v_categories,
+    'transfers', v_transfers,
+    'audit', coalesce(v_audit, '[]'::jsonb),
+    'canManage', v_can_manage,
+    'balancesVisible', v_balances,
+    'rules', jsonb_build_object(
+      'accountTypes', jsonb_build_array('caja_fuerte'),
+      'currencies', jsonb_build_array('NIO'),
+      'transferRule', 'Una transferencia mueve plata entre dos cuentas: no es ingreso ni gasto.'
+    )
+  );
+end $function$;
+
+-- ------------------------------------------------------------
+-- 3) RLS: ocultar clases/planes/sesiones inactivos a no-admins,
+--    y ocultar cuentas/métodos inactivos o USD de lecturas directas
+-- ------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure('public.crm_is_staff()') is not null then
+    if to_regclass('public.bank_accounts') is not null then
+      drop policy if exists "bank_accounts_staff_select_v1" on public.bank_accounts;
+      create policy "bank_accounts_staff_select_v1"
+        on public.bank_accounts as permissive
+        for select to authenticated
+        using (public.crm_is_staff() and is_active = true and currency = 'NIO');
+    end if;
+
+    if to_regclass('public.payment_methods') is not null then
+      drop policy if exists "payment_methods_staff_select_v1" on public.payment_methods;
+      create policy "payment_methods_staff_select_v1"
+        on public.payment_methods as permissive
+        for select to authenticated
+        using (public.crm_is_staff() and is_active = true);
+    end if;
+  end if;
+
+  if to_regprocedure('public.is_admin()') is not null then
+    if to_regclass('public.classes') is not null then
+      drop policy if exists "classes_read_public_v1" on public.classes;
+      create policy "classes_read_public_v1"
+        on public.classes as permissive
+        for select to anon, authenticated
+        using (is_active = true or public.is_admin());
+    end if;
+
+    if to_regclass('public.plans') is not null then
+      drop policy if exists "planes: lectura pública" on public.plans;
+      create policy "planes: lectura pública"
+        on public.plans as permissive
+        for select to anon, authenticated
+        using (
+          public.is_admin()
+          or (
+            is_active = true
+            and (
+              class_id is null
+              or exists (
+                select 1 from public.classes c
+                where c.id = plans.class_id and c.is_active = true
+              )
+            )
+          )
+        );
+    end if;
+
+    if to_regclass('public.sessions') is not null then
+      drop policy if exists "horarios: lectura pública" on public.sessions;
+      create policy "horarios: lectura pública"
+        on public.sessions as permissive
+        for select to anon, authenticated
+        using (
+          public.is_admin()
+          or exists (
+            select 1 from public.classes c
+            where c.id = sessions.class_id and c.is_active = true
+          )
+        );
+    end if;
+  end if;
+end $$;
+
+-- ------------------------------------------------------------
+-- 4) Asistente ARM: sólo planes activos (y de clase activa) en NIO
+-- ------------------------------------------------------------
+create or replace function public.arm_datos_publicos()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $function$
+  select jsonb_build_object(
+    'planes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'slug',       p.slug,
+        'name',       coalesce(p.name_es, p.name_en),
+        'price',      p.price_nio,
+        'currency',   'NIO',
+        'period',     p.period,
+        'is_popular', p.is_popular
+      ))
+      from (
+        select pl.slug, pl.name_es, pl.name_en, pl.price_nio, pl.period, pl.is_popular
+        from public.plans pl
+        where pl.is_active = true
+          and pl.price_nio is not null
+          and pl.price_nio > 0
+          and (
+            pl.class_id is null
+            or exists (
+              select 1 from public.classes c
+              where c.id = pl.class_id and c.is_active = true
+            )
+          )
+        order by pl.sort_order
+        limit 6
+      ) p
+    ), '[]'::jsonb),
+    'productos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name',      pr.name,
+        'price',     pr.price,
+        'currency',  'NIO',
+        'category',  pr.category
+      ))
+      from (
+        select name, price, category
+        from public.products
+        where status = 'activo'
+        order by category, name
+        limit 50
+      ) pr
+    ), '[]'::jsonb)
+  );
+$function$;
+
+revoke all on function public.arm_datos_publicos() from public;
+grant execute on function public.arm_datos_publicos() to anon, authenticated;
+
+-- ------------------------------------------------------------
+-- 5) Asegurar permisos en set_client_routine (tras 00100)
+-- ------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure('public.set_client_routine(uuid, text, text[], jsonb)') is not null then
+    revoke all on function public.set_client_routine(uuid, text, text[], jsonb) from public, anon;
+    grant execute on function public.set_client_routine(uuid, text, text[], jsonb) to authenticated;
+  end if;
+end $$;
+
+commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00117_rls_restrictivo_cuentas_y_ocupacion.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- ============================================================
+--  00117_rls_restrictivo_cuentas_y_ocupacion.sql
+-- ============================================================
+--  Complementa `00116`:
+--  1) Agrega políticas `RESTRICTIVE` de `SELECT` en `bank_accounts`
+--     (`is_active = true and currency = 'NIO'`) y `payment_methods`
+--     (`is_active = true`) para que políticas permisivas previas
+--     (`Staff can write ...`, `security_bank_accounts_staff_read`)
+--     no expongan cuentas inactivas/USD ni métodos inactivos.
+--  2) Actualiza la vista `public.session_occupancy` para omitir
+--     sesiones de clases inactivas a usuarios no administradores
+--     (preservando el conteo de reservas para `anon`/`authenticated`
+--     sobre clases activas y la vista completa para `is_admin()`).
+--
+--  100% idempotente.
+-- ============================================================
+
+begin;
+set local lock_timeout = '10s';
+
+do $$
+begin
+  if to_regclass('public.bank_accounts') is not null then
+    drop policy if exists "bank_accounts_active_nio_restrictive" on public.bank_accounts;
+    create policy "bank_accounts_active_nio_restrictive"
+      on public.bank_accounts as restrictive
+      for select to authenticated
+      using (is_active = true and currency = 'NIO');
+  end if;
+
+  if to_regclass('public.payment_methods') is not null then
+    drop policy if exists "payment_methods_active_restrictive" on public.payment_methods;
+    create policy "payment_methods_active_restrictive"
+      on public.payment_methods as restrictive
+      for select to authenticated
+      using (is_active = true);
+  end if;
+end $$;
+
+create or replace view public.session_occupancy as
+  select
+    b.session_id,
+    count(*) filter (
+      where b.status = any (array['confirmed'::public.booking_status, 'attended'::public.booking_status])
+    )::integer as booked_count
+  from public.bookings b
+  join public.sessions s on s.id = b.session_id
+  join public.classes c on c.id = s.class_id
+  where public.is_admin() or c.is_active = true
+  group by b.session_id;
+
+grant select on public.session_occupancy to anon, authenticated;
+
+commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00118_rls_anon_sin_is_admin.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- ============================================================
+--  00118_rls_anon_sin_is_admin.sql
+-- ============================================================
+--  Separa las políticas de lectura de `classes`, `plans` y
+--  `sessions` entre `anon` y `authenticated`:
+--    · `anon` no tiene `EXECUTE` sobre `public.is_admin()` (y no
+--      se le otorga), así que su política consulta únicamente
+--      filas activas sin invocar `is_admin()`.
+--    · `authenticated` evalúa `public.is_admin()` para que sólo
+--      `admin` y `superadmin` vean registros inactivos.
+--
+--  100% idempotente.
+-- ============================================================
+
+begin;
+set local lock_timeout = '10s';
+
+do $$
+begin
+  if to_regclass('public.classes') is not null then
+    drop policy if exists "classes_read_public_v1" on public.classes;
+    drop policy if exists "classes_read_anon_v1" on public.classes;
+    create policy "classes_read_anon_v1"
+      on public.classes as permissive
+      for select to anon
+      using (is_active = true);
+
+    if to_regprocedure('public.is_admin()') is not null then
+      drop policy if exists "classes_read_auth_v1" on public.classes;
+      create policy "classes_read_auth_v1"
+        on public.classes as permissive
+        for select to authenticated
+        using (is_active = true or public.is_admin());
+    end if;
+  end if;
+
+  if to_regclass('public.plans') is not null then
+    drop policy if exists "planes: lectura pública" on public.plans;
+    drop policy if exists "planes: lectura anónima" on public.plans;
+    create policy "planes: lectura anónima"
+      on public.plans as permissive
+      for select to anon
+      using (
+        is_active = true
+        and (
+          class_id is null
+          or exists (
+            select 1 from public.classes c
+            where c.id = plans.class_id and c.is_active = true
+          )
+        )
+      );
+
+    if to_regprocedure('public.is_admin()') is not null then
+      drop policy if exists "planes: lectura autenticada" on public.plans;
+      create policy "planes: lectura autenticada"
+        on public.plans as permissive
+        for select to authenticated
+        using (
+          public.is_admin()
+          or (
+            is_active = true
+            and (
+              class_id is null
+              or exists (
+                select 1 from public.classes c
+                where c.id = plans.class_id and c.is_active = true
+              )
+            )
+          )
+        );
+    end if;
+  end if;
+
+  if to_regclass('public.sessions') is not null then
+    drop policy if exists "horarios: lectura pública" on public.sessions;
+    drop policy if exists "horarios: lectura anónima" on public.sessions;
+    create policy "horarios: lectura anónima"
+      on public.sessions as permissive
+      for select to anon
+      using (
+        exists (
+          select 1 from public.classes c
+          where c.id = sessions.class_id and c.is_active = true
+        )
+      );
+
+    if to_regprocedure('public.is_admin()') is not null then
+      drop policy if exists "horarios: lectura autenticada" on public.sessions;
+      create policy "horarios: lectura autenticada"
+        on public.sessions as permissive
+        for select to authenticated
+        using (
+          public.is_admin()
+          or exists (
+            select 1 from public.classes c
+            where c.id = sessions.class_id and c.is_active = true
+          )
+        );
+    end if;
+  end if;
+end $$;
+
+commit;
+
+-- ═══════════════════════════════════════════════════════════
+--  00119_session_occupancy_anon.sql
+-- ═══════════════════════════════════════════════════════════
+
+-- ============================================================
+--  00119_session_occupancy_anon.sql
+-- ============================================================
+--  Actualiza la vista `public.session_occupancy` para evaluar
+--  `admin`/`superadmin` con `aal2` directamente con `auth.jwt()`,
+--  `auth.uid()` y `public.profiles` (en lugar de invocar
+--  `public.is_admin()`, cuyo `EXECUTE` está revocado para `anon`
+--  y produciría `42501` al leer horarios públicos).
+--
+--  100% idempotente.
+-- ============================================================
+
+create or replace view public.session_occupancy as
+  select
+    b.session_id,
+    count(*) filter (
+      where b.status = any (array['confirmed'::public.booking_status, 'attended'::public.booking_status])
+    )::integer as booked_count
+  from public.bookings b
+  join public.sessions s on s.id = b.session_id
+  join public.classes c on c.id = s.class_id
+  where c.is_active = true
+     or (
+       coalesce((select auth.jwt() ->> 'aal') = 'aal2', false)
+       and exists (
+         select 1 from public.profiles p
+         where p.id = auth.uid()
+           and p.role::text in ('admin', 'superadmin')
+       )
+     )
+  group by b.session_id;
+
+grant select on public.session_occupancy to anon, authenticated;
 
 -- ============================================================
 --  FIN DE LA INSTALACIÓN

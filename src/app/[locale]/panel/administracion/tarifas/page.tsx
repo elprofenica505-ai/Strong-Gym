@@ -19,7 +19,6 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { SectionHeading } from "@/components/ui/section";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { formatMoney } from "@/lib/finance/format-money";
-import { formatPrice } from "@/config/site";
 import { DEFAULT_FX } from "@/lib/finance/accounts";
 
 const EXPECTED_TARIFFS = [
@@ -72,12 +71,11 @@ export default async function TarifasPage({
   const boxingPlan = boxingResult.ok
     ? boxingResult.data.find((plan) => plan.slug === "boxeo" && plan.is_active)
     : undefined;
-  const boxingPrice = boxingPlan?.price_nio != null
-    ? formatMoney(Number(boxingPlan.price_nio), "NIO")
-    : boxingPlan?.price != null
-      ? formatPrice(Number(boxingPlan.price))
+  const boxingPrice =
+    boxingPlan?.price_nio != null
+      ? formatMoney(Number(boxingPlan.price_nio), "NIO")
       : null;
-  const boxingCurrency = boxingPlan?.price_nio != null ? "NIO" : "USD";
+  const boxingCurrency = "NIO";
   const tariffsBySlug = new Map(
     result?.ok ? result.data.map((tariff) => [tariff.slug, tariff]) : [],
   );

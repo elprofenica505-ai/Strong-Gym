@@ -3,32 +3,36 @@
 Guía completa para dejar **Strong Gym** funcionando en internet:
 GitHub + Supabase (base de datos y login) + Vercel (hosting).
 
-Tiempo estimado: **30 a 40 minutos**. Todo con planes gratuitos.
+Tiempo estimado: **30 a 40 minutos**.
+
+> **Nota sobre uso comercial y acceso:** este repositorio es privado y propietario;
+> únicamente el titular autorizado (`elprofenica505@gmail.com`) puede clonarlo (ver
+> [LICENSE](./LICENSE)). Antes de operar comercialmente en producción, revisá los
+> términos vigentes de Vercel (su plan Hobby es solo para uso no comercial) y de
+> Supabase (el plan Free no incluye respaldos automáticos de Postgres/Auth).
 
 ---
 
 ## Antes de empezar
 
-| Cuenta | Para qué | Costo |
+| Cuenta | Para qué | Plan / Nota |
 |---|---|---|
-| [GitHub](https://github.com/signup) | Guardar el código | Gratis |
-| [Supabase](https://supabase.com/dashboard/sign-up) | Base de datos y usuarios | Gratis (plan Free) |
-| [Vercel](https://vercel.com/signup) | Publicar el sitio | Gratis (plan Hobby) |
+| [GitHub](https://github.com/signup) | Guardar el código (repositorio **privado**) | Free (2,000 min/mes Actions, 500 MB) o Pro |
+| [Supabase](https://supabase.com/dashboard/sign-up) | Base de datos y usuarios | Free (sin backup automático) o Pro |
+| [Vercel](https://vercel.com/signup) | Publicar el sitio | Pro para uso comercial (ver términos de Hobby) |
 
 > Tip: registrate en Vercel y Supabase con **"Continue with GitHub"**. Después es todo un clic.
 
 ---
 
-## Paso 1 · Subir el código a GitHub
+## Paso 1 · Código en GitHub (acceso restringido)
 
-El repositorio ya está creado: `github.com/elprofenica505-ai/Strong-Gym`.
-
-Si trabajás en tu computadora:
+El repositorio privado pertenece a `elprofenica505-ai/Strong-Gym`. Sólo el titular
+autorizado (`elprofenica505@gmail.com`) puede clonarlo y subir cambios desde su equipo
+con credenciales autenticadas (SSH o HTTPS):
 
 ```bash
-git clone https://github.com/elprofenica505-ai/Strong-Gym.git
-cd Strong-Gym
-npm install
+npm ci
 npm run dev
 ```
 
@@ -252,13 +256,13 @@ Panel del sitio → **Consultas**, o en Supabase → Table Editor → `messages`
 
 ### Copias de seguridad
 
-Supabase hace backups diarios en los planes pagos. En el plan Free, corré de vez en cuando:
-
-```sql
-copy (select * from public.bookings) to stdout with csv header;
-```
-
-(o exportá desde Table Editor → ⋯ → Export CSV).
+Supabase hace backups diarios en los planes pagos (incluyendo `auth.users`). En el plan
+Free, el workflow `.github/workflows/supabase-keepalive.yml` ejecuta `scripts/supabase-backup-api.mjs`
+una vez al día sobre todas las tablas de `public` (con retención de 30 días, sólo si el
+repositorio es **privado**). Definí el secreto opcional `BACKUP_ENCRYPTION_KEY` en
+*Settings → Secrets and variables → Actions* para cifrar cada respaldo con AES-256-CBC
+antes de subirlo. Para respaldar también contraseñas y factores MFA (`auth.users`), usá
+Supabase Pro o `pg_dump` / Supabase CLI.
 
 ---
 

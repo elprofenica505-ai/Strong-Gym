@@ -1,9 +1,10 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { siteConfig } from "../../config/site.ts";
 import { isTotpCode, mfaStateFromLevels, type MfaState } from "./current-user";
 
-export const MFA_FACTOR_NAME = "Strong Gym";
+export const MFA_FACTOR_NAME = siteConfig.brandLabel;
 
 export type MfaActionError = "code" | "unavailable";
 export type MfaActionResult = { ok: true } | { ok: false; error: MfaActionError };

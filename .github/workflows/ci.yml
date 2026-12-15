@@ -87,6 +87,9 @@ jobs:
       - name: El SQL tiene que estar sincronizado con la web
         run: node scripts/build-sql.mjs --check
 
+      - name: La plantilla INSTALAR-BASE.sql tiene que estar sincronizada
+        run: node scripts/build-install-sql.mjs --check
+
       - name: Probar el SQL con PGlite (una conexión)
         run: npm run test:sql
 

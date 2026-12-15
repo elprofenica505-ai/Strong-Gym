@@ -78,6 +78,7 @@ const NEUTRALIZAR = [
   ["'Instant transfer from any bank to 8888-1234.'",
    "'Instant bank transfer · set the number in Admin → Money'"],
   ["'Cliente Strong'", "'Cliente'"],
+  ["hcnuepdxmbsmlzdmvwhx", "<SUPABASE_PROJECT_REF>"],
 ];
 
 /**
@@ -90,7 +91,98 @@ const RENOMBRES = [
   ["Strong Fitness Gym — FASE 1: Datos de ejemplo (seed)", "FASE 1: Catálogo base (sin datos de ejemplo)"],
   ["Strong Gym: permitir la lectura del perfil", "el gimnasio: permitir la lectura del perfil"],
   ["Strong Gym; cualquier", "el gimnasio; cualquier"],
+  ["¡Hola! Soy el asistente de Strong Fitness Gym. ¿En qué te puedo ayudar?",
+   "¡Hola! Soy el asistente del gimnasio. ¿En qué te puedo ayudar?"],
+  ["Hi! I am the Strong Fitness Gym assistant. How can I help?",
+   "Hi! I am the gym assistant. How can I help?"],
+  ["Escríbele por WhatsApp al equipo de Strong Gym: te responden enseguida para aclarar horarios, precios y reservar tu clase.",
+   "Escríbele por WhatsApp al equipo del gimnasio: te responden enseguida para aclarar horarios, precios y reservar tu clase."],
+  ["Message the Strong Gym team on WhatsApp: they reply right away to clarify hours, prices and book your class.",
+   "Message the gym team on WhatsApp: they reply right away to clarify hours, prices and book your class."],
+  ["Tienda pública (carrito/checkout) para Strong Fitness Gym.",
+   "Tienda pública (carrito/checkout) para el gimnasio."],
 ];
+
+/**
+ * Bloques `CREATE TABLE IF NOT EXISTS` para las 5 tablas creadas originalmente
+ * fuera de `supabase/migrations/`. Se insertan ANTES de las primeras migraciones
+ * que las referencian para que una instalación limpia no falle por tabla
+ * faltante. Su definición completa también vive en `00115_seguridad_y_tablas_base.sql`.
+ */
+const PRERREQUISITOS_ANTES_DE = {
+  "00022_crm_finance_compat.sql": `begin;
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+create table if not exists public.bank_accounts (
+  id text primary key,
+  name text not null,
+  account_type text not null check (account_type in ('caja_fuerte', 'banco', 'billetera')),
+  currency text not null check (currency in ('NIO', 'USD')),
+  bank_name text,
+  account_number text,
+  balance numeric not null default 0,
+  is_active boolean not null default true,
+  display_order integer not null default 0
+);
+create table if not exists public.cash_sessions (
+  id uuid primary key default gen_random_uuid(),
+  opened_by uuid not null references public.profiles (id) on delete restrict,
+  opened_at timestamptz not null default now(),
+  closed_by uuid references public.profiles (id) on delete set null,
+  closed_at timestamptz,
+  opening_balance_nio numeric not null default 0,
+  opening_balance_usd numeric not null default 0,
+  closing_balance_nio numeric,
+  closing_balance_usd numeric,
+  expected_balance_nio numeric,
+  expected_balance_usd numeric,
+  difference_nio numeric,
+  difference_usd numeric,
+  notes text,
+  open_request_id uuid,
+  close_request_id uuid,
+  close_notes text
+);
+commit;`,
+  "00105_embudo_stock_validado.sql": `begin;
+create table if not exists public.embudo_config (
+  key text primary key,
+  value text not null check (length(value) <= 1000),
+  updated_by uuid references public.profiles (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.embudo_orders (
+  id uuid primary key default gen_random_uuid(),
+  public_id text not null unique,
+  status text not null default 'pendiente' check (status in ('pendiente', 'por_verificar', 'pagada', 'cancelada')),
+  full_name text not null check (length(btrim(full_name)) between 2 and 120),
+  phone text not null check (length(btrim(phone)) between 6 and 40),
+  email text check (length(btrim(email)) <= 120 and (email is null or email ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')),
+  member_id uuid references public.profiles (id) on delete set null,
+  client_id uuid references public.gym_clients (id) on delete set null,
+  plan_id text references public.plans (id) on delete set null,
+  plan_name text,
+  plan_amount numeric check (plan_amount is null or plan_amount >= 0),
+  plan_currency text,
+  items jsonb not null default '[]'::jsonb,
+  total numeric not null check (total >= 0),
+  currency text not null default 'NIO',
+  pay_method text not null default 'efectivo_nio' references public.payment_methods (id) on delete restrict,
+  pay_reference text check (length(pay_reference) <= 120),
+  pay_notified_at timestamptz,
+  staff_note text check (length(staff_note) <= 500),
+  source text not null default 'web' check (source in ('web', 'manual', 'whatsapp')),
+  confirmed_by uuid references public.profiles (id) on delete set null,
+  confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+commit;`,
+};
 
 /** Encabezado del bloque de `00011`, que describía datos que ya no están. */
 const ENCABEZADO_00011_VIEJO = `--  Genera 40 socios ficticios con nombres nicaragüenses, 3 coaches,
@@ -129,10 +221,16 @@ function construir() {
     .sort();
 
   const incluidas = todas.filter((f) => !(f in EXCLUIDAS));
-  const bloques = incluidas.map((nombre) => {
+  const bloques = [];
+  for (const nombre of incluidas) {
     const barra = "═".repeat(59);
-    return `-- ${barra}\n--  ${nombre}\n-- ${barra}\n\n${leerMigracion(nombre)}\n`;
-  });
+    if (nombre in PRERREQUISITOS_ANTES_DE) {
+      bloques.push(
+        `-- ${barra}\n--  PRERREQUISITO (tablas base antes de ${nombre})\n-- ${barra}\n\n${PRERREQUISITOS_ANTES_DE[nombre].trim()}\n`,
+      );
+    }
+    bloques.push(`-- ${barra}\n--  ${nombre}\n-- ${barra}\n\n${leerMigracion(nombre)}\n`);
+  }
 
   const cabecera = `-- ============================================================
 --  PLANTILLA DE BASE DE DATOS — INSTALACIÓN COMPLETA

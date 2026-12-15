@@ -118,7 +118,7 @@ export default function Image() {
               lineHeight: 1.4,
             }}
           >
-            Máquinas modernas, boxeo para todas las edades, zumba y suplementos.
+            Máquinas modernas, boxeo para todas las edades y suplementos.
           </span>
         </div>
 

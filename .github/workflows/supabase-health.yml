@@ -1,11 +1,19 @@
 name: Monitor de Supabase
 
-# Revisa Auth, REST/DB y Realtime cada 10 minutos. El estado se conserva en
-# Actions Cache para avisar una vez al caer y otra al recuperarse, no en cada
-# chequeo mientras el servicio siga caído.
+# Revisa Auth, REST/DB y Realtime cada hora.
+#
+# Presupuesto de minutos en repositorio PRIVADO (GitHub Free = 2,000 min/mes;
+# límite objetivo <= 1,800 min/mes incluyendo Keep-Alive, Backup y CI):
+#   - 1 ejecución/hora × 24 h × 31 días = 744 ejecuciones/mes.
+#   - En vez de correr `npm ci` completo (~89 s = 2 min facturados), se cachea
+#     únicamente `@supabase/supabase-js` (~15 s = 1 min facturado).
+#   - Consumo estimado: ~744 min/mes (margen > 1,000 min/mes para CI y backups).
+#
+# El estado se conserva en Actions Cache para avisar una vez al caer y otra al
+# recuperarse, no en cada chequeo mientras el servicio siga caído.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -28,10 +36,29 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
 
-      - name: Instalar dependencias del cliente Realtime
-        run: npm ci
+      - name: Resolver versión exacta de @supabase/supabase-js
+        id: supa-ver
+        run: |
+          VER=$(node -e '
+            const lock = require("./package-lock.json");
+            const v = lock.packages?.["node_modules/@supabase/supabase-js"]?.version
+              || lock.dependencies?.["@supabase/supabase-js"]?.version;
+            if (!v) throw new Error("No se encontró @supabase/supabase-js en package-lock.json");
+            console.log(v);
+          ')
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Cachear cliente Realtime (@supabase/supabase-js)
+        id: cache-supa
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: monitor-supabase-js-${{ runner.os }}-${{ steps.supa-ver.outputs.version }}
+
+      - name: Instalar sólo @supabase/supabase-js (si no hay caché)
+        if: steps.cache-supa.outputs.cache-hit != 'true'
+        run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund "@supabase/supabase-js@${{ steps.supa-ver.outputs.version }}"
 
       - name: Recuperar el último estado del monitor
         uses: actions/cache/restore@v4

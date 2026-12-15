@@ -24,6 +24,10 @@ export const siteConfig = {
   developerBrand: process.env.NEXT_PUBLIC_DEVELOPER_BRAND || "El Profe Nica 505",
   name: "Strong Fitness Gym",
   shortName: "Strong",
+  /** Etiqueta breve de dos palabras (panel, MFA, alertas y reportes). */
+  brandLabel: "Strong Gym",
+  /** Prefijo seguro para nombres de archivos exportados (Excel/CSV). */
+  fileSlug: "Strong-Gym",
   /** Razón social. Si no hay una distinta, se usa el nombre comercial. */
   legalName: "Strong Fitness Gym",
   /** Dominio propio. Mientras no haya uno, se usa la URL del hosting. */
@@ -73,8 +77,8 @@ export const siteConfig = {
   /** Diferencia con UTC en minutos (Managua = UTC-6). Sin DST. */
   utcOffsetMinutes: -360,
 
-  /** Moneda de los planes. */
-  currency: { code: "USD", symbol: "$", decimals: 0 },
+  /** Moneda oficial de los planes (sólo Córdobas, normativa BCN/Nicaragua). */
+  currency: { code: "NIO", symbol: "C$", decimals: 0 },
 
   social: {
     facebook: "https://www.facebook.com/share/1DgTyQLpHc/",
@@ -156,7 +160,7 @@ export function mapsEmbedUrl(): string {
 }
 
 /**
- * Formatea un precio en la moneda configurada (USD).
+ * Formatea un precio en la moneda configurada (Córdobas, NIO).
  * Si el plan todavía no tiene precio publicado devuelve null, y la
  * tarjeta muestra "Consultar" en vez de un número inventado.
  */
