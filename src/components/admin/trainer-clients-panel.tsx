@@ -2,7 +2,18 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, Dumbbell, Search, UserPlus, Users } from "lucide-react";
+import Link from "next/link";
+import {
+  Activity,
+  CalendarCheck,
+  ChevronRight,
+  CircleAlert,
+  Search,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import type { Locale } from "@/i18n/config";
 import type { TrainerRosterRow } from "@/lib/data/queries";
 
 interface SearchResult {
@@ -34,12 +45,16 @@ function initials(name: string) {
 export function TrainerClientsPanel({
   initialRoster,
   searchEnabled,
+  locale,
 }: {
   initialRoster: TrainerRosterRow[];
   searchEnabled: boolean;
+  locale: Locale;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [rosterQuery, setRosterQuery] = useState("");
+  const [rosterFilter, setRosterFilter] = useState<"all" | "today" | "follow-up">("all");
   // Las asignaciones y aprobaciones del administrador aparecen al volver a la pantalla, sin recargar a mano.
   useEffect(() => {
     const refresh = () => {
@@ -64,7 +79,16 @@ export function TrainerClientsPanel({
 
   const attendedToday = initialRoster.filter((r) => r.visitedToday).length;
   const totalVisits = initialRoster.reduce((sum, r) => sum + r.visits30d, 0);
+  const followUpClients = initialRoster.filter((r) => r.visits30d === 0);
   const averageVisits = initialRoster.length ? Math.round((totalVisits / initialRoster.length) * 10) / 10 : 0;
+  const filteredRoster = [...initialRoster]
+    .filter((row) => row.fullName.toLocaleLowerCase("es").includes(rosterQuery.trim().toLocaleLowerCase("es")))
+    .filter((row) => {
+      if (rosterFilter === "today") return row.visitedToday;
+      if (rosterFilter === "follow-up") return row.visits30d === 0;
+      return true;
+    })
+    .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
 
   async function call(payload: unknown): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; message: string }> {
     try {
@@ -130,81 +154,169 @@ export function TrainerClientsPanel({
         </p>
       ) : null}
 
-      <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard icon={Users} label="Clientes asignados" value={initialRoster.length} />
-        <SummaryCard icon={CalendarCheck} label="Asistieron hoy" value={attendedToday} accent />
-        <SummaryCard icon={Dumbbell} label="Visitas en 30 días" value={totalVisits} />
-        <SummaryCard icon={Users} label="Promedio por cliente" value={averageVisits} />
+      <section className="overflow-hidden rounded-3xl border border-brand/20 bg-gradient-to-br from-card via-card to-brand/10 p-5 sm:p-7" aria-labelledby="mi-dia-titulo">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.16em] text-brand-300 uppercase">
+              <Sparkles className="size-4" aria-hidden="true" /> Tu espacio de trabajo
+            </p>
+            <h2 id="mi-dia-titulo" className="mt-2 text-2xl font-bold text-ink sm:text-3xl">
+              {initialRoster.length > 0 ? "Tu día empieza aquí" : "Bienvenido a tu panel de entrenador"}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-mist">
+              {initialRoster.length > 0
+                ? "Revisá quién asistió hoy, acompañá a tus clientes y detectá a quién conviene dar seguimiento."
+                : "Cuando te asignen clientes, verás aquí su asistencia y progreso. Mientras tanto, podés solicitar acceso a un cliente."}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-line bg-paper/70 px-4 py-3 text-right">
+            <p className="text-[0.65rem] font-semibold tracking-[0.12em] text-fog uppercase">Hoy</p>
+            <p className="mt-1 text-sm font-bold text-ink">
+              {new Intl.DateTimeFormat("es-NI", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                timeZone: "America/Managua",
+              }).format(new Date())}
+            </p>
+          </div>
+        </div>
+        {followUpClients.length > 0 ? (
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] p-4">
+            <CircleAlert className="mt-0.5 size-5 shrink-0 text-amber-300" aria-hidden="true" />
+            <p className="text-[0.8125rem] leading-relaxed text-mist">
+              <strong className="text-ink">{followUpClients.length} {followUpClients.length === 1 ? "cliente sin visitas registradas" : "clientes sin visitas registradas"}</strong> en los últimos 30 días. Podés revisar sus fichas y darles seguimiento.
+            </p>
+          </div>
+        ) : null}
       </section>
 
-      <section aria-labelledby="asignados-titulo" className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="asignados-titulo" className="text-[1rem] font-semibold text-ink">
-            Tus clientes
-          </h2>
+      <section aria-label="Resumen de hoy y actividad reciente" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <SummaryCard icon={Users} label="Clientes asignados" value={initialRoster.length} />
+        <SummaryCard icon={CalendarCheck} label="Asistieron hoy" value={attendedToday} accent />
+        <SummaryCard icon={Activity} label="Visitas en 30 días" value={totalVisits} />
+        <SummaryCard icon={CircleAlert} label="Para dar seguimiento" value={followUpClients.length} />
+      </section>
+
+      <section aria-labelledby="asignados-titulo" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[0.7rem] font-bold tracking-[0.14em] text-brand-300 uppercase">Tu equipo</p>
+            <h2 id="asignados-titulo" className="mt-1 text-xl font-bold text-ink">Mis clientes</h2>
+            <p className="mt-1 text-[0.8125rem] text-fog">Abrí una ficha para revisar asistencia, medidas, metas y rutina.</p>
+          </div>
           <button
             type="button"
             onClick={refreshNow}
             disabled={refreshing}
-            className="h-8 rounded-lg border border-line px-3 text-[0.75rem] font-semibold text-mist hover:text-ink disabled:opacity-50"
+            className="h-9 rounded-xl border border-line bg-card px-3 text-[0.75rem] font-semibold text-mist transition-colors hover:border-brand/40 hover:text-ink disabled:opacity-50"
           >
-            {refreshing ? "Actualizando…" : "Actualizar"}
+            {refreshing ? "Actualizando…" : "Actualizar lista"}
           </button>
         </div>
 
         {initialRoster.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line px-5 py-8 text-center text-[0.875rem] text-mist">
-            Todavía no tenés clientes asignados.
-            {searchEnabled ? " Buscá un cliente abajo y pedí acceso." : ""}
-          </p>
+          <div className="grid gap-4 rounded-2xl border border-dashed border-line bg-card p-5 sm:grid-cols-[auto_1fr] sm:items-center sm:p-6">
+            <span className="grid size-14 place-items-center rounded-2xl bg-brand/10 text-brand">
+              <Users className="size-7" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="font-semibold text-ink">Tu lista aparecerá aquí</h3>
+              <p className="mt-1 max-w-2xl text-[0.8125rem] leading-relaxed text-mist">
+                El administrador debe asignarte clientes. También podés enviar una solicitud desde “Pedir acceso”; solo verás información de clientes aprobados para vos.
+              </p>
+              {searchEnabled ? (
+                <a href="#pedir-acceso" className="mt-3 inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-brand-300 underline underline-offset-4">
+                  Buscar un cliente <ChevronRight className="size-4" aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
+          </div>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {[...initialRoster]
-              .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"))
-              .map((row) => {
-                const pct = Math.min(100, Math.round((row.visits30d / MAX_VISITS_BAR) * 100));
-                return (
-                  <li key={row.clientId} className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-5">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand/10 text-[0.875rem] font-bold text-brand">
-                        {initials(row.fullName)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[0.9375rem] font-semibold text-ink">{row.fullName}</p>
-                        {row.visitedToday ? (
-                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand">
-                            Asistió hoy
+          <>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <label className="relative block">
+                <span className="sr-only">Buscar entre mis clientes</span>
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fog" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={rosterQuery}
+                  onChange={(event) => setRosterQuery(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-line bg-card pr-3 pl-10 text-sm text-ink placeholder:text-fog"
+                  placeholder="Buscar un cliente asignado…"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clientes">
+                {([
+                  ["all", "Todos"],
+                  ["today", "Asistieron hoy"],
+                  ["follow-up", "Sin visitas · 30 días"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={rosterFilter === value}
+                    onClick={() => setRosterFilter(value)}
+                    className={`rounded-full border px-3 py-2 text-[0.7rem] font-semibold transition-colors ${rosterFilter === value ? "border-brand bg-brand text-white" : "border-line bg-card text-mist hover:border-brand/40 hover:text-ink"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {filteredRoster.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line bg-card px-5 py-8 text-center text-sm text-mist">
+                No hay clientes que coincidan con esta búsqueda o filtro.
+              </p>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredRoster.map((row) => {
+                  const pct = Math.min(100, Math.round((row.visits30d / MAX_VISITS_BAR) * 100));
+                  return (
+                    <li key={row.clientId}>
+                      <Link href={`/${locale}/panel/progreso/${row.clientId}`} className="group flex h-full flex-col gap-4 rounded-2xl border border-line bg-card p-5 transition hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <div className="flex items-center gap-3">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand/10 text-[0.875rem] font-bold text-brand">
+                            {initials(row.fullName)}
                           </span>
-                        ) : (
-                          <span className="mt-0.5 inline-flex rounded-full bg-cloud px-2 py-0.5 text-[0.6875rem] font-semibold text-fog">
-                            Sin asistencia hoy
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex items-baseline justify-between text-[0.75rem] text-mist">
-                        <span>Visitas, últimos 30 días</span>
-                        <span className="font-semibold text-ink">
-                          {row.visits30d} {row.visits30d === 1 ? "visita" : "visitas"}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[0.9375rem] font-semibold text-ink">{row.fullName}</p>
+                            {row.visitedToday ? (
+                              <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand">
+                                <CalendarCheck className="size-3" aria-hidden="true" /> Asistió hoy
+                              </span>
+                            ) : (
+                              <span className="mt-0.5 inline-flex rounded-full bg-cloud px-2 py-0.5 text-[0.6875rem] font-semibold text-fog">
+                                Sin asistencia hoy
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2 text-[0.75rem] text-mist">
+                            <span>Visitas · últimos 30 días</span>
+                            <span className="shrink-0 font-semibold text-ink">
+                              {row.visits30d} {row.visits30d === 1 ? "visita" : "visitas"}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-cloud" role="img" aria-label={`${row.visits30d} visitas en 30 días`}>
+                            <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                        <span className="mt-auto inline-flex items-center gap-1 text-[0.75rem] font-bold text-brand-300">
+                          Abrir ficha <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
                         </span>
-                      </div>
-                      <div
-                        className="mt-2 h-2 overflow-hidden rounded-full bg-cloud"
-                        role="img"
-                        aria-label={`${row.visits30d} visitas en 30 días`}
-                      >
-                        <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
         )}
       </section>
 
-      <section aria-labelledby="pedir-titulo" className="flex flex-col gap-3 rounded-2xl border border-line bg-cloud/50 p-5">
+      <section id="pedir-acceso" aria-labelledby="pedir-titulo" className="flex scroll-mt-24 flex-col gap-3 rounded-2xl border border-line bg-cloud/50 p-5">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand">
             <UserPlus className="size-5" aria-hidden />
