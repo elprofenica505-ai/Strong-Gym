@@ -6,7 +6,7 @@ import { isLocale } from "@/i18n/config";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { SectionHeading } from "@/components/ui/section";
 import { PanelActionCard } from "@/components/admin/panel-action-card";
-import { BadgeDollarSign, ContactRound, Package, ShoppingBag, UsersRound } from "lucide-react";
+import { BadgeDollarSign, ContactRound, Package, ShoppingBag, Ticket, UsersRound } from "lucide-react";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -46,6 +46,13 @@ export default async function VentasPage({ params }: { params: Promise<{ locale:
                 eyebrow="Flujo guiado · cliente y cobro"
                 Icon={BadgeDollarSign}
                 emphasis="primary"
+              />
+              <PanelActionCard
+                href={`${prefix}/ventas/pase-rapido`}
+                title="Pase del día sin ficha"
+                description="Cobra un pase de prueba o visita única sin registrar datos del cliente. Suma a tu turno abierto y emite comprobante."
+                eyebrow="Visitante de paso · sin ficha"
+                Icon={Ticket}
               />
               <PanelActionCard
                 href={`${prefix}/ventas/productos`}

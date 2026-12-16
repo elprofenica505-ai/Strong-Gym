@@ -137,6 +137,7 @@ test("render real ventas: separa venta presencial, mostrador, pedidos online y s
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
   assert.ok(html.includes("¿Qué tipo de venta vas a atender?"));
   assert.ok(html.includes("href=\"/es/panel/ventas/presencial\""));
+  assert.ok(html.includes("href=\"/es/panel/ventas/pase-rapido\""));
   assert.ok(html.includes("href=\"/es/panel/ventas/productos\""));
   assert.ok(html.includes("href=\"/es/panel/ventas/online\""));
 
@@ -144,8 +145,12 @@ test("render real ventas: separa venta presencial, mostrador, pedidos online y s
   const inPerson = renderToStaticMarkup(await InPersonPage({ params: Promise.resolve({ locale: "es" }) }));
   assert.ok(inPerson.includes("Inicia la atención"));
   assert.ok(inPerson.includes("Cliente registrado"));
+  assert.ok(inPerson.includes("Pase del día sin ficha"));
+  assert.ok(!inPerson.includes("Cobrar pase y registrar entrada"));
   assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=sale\""));
   assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=new-sale\""));
+  assert.ok(inPerson.includes("href=\"/es/panel/ventas/pase-rapido\""));
+  assert.ok(inPerson.includes("href=\"/es/panel/ventas/productos\""));
   assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=checkin\""));
 });
 

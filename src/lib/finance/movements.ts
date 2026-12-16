@@ -61,12 +61,39 @@ export const movementSchema = z
     z
       .object({
         ...fields,
+        kind: z.literal("walk_in_income"),
+        /** Nombre o referencia opcional del visitante; nunca crea ficha CRM. */
+        visitorName: z.string().trim().max(80).optional(),
+        cashReceived: z
+          .number()
+          .positive()
+          .max(99999999)
+          .multipleOf(0.01)
+          .optional(),
+      })
+      .strict(),
+    z
+      .object({
+        ...fields,
         kind: z.literal("expense"),
         category: z.string().min(1).max(80),
       })
       .strict(),
   ])
   .superRefine((movement, ctx) => {
+    if (movement.kind === "walk_in_income") {
+      if (
+        movement.cashReceived !== undefined &&
+        toCents(movement.cashReceived) < toCents(movement.amount)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "CASH_LESS_THAN_TOTAL",
+          path: ["cashReceived"],
+        });
+      }
+      return;
+    }
     if (movement.kind !== "service_income") return;
     const products = new Set<string>();
     let productsTotalCents = 0;
@@ -154,6 +181,51 @@ export const financeOptionsSchema = z.object({
     .default([]),
 });
 export type FinanceOptions = z.infer<typeof financeOptionsSchema>;
+
+export interface WalkInDayPass {
+  id: string;
+  name: string;
+  amount: number;
+  currency: "NIO";
+}
+
+/**
+ * Busca la tarifa oficial vigente del pase del día en córdobas (NIO) dentro del
+ * catálogo devuelto por `finance_options`. Se comparte entre cliente y servidor
+ * para impedir cobros sin tarifa publicada o con importe alterado.
+ */
+export function findWalkInDayPass(
+  plans: FinanceOptions["plans"],
+): WalkInDayPass | null {
+  const readNio = (plan: FinanceOptions["plans"][number]): number | null => {
+    if (plan.validity_currency === "NIO" && plan.validity_amount != null) {
+      const val = Number(plan.validity_amount);
+      if (Number.isFinite(val) && val > 0) return Math.round(val * 100) / 100;
+    }
+    if (plan.price_nio != null) {
+      const price = Number(plan.price_nio);
+      if (Number.isFinite(price) && price > 0)
+        return Math.round(price * 100) / 100;
+    }
+    return null;
+  };
+  const chosen =
+    plans.find(
+      (p) =>
+        p.slug === "pase-del-dia" &&
+        p.period === "session" &&
+        readNio(p) !== null,
+    ) ?? plans.find((p) => p.period === "session" && readNio(p) !== null);
+  if (!chosen) return null;
+  const amount = readNio(chosen);
+  if (amount === null) return null;
+  return {
+    id: chosen.id,
+    name: chosen.name_es.trim() || "Pase del día",
+    amount,
+    currency: "NIO",
+  };
+}
 export const receiptSchema = z.object({
   id: z.string().uuid(),
   reference: z.string(),

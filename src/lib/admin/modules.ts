@@ -70,6 +70,7 @@ export const PANEL_MODULES: PanelModule[] = [
     navGroup: "dia",
     children: [
       { id: "presencial", label: "Venta presencial", href: "/panel/ventas/presencial" },
+      { id: "pase-rapido", label: "Pase del día sin ficha", href: "/panel/ventas/pase-rapido" },
       { id: "productos", label: "Venta de productos", href: "/panel/ventas/productos" },
       { id: "online", label: "Pedidos online", href: "/panel/ventas/online" },
       { id: "prospectos", label: "Prospectos", href: "/panel/operacion?tab=leads" },
