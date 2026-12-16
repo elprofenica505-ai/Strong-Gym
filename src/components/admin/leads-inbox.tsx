@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CalendarClock,
   Loader2,
+  Mail,
+  MailCheck,
   MessageCircle,
   Phone,
   RefreshCw,
@@ -26,6 +28,7 @@ type Lead = {
   status: string;
   notes: string;
   next_follow_up: string | null;
+  invited_at?: string | null;
   created_at: string;
 };
 
@@ -83,6 +86,7 @@ export function LeadsInbox({ isDemo, onPendingChange }: Props) {
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<StatusKey | "all">("all");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
 
   const computePending = useCallback((rows: Lead[]) => {
     const today = new Date().toISOString().slice(0, 10);
@@ -199,6 +203,39 @@ export function LeadsInbox({ isDemo, onPendingChange }: Props) {
     }
     toast(L.saved, "success");
     await refresh();
+  }
+
+  async function sendInvite(lead: Lead) {
+    if (!lead.email) return;
+    setInvitingId(lead.id);
+    setBusyId(lead.id);
+    try {
+      const res = await fetch("/api/admin/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "invite", id: lead.id }),
+      });
+      if (res.ok) {
+        toast(L.inviteSent, "success");
+        await refresh();
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.status === 409 || data?.error === "ALREADY_REGISTERED") {
+        toast(L.inviteAlreadyRegistered, "error");
+      } else if (res.status === 429 || data?.error === "RATE_LIMIT") {
+        toast(L.inviteRateLimited, "error");
+      } else if (data?.error === "INVITE_UNCONFIGURED") {
+        toast(L.inviteUnconfigured, "error");
+      } else {
+        toast(L.inviteFailed, "error");
+      }
+    } catch {
+      toast(L.inviteFailed, "error");
+    } finally {
+      setInvitingId(null);
+      setBusyId(null);
+    }
   }
 
   async function convert(lead: Lead) {
@@ -364,6 +401,24 @@ export function LeadsInbox({ isDemo, onPendingChange }: Props) {
                       <Phone className="size-3.5" aria-hidden="true" />
                       {lead.phone}
                     </a>
+                    {lead.email ? (
+                      <a
+                        href={`mailto:${lead.email}`}
+                        className="inline-flex items-center gap-1 hover:text-brand"
+                      >
+                        <Mail className="size-3.5" aria-hidden="true" />
+                        {lead.email}
+                      </a>
+                    ) : null}
+                    {lead.invited_at ? (
+                      <span
+                        title={formatDateNumeric(new Date(lead.invited_at), locale)}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-emerald-300"
+                      >
+                        <MailCheck className="size-3" aria-hidden="true" />
+                        {L.invited}
+                      </span>
+                    ) : null}
                     {lead.interest ? <span>{lead.interest}</span> : null}
                     <Badge className="border-line py-0.5 text-fog">
                       {L.source[lead.source as keyof typeof L.source] ??
@@ -499,6 +554,26 @@ export function LeadsInbox({ isDemo, onPendingChange }: Props) {
                   WhatsApp
                 </a>
 
+                {lead.email ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void sendInvite(lead)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.75rem] font-semibold text-mist transition-colors hover:border-brand/50 hover:text-ink disabled:opacity-50"
+                  >
+                    {invitingId === lead.id ? (
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Mail className="size-3.5" aria-hidden="true" />
+                    )}
+                    {invitingId === lead.id
+                      ? L.inviting
+                      : lead.invited_at
+                        ? L.resendInvite
+                        : L.invite}
+                  </button>
+                ) : null}
+
                 {statusKey !== "cliente" ? (
                   <button
                     type="button"
@@ -506,12 +581,12 @@ export function LeadsInbox({ isDemo, onPendingChange }: Props) {
                     onClick={() => void convert(lead)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[0.75rem] font-bold text-onbrand transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    {busy ? (
+                    {busy && invitingId !== lead.id ? (
                       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                     ) : (
                       <UserPlus className="size-3.5" aria-hidden="true" />
                     )}
-                    {busy ? L.converting : L.convert}
+                    {busy && invitingId !== lead.id ? L.converting : L.convert}
                   </button>
                 ) : null}
               </div>

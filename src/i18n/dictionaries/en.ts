@@ -102,6 +102,8 @@ const en = {
     namePh: "Your name",
     phone: "WhatsApp",
     phonePh: "e.g. 8888 8888",
+    email: "Email",
+    emailPh: "you@email.com",
     interest: "I'm interested in",
     interests: {
       gym: "Gym / weights",
@@ -111,11 +113,13 @@ const en = {
     },
     submit: "I want my free class",
     sending: "Sending…",
-    privacy: "Your details are only used to contact you. We never share them.",
+    privacy: "Your details are only used to contact you and set up your account. We never share them.",
     required: "Please fill this in",
     invalidPhone: "Enter a valid phone (at least 6 digits)",
+    invalidEmail: "Enter a valid email address",
     sentTitle: "Done!",
-    sentBody: "We got your request — we'll message you on WhatsApp soon.",
+    sentBody:
+      "We got your request — we'll message you on WhatsApp soon. If you don't have an account yet, check your email (and spam) to activate access.",
     errorBody: "Couldn't send. Try again in a few minutes.",
     tooFast: "Wait a few seconds before sending again.",
   },
@@ -724,6 +728,18 @@ const en = {
         "That enquiry has no phone: add one before moving it to prospects.",
       pendingToday: "follow-up due today",
       call: "Call",
+      invited: "Invited",
+      invite: "Send invite",
+      resendInvite: "Resend invite",
+      inviting: "Sending…",
+      inviteSent: "Invitation sent to the lead's email.",
+      inviteAlreadyRegistered:
+        "That email already has an account; they can use “Forgot your password?” on sign-in.",
+      inviteUnconfigured:
+        "The server invitation key is not configured in this deployment yet.",
+      inviteRateLimited:
+        "An invitation was recently sent to that email. Please wait a few minutes.",
+      inviteFailed: "Could not send the invitation. Try again.",
     },
     empty: {
       bookings: "No bookings recorded yet.",

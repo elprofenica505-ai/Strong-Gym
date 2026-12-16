@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { canAccessPanel, isFinanceRole } from "@/lib/auth/current-user";
+import { inviteLeadByEmail } from "@/lib/auth/lead-invite";
 import { getCurrentUser } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { gymNow } from "@/lib/schedule";
+import { checkRateLimit, rateLimitHeaders } from "@/lib/security/rate-limit";
 import { sameOrigin } from "@/lib/security/same-origin";
 
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
+const ADMIN_INVITE_RULE = { limit: 2, windowMs: 10 * 60 * 1000 };
 
 const statusSchema = z.enum([
   "nuevo",
@@ -36,6 +39,10 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("from-message"),
     messageId: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("invite"),
+    id: z.string().uuid(),
   }),
 ]);
 
@@ -135,10 +142,61 @@ export async function POST(request: Request) {
       return reply({ ok: true });
     }
 
+    if (d.action === "invite") {
+      const { data: lead, error: leadError } = await db
+        .from("embudo_leads")
+        .select("id, full_name, phone, email, locale")
+        .eq("id", d.id)
+        .maybeSingle();
+      if (leadError) return reply({ error: "UNKNOWN" }, 500);
+      if (!lead) return reply({ error: "NOT_FOUND" }, 404);
+
+      const email = String(lead.email ?? "").trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return reply({ error: "EMAIL_MISSING" }, 422);
+      }
+
+      const limit = await checkRateLimit({
+        scope: "admin_lead_invite",
+        raw: email,
+        rule: ADMIN_INVITE_RULE,
+        client: db,
+      });
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: "RATE_LIMIT", retryAfterSeconds: limit.retryAfterSeconds },
+          { status: 429, headers: rateLimitHeaders(limit.retryAfterSeconds) },
+        );
+      }
+
+      const result = await inviteLeadByEmail({
+        leadId: String(lead.id),
+        email,
+        fullName: String(lead.full_name ?? ""),
+        phone: String(lead.phone ?? ""),
+        locale: lead.locale === "en" ? "en" : "es",
+        force: true,
+      });
+
+      if (result.status === "invited") {
+        return reply({ ok: true, status: "invited" });
+      }
+      if (result.status === "already_registered") {
+        return reply({ error: "ALREADY_REGISTERED" }, 409);
+      }
+      if (result.status === "rate_limited") {
+        return reply({ error: "RATE_LIMIT" }, 429);
+      }
+      if (result.status === "unconfigured") {
+        return reply({ error: "INVITE_UNCONFIGURED" }, 503);
+      }
+      return reply({ error: "INVITE_FAILED" }, 502);
+    }
+
     // from-message → prospecto
     const { data: message, error: messageError } = await db
       .from("messages")
-      .select("name, phone, subject, locale")
+      .select("name, phone, email, subject, locale")
       .eq("id", d.messageId)
       .maybeSingle();
     if (messageError) return reply({ error: "UNKNOWN" }, 500);
@@ -147,10 +205,15 @@ export async function POST(request: Request) {
     const phone = String(message.phone ?? "").replace(/\D/g, "");
     if (phone.length < 6) return reply({ error: "PHONE_MISSING" }, 422);
 
+    const messageEmail =
+      typeof message.email === "string" && message.email.trim().length > 0
+        ? message.email.trim().toLowerCase()
+        : null;
+
     const { error } = await db.rpc("embudo_guardar_lead", {
       p_full_name: message.name,
       p_phone: phone,
-      p_email: null,
+      p_email: messageEmail,
       p_source: "manual",
       p_interest: message.subject || null,
       p_locale: message.locale === "en" ? "en" : "es",

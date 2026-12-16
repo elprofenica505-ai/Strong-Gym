@@ -20,6 +20,8 @@ import Image from "next/image";
 
 type FormState = "idle" | "sending" | "sent" | "error" | "tooFast";
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 /** Iconos de los tres beneficios, en el mismo orden que `dict.trial.perks`. */
 const perkIcons = [CalendarCheck, UserCheck, Target];
 
@@ -50,6 +52,7 @@ export function TrialForm() {
     const values = {
       name: String(data.get("name") ?? "").trim(),
       phone: String(data.get("phone") ?? "").trim(),
+      email: String(data.get("email") ?? "").trim().toLowerCase(),
       interest: String(data.get("interest") ?? "gym"),
       website: String(data.get("website") ?? ""),
       locale: locale === "en" ? "en" : "es",
@@ -60,6 +63,8 @@ export function TrialForm() {
     if (values.name.length < 2) nextErrors.name = dict.trial.required;
     if (values.phone.replace(/\D/g, "").length < 6)
       nextErrors.phone = dict.trial.invalidPhone;
+    if (!emailPattern.test(values.email) || values.email.length > 180)
+      nextErrors.email = dict.trial.invalidEmail;
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -253,6 +258,17 @@ export function TrialForm() {
                   autoComplete="tel"
                   required
                   error={errors.phone}
+                />
+
+                <Input
+                  name="email"
+                  type="email"
+                  label={dict.trial.email}
+                  placeholder={dict.trial.emailPh}
+                  autoComplete="email"
+                  maxLength={180}
+                  required
+                  error={errors.email}
                 />
 
                 <Select name="interest" label={dict.trial.interest} defaultValue="gym">

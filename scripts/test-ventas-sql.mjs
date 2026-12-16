@@ -1,12 +1,13 @@
 // Pruebas del embudo de ventas (00100): altas idempotentes por teléfono,
 // permisos de la tabla y guardias de `embudo_marcar`.
 import assert from "node:assert/strict";
-import { createTestDb, actors } from "./helpers/sql-test-db.mjs";
+import { createTestDb, actors, sqlFile } from "./helpers/sql-test-db.mjs";
 
 const db = await createTestDb({
   extra: [
     "supabase/migrations/00098_limites_de_abuso.sql",
     "supabase/migrations/00100_ventas_embudo.sql",
+    "supabase/migrations/00120_embudo_invitaciones_auth.sql",
   ],
 });
 const { row, as, rpcAs } = actors(db);
@@ -250,4 +251,86 @@ await denied(
   /LEAD_NO_ENCONTRADO/,
 );
 
-console.log(`\n${checks} comprobaciones PASS (embudo de ventas, 00100)`);
+// ------------------------------------------------- 00120 invitaciones auth
+const mailLeadId = await guardar("Sofía Correo", "71234567", {
+  email: "  Sofia@Ejemplo.COM ",
+});
+const mailLead = await row(
+  "select email, invited_at, invited_user_id from public.embudo_leads where id = $1",
+  [mailLeadId],
+);
+check(
+  "00120: embudo_guardar_lead guarda el correo en minúsculas y sin invited_at inicial",
+  mailLead.email === "sofia@ejemplo.com" &&
+    mailLead.invited_at === null &&
+    mailLead.invited_user_id === null,
+);
+
+// Ficha previa sin profile_id → se vincula sin duplicar ni pisar teléfono
+const fichaId = await rpcAs(admin, "aal2", "crm_create_client", [
+  "Sofía Previa",
+  "88001122",
+  "sofia.previa@ejemplo.com",
+  "",
+  false,
+]);
+const sofiaUserId = (
+  await row(
+    "insert into auth.users(email, raw_user_meta_data) values($1,$2) returning id",
+    [
+      "SOFIA.PREVIA@EJEMPLO.COM",
+      JSON.stringify({ full_name: "Otro Nombre", phone: "99990000" }),
+    ],
+  )
+).id;
+const sofiaFichas = await db.query(
+  "select id, profile_id, phone, full_name from public.gym_clients where lower(email) = 'sofia.previa@ejemplo.com'",
+);
+check(
+  "00120: crm_profile_created vincula la ficha única existente sin duplicar",
+  sofiaFichas.rows.length === 1 &&
+    sofiaFichas.rows[0].id === fichaId &&
+    sofiaFichas.rows[0].profile_id === sofiaUserId,
+);
+check(
+  "00120: al vincular ficha previa no sobrescribe teléfono ni nombre",
+  sofiaFichas.rows[0].phone === "88001122" &&
+    sofiaFichas.rows[0].full_name === "Sofía Previa",
+);
+
+// Dos fichas previas sin vincular con el mismo correo → no adivina cuál vincular
+await rpcAs(admin, "aal2", "crm_create_client", [
+  "Dup Uno",
+  "88002201",
+  "dup@ejemplo.com",
+  "",
+  false,
+]);
+await rpcAs(admin, "aal2", "crm_create_client", [
+  "Dup Dos",
+  "88002202",
+  "dup@ejemplo.com",
+  "",
+  true,
+]);
+const dupUserId = (
+  await row(
+    "insert into auth.users(email, raw_user_meta_data) values($1,$2) returning id",
+    ["dup@ejemplo.com", JSON.stringify({ full_name: "Dup Nuevo" })],
+  )
+).id;
+const dupFichas = await db.query(
+  "select profile_id from public.gym_clients where lower(email) = 'dup@ejemplo.com'",
+);
+check(
+  "00120: con dos fichas previas del mismo correo no vincula a ciegas",
+  dupFichas.rows.length === 3 &&
+    dupFichas.rows.filter((r) => r.profile_id === null).length === 2 &&
+    dupFichas.rows.filter((r) => r.profile_id === dupUserId).length === 1,
+);
+
+// Idempotencia de la migración
+await db.exec(sqlFile("supabase/migrations/00120_embudo_invitaciones_auth.sql"));
+check("00120: la migración es idempotente al ejecutarse dos veces", true);
+
+console.log(`\n${checks} comprobaciones PASS (embudo de ventas, 00100 + 00120)`);
