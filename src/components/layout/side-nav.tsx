@@ -129,7 +129,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
 
   const nav = (
     <>
-      <div className="flex h-16 items-center justify-between px-5 sm:h-18 lg:h-20">
+      <div className="relative flex h-16 items-center justify-between px-5 sm:h-18 lg:h-20">
         <Logo locale={locale} name={dict.nav.home} tone="dark" />
         <button
           type="button"
@@ -139,18 +139,24 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
         >
           <X className="size-5" aria-hidden="true" />
         </button>
+        {isCashier && isPanel ? (
+          <span
+            className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-[#d81a22]/70 via-brand/60 to-transparent"
+            aria-hidden="true"
+          />
+        ) : null}
       </div>
 
       <nav
-        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4"
+        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4 pt-2"
         aria-label={isPanel ? "Módulos de gestión" : dict.nav.menu}
       >
         {isPanel ? (
           <>
             {isCashier ? (
-              <div className="mx-1 mb-2 rounded-2xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5">
+              <div className="mx-1 mb-2.5 rounded-2xl border border-brand/30 bg-gradient-to-br from-brand/16 via-brand-soft/65 to-transparent px-3.5 py-3 shadow-[inset_0_1px_0_rgba(252,224,150,0.2)]">
                 <p className="inline-flex items-center gap-1.5 text-[0.65rem] font-bold tracking-[0.16em] text-brand-300 uppercase">
-                  <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+                  <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_rgba(245,185,66,0.9)]" aria-hidden="true" />
                   {locale === "en" ? "Desk · Cashier" : "Mostrador · Caja"}
                 </p>
                 <p className="mt-0.5 text-xs text-mist">
@@ -179,9 +185,19 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
                       return (
                         <div key={module.id} className="rounded-2xl">
                           <div className={cn(
-                            "flex items-center gap-1 rounded-xl transition-colors",
-                            selectedModule ? "bg-brand/10 text-brand-300" : "text-mist hover:bg-cloud hover:text-ink",
+                            "relative flex items-center gap-1 rounded-xl transition-colors",
+                            selectedModule
+                              ? isCashier
+                                ? "border border-brand/25 bg-brand/[0.11] text-brand-300 shadow-[inset_0_1px_0_rgba(252,224,150,0.14)]"
+                                : "bg-brand/10 text-brand-300"
+                              : "border border-transparent text-mist hover:bg-cloud hover:text-ink",
                           )}>
+                            {selectedModule && isCashier ? (
+                              <span
+                                className="pointer-events-none absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-brand shadow-[0_0_10px_rgba(245,185,66,0.9)]"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             <Link
                               href={`${localePrefix}${module.href}`}
                               onClick={onClose}
@@ -287,7 +303,12 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
         ) : user ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3 px-1">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-[0.75rem] font-bold text-onbrand">
+              <span
+                className={cn(
+                  "grid size-10 shrink-0 place-items-center rounded-full bg-brand text-[0.75rem] font-bold text-onbrand",
+                  isCashier && isPanel ? "ring-2 ring-brand/40 shadow-[0_0_20px_-6px_rgba(245,185,66,0.75)]" : "",
+                )}
+              >
                 {initials(user.fullName)}
               </span>
               <div className="min-w-0">
@@ -326,7 +347,10 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
   return (
     <>
       {/* Escritorio: fijo a la izquierda, siempre visible */}
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 flex-col border-r border-line bg-paper lg:flex">
+      <aside className={cn(
+        "fixed inset-y-0 left-0 z-50 hidden w-64 flex-col border-r border-line bg-paper lg:flex",
+        isCashier && isPanel ? "cashier-sidebar" : "",
+      )}>
         {nav}
       </aside>
 
@@ -345,6 +369,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
         <aside
           className={cn(
             "absolute inset-y-0 left-0 flex w-full max-w-xs flex-col bg-paper shadow-2xl transition-transform duration-300 ease-out",
+            isCashier && isPanel ? "cashier-sidebar border-r" : "",
             open ? "translate-x-0" : "-translate-x-full",
           )}
         >

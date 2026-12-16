@@ -27,7 +27,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     <>
       <PanelNav modules={modules} />
       <ContingencyPendingBanner enabled={canUseContingency} />
-      <div className="pb-24 print:pb-0 sm:pb-0">{children}</div>
+      <div className={isCashier ? "pb-28 print:pb-0 sm:pb-0" : "pb-24 print:pb-0 sm:pb-0"}>{children}</div>
       <PanelBottomNav modules={modules} role={DEMO_MODE ? undefined : user?.role} />
     </>
   );

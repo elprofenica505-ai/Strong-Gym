@@ -94,10 +94,21 @@ export function PanelBottomNav({
     <>
       <nav
         aria-label="Navegación rápida del panel"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 shadow-[0_-12px_30px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl print:hidden sm:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 print:hidden sm:hidden",
+          isCashier
+            ? "pointer-events-none px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
+            : "border-t border-line bg-paper/95 shadow-[0_-12px_30px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl",
+        )}
+        style={isCashier ? undefined : { paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <ul
+          className={cn(
+            "grid",
+            isCashier ? "cashier-dock pointer-events-auto rounded-[1.5rem] px-1 py-1" : "",
+          )}
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
           {tabs.map((module) => {
             const Icon = PANEL_ICONS[module.id];
             const active = module.id === activeId;
@@ -108,18 +119,29 @@ export function PanelBottomNav({
                   aria-label={module.label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-15 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                    "relative flex min-h-15 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                    isCashier ? "rounded-2xl" : "",
                     active ? "text-brand-300" : "text-mist hover:text-ink",
                   )}
                 >
-                  <Icon className="size-5" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "grid place-items-center transition-colors",
+                      isCashier ? "h-8 w-12 rounded-full" : "",
+                      isCashier && active
+                        ? "bg-brand/18 text-brand-300 shadow-[inset_0_1px_0_rgba(252,224,150,0.28)]"
+                        : "",
+                    )}
+                  >
+                    <Icon className={isCashier ? "size-4.5" : "size-5"} aria-hidden="true" />
+                  </span>
                   <span className="max-w-full truncate">{module.shortLabel}</span>
                   {badgeFor(module.id) ? (
                     <span className="absolute right-2 top-1 min-w-4 rounded-full bg-alert px-1 text-center text-[0.55rem] leading-4 font-bold text-white" aria-hidden="true">
                       {badgeFor(module.id)}
                     </span>
                   ) : null}
-                  {active ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
+                  {active && !isCashier ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
                   <LinkPending label={`Abriendo ${module.label}…`} />
                 </Link>
               </li>
@@ -133,14 +155,25 @@ export function PanelBottomNav({
                 aria-expanded={open}
                 aria-label="Abrir más módulos"
                 className={cn(
-                  "relative flex min-h-15 w-full flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                  "relative flex min-h-15 w-full flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                  isCashier ? "rounded-2xl" : "",
                   isMoreActive ? "text-brand-300" : "text-mist hover:text-ink",
                 )}
               >
-                <MoreHorizontal className="size-5" aria-hidden="true" />
+                <span
+                  className={cn(
+                    "grid place-items-center transition-colors",
+                    isCashier ? "h-8 w-12 rounded-full" : "",
+                    isCashier && isMoreActive
+                      ? "bg-brand/18 text-brand-300 shadow-[inset_0_1px_0_rgba(252,224,150,0.28)]"
+                      : "",
+                  )}
+                >
+                  <MoreHorizontal className={isCashier ? "size-4.5" : "size-5"} aria-hidden="true" />
+                </span>
                 <span>Más</span>
                 {moreBadge ? <span className="absolute right-2 top-1 min-w-4 rounded-full bg-alert px-1 text-center text-[0.55rem] leading-4 font-bold text-white" aria-hidden="true">{moreBadge}</span> : null}
-                {isMoreActive ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
+                {isMoreActive && !isCashier ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
               </button>
             </li>
           ) : null}

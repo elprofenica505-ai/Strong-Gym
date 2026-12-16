@@ -64,6 +64,7 @@ function context(user, { cashierPermissions = defaultCashierPermissions, summary
   return {
     "@/components/providers/dictionary-provider": dictionary,
     "next/navigation": navigation,
+    "next/image": `import React from ${JSON.stringify(import.meta.resolve("react"))}; export default function Image({ fill, priority, sizes, ...props }) { return React.createElement("img", props); }`,
     "@/lib/supabase/env": "export const isSupabaseConfigured = true;export const DEMO_MODE=false;export const CONFIGURATION_UNAVAILABLE=false;",
     "@/lib/data/queries": `
       export const getCurrentUser = async () => (${JSON.stringify(user)});
@@ -158,6 +159,10 @@ test("render real cashier sin permisos extra: Mostrador de turno limpio, etiquet
   assert.ok(html.includes('href="/es/panel/clientes?intent=checkin"'));
   assert.ok(html.includes('href="/es/panel/caja?vista=turno"'));
   assert.ok(html.includes('href="/es/panel/contingencia"'));
+  assert.ok(html.includes("/images/cashier-dashboard-hero.jpg"));
+  assert.ok(html.includes("Agenda de hoy"));
+  assert.ok(html.includes('action="/es/panel/clientes"'));
+  assert.ok(html.includes('name="q"'));
   assert.ok(!html.includes("Resumen del gimnasio"));
   assert.ok(!html.includes("Pulso financiero"));
   assert.ok(!html.includes("Reservas y asistencia"));
@@ -173,6 +178,7 @@ test("render real cashier sin permisos extra: Mostrador de turno limpio, etiquet
   const { SideNav } = await load("components/layout/side-nav.tsx");
   const menu = renderToStaticMarkup(createElement(SideNav, { open: true, onClose() {} }));
   assert.ok(menu.includes("Mostrador · Caja"));
+  assert.ok(menu.includes("cashier-sidebar"));
   assert.ok(!menu.includes('href="/es/panel/finanzas"'));
 
   const { PanelBottomNav } = await load("components/admin/panel-bottom-nav.tsx");
@@ -181,6 +187,7 @@ test("render real cashier sin permisos extra: Mostrador de turno limpio, etiquet
     modules: visibleModules("cashier", false, allOffCashierPermissions),
     role: "cashier",
   }));
+  assert.ok(bottom.includes("cashier-dock"));
   assert.ok(!bottom.includes("Abrir más módulos"));
 
   const { SiteShell } = await load("components/layout/site-shell.tsx");

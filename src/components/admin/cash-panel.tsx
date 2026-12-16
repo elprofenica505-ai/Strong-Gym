@@ -556,7 +556,7 @@ export function CashPanel({
         <div>
           <span className="eyebrow">
             <span className="h-px w-6 bg-brand" aria-hidden="true" />
-            Fase 1 · Contabilidad
+            {permissions.monthlyResult || permissions.charts ? "Fase 1 · Contabilidad" : "Operación · Caja"}
           </span>
           <h1 className="display-xl mt-3 text-[1.75rem] sm:text-[2.5rem]">
             Caja y cuentas

@@ -131,10 +131,10 @@ export default async function PanelHomePage({
   const now = gymNow();
 
   // El cajero entra a su «Mostrador de turno»: sólo estado del turno, accesos
-  // rápidos, pendientes de hoy y permisos delegados (sin gráficas ni totales).
+  // rápidos, agenda y pendientes de hoy, y permisos delegados (sin gráficas ni totales).
   if (!demo && role === "cashier" && user) {
     const [opResult, permissionResult] = await Promise.all([
-      readData(() => Promise.all([getAllBookings(), getContactMessages()])),
+      readData(() => Promise.all([getAllBookings(), getContactMessages(), getSessionsForWeek()])),
       readFinance(() => getCashierPermissions()),
     ]);
     const cashierPermissions = permissionResult.ok
@@ -145,6 +145,13 @@ export default async function PanelHomePage({
       : permissionResult;
 
     const todayNumeric = formatDateNumeric(now, "es");
+    const intlLocale = locale === "en" ? "en-US" : "es-NI";
+    const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
+      timeZone: "America/Managua",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
     const bookingsTodayList = opResult.ok
       ? opResult.data[0].filter(
           (b) =>
@@ -156,20 +163,46 @@ export default async function PanelHomePage({
     const unreadMessages = opResult.ok
       ? opResult.data[1].filter((m) => !m.is_read).length
       : 0;
+    const todaySessions = opResult.ok
+      ? [...opResult.data[2].sessions]
+          .filter(
+            (s) =>
+              s.status !== "cancelled" &&
+              formatDateNumeric(new Date(s.starts_at), "es") === todayNumeric,
+          )
+          .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+          .slice(0, 3)
+          .map((s) => ({
+            id: s.id,
+            timeLabel: timeFormatter.format(new Date(s.starts_at)),
+            className: locale === "en" ? s.gymClass.name_en : s.gymClass.name_es,
+            room: s.room,
+            bookedCount: s.bookedCount,
+            capacity: s.capacity,
+          }))
+      : [];
     const finanzasModule =
       visibleModules(role, false, cashierPermissions).find((m) => m.id === "finanzas") ?? null;
-    const dateLabel = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-NI", {
+    const dateLabel = new Intl.DateTimeFormat(intlLocale, {
       timeZone: "America/Managua",
       weekday: "long",
       day: "numeric",
       month: "long",
     }).format(now);
+    const initialTimeLabel = timeFormatter.format(now);
+    const rawOpenedAt = summaryResult.ok ? summaryResult.data.openRegister?.openedAt : null;
+    const openedAtLabel =
+      rawOpenedAt && !Number.isNaN(new Date(rawOpenedAt).getTime())
+        ? timeFormatter.format(new Date(rawOpenedAt))
+        : null;
 
     return (
       <CashierHome
         locale={locale}
         fullName={user.fullName}
+        initialTimeLabel={initialTimeLabel}
         dateLabel={dateLabel}
+        openedAtLabel={openedAtLabel}
         permissions={cashierPermissions}
         finanzasModule={finanzasModule}
         summary={summaryResult.ok ? summaryResult.data : null}
@@ -181,6 +214,7 @@ export default async function PanelHomePage({
         operationError={opResult.ok ? null : opResult.code}
         bookingsToday={bookingsTodayList.length}
         attendedToday={attendedToday}
+        todaySessions={todaySessions}
         unreadMessages={unreadMessages}
       />
     );

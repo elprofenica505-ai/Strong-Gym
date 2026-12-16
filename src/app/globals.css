@@ -90,19 +90,20 @@
 
 /* Tema de mostrador para el rol Cajero (opción A: negro + dorado cálido).
    Conserva el fondo oscuro (#0c0c0e) y el emblema rojo del local, pero cambia
-   el acento operativo a dorado (#f5b942) para distinguir Caja de Administración
-   en un segundo. El texto sobre botones dorados pasa a oscuro (#141006, >10:1). */
+   el acento operativo a dorado metálico (#f5b942) para distinguir Caja de
+   Administración en un segundo. El texto sobre botones dorados pasa a oscuro
+   (#120e04, contraste >10.5:1). */
 [data-panel-theme="cashier"] {
   --color-brand: #f5b942;
   --color-brand-600: #dfa020;
   --color-brand-700: #b87e0e;
-  --color-brand-300: #fbd378;
-  --color-brand-soft: #31240a;
-  --color-onbrand: #141006;
+  --color-brand-300: #fce096;
+  --color-brand-soft: #281e09;
+  --color-onbrand: #120e04;
 }
 
 [data-panel-theme="cashier"] .text-gradient-brand {
-  background-image: linear-gradient(100deg, #fbd378 0%, #f5b942 48%, #b87e0e 100%);
+  background-image: linear-gradient(105deg, #fff1c7 0%, #f5b942 48%, #c98612 100%);
 }
 
 @keyframes marquee {
@@ -1770,9 +1771,124 @@ body::after {
 .trainer-dashboard-photo-image { animation: trainer-photo-drift 24s ease-in-out infinite alternate; }
 .trainer-summary-card { transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
 .trainer-summary-card:hover { transform: translateY(-2px); border-color: rgb(216 26 34 / 0.35); box-shadow: 0 16px 36px -28px rgb(216 26 34 / 0.5); }
+
+/* Consola de recepción del rol Cajero (obsidiana + dorado cepillado + acento carmesí). */
+.cashier-hero-stage {
+  border: 1px solid rgb(245 185 66 / 0.24);
+  background:
+    radial-gradient(115% 85% at 0% 0%, rgb(245 185 66 / 0.16), transparent 52%),
+    radial-gradient(75% 80% at 100% 0%, rgb(216 26 34 / 0.14), transparent 50%),
+    linear-gradient(155deg, #181611 0%, #101013 55%, #0c0c0e 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(252 224 150 / 0.18),
+    0 34px 92px -46px rgb(0 0 0 / 0.94),
+    0 24px 70px -50px rgb(245 185 66 / 0.34);
+}
+.cashier-card {
+  border: 1px solid rgb(255 255 255 / 0.085);
+  background: linear-gradient(160deg, #191815 0%, #121215 62%, #0e0e11 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 244 214 / 0.07),
+    0 20px 52px -38px rgb(0 0 0 / 0.88);
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+.cashier-card:hover {
+  border-color: rgb(245 185 66 / 0.3);
+  box-shadow:
+    inset 0 1px 0 rgb(252 224 150 / 0.14),
+    0 26px 60px -36px rgb(0 0 0 / 0.92);
+}
+.cashier-card-flagship {
+  border: 1px solid rgb(245 185 66 / 0.28);
+  background:
+    radial-gradient(92% 110% at 100% 0%, rgb(245 185 66 / 0.18), transparent 58%),
+    radial-gradient(70% 80% at 0% 100%, rgb(216 26 34 / 0.1), transparent 55%),
+    linear-gradient(145deg, #1d1911 0%, #131215 58%, #0e0e11 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(252 224 150 / 0.22),
+    0 28px 68px -40px rgb(0 0 0 / 0.94),
+    0 18px 50px -38px rgb(245 185 66 / 0.28);
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.cashier-card-flagship:hover {
+  border-color: rgb(245 185 66 / 0.44);
+}
+.cashier-tile {
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: linear-gradient(155deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.cashier-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgb(245 185 66 / 0.42);
+  background: linear-gradient(155deg, rgb(245 185 66 / 0.14), rgb(245 185 66 / 0.04));
+}
+.cashier-row {
+  border: 1px solid rgb(255 255 255 / 0.065);
+  background: rgb(255 255 255 / 0.025);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.cashier-row:hover {
+  transform: translateX(2px);
+  border-color: rgb(245 185 66 / 0.36);
+  background: rgb(245 185 66 / 0.07);
+}
+.cashier-btn-gold {
+  background: linear-gradient(135deg, #fde8ad 0%, #f5b942 46%, #cc8c14 100%);
+  color: #120e04;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(118 72 4 / 0.35),
+    0 16px 34px -16px rgb(245 185 66 / 0.78);
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+}
+.cashier-btn-gold:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.72),
+    inset 0 -1px 0 rgb(118 72 4 / 0.35),
+    0 20px 40px -14px rgb(245 185 66 / 0.9);
+}
+.cashier-btn-gold:active {
+  transform: scale(0.985);
+}
+.cashier-glass-panel {
+  border: 1px solid rgb(252 224 150 / 0.16);
+  background: linear-gradient(155deg, rgb(14 13 12 / 0.8), rgb(10 10 12 / 0.92));
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 20px 44px -22px rgb(0 0 0 / 0.9);
+}
+.cashier-text-gold {
+  background-image: linear-gradient(108deg, #fff3cf 0%, #f8c95e 46%, #d69214 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.cashier-sidebar {
+  background: linear-gradient(180deg, #14110c 0%, #0d0d10 26%, #0b0b0d 100%);
+  border-right-color: rgb(245 185 66 / 0.18);
+}
+.cashier-dock {
+  border: 1px solid rgb(245 185 66 / 0.24);
+  background: linear-gradient(180deg, rgb(20 18 14 / 0.92), rgb(12 12 14 / 0.96));
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 18px 48px -12px rgb(0 0 0 / 0.94),
+    inset 0 1px 0 rgb(252 224 150 / 0.18);
+}
+.cashier-orb { animation: trainer-glow 10s ease-in-out infinite alternate; }
+.cashier-photo-drift { animation: trainer-photo-drift 26s ease-in-out infinite alternate; }
+
 @media (prefers-reduced-motion: reduce) {
-  .trainer-dashboard-glow, .trainer-dashboard-photo-image { animation: none; }
-  .trainer-summary-card { transition: none; }
+  .trainer-dashboard-glow, .trainer-dashboard-photo-image,
+  .cashier-orb, .cashier-photo-drift { animation: none; }
+  .trainer-summary-card, .cashier-card, .cashier-card-flagship,
+  .cashier-tile, .cashier-row, .cashier-btn-gold { transition: none; }
+  .cashier-tile:hover, .cashier-row:hover, .cashier-btn-gold:hover { transform: none; }
 }
 
 /* En teléfonos muy angostos, el isotipo conserva el enlace al inicio sin competir
