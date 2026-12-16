@@ -14,7 +14,7 @@ const base =
 const variants: Record<Variant, string> = {
   /** Rojo de marca. La acción principal en todo el sitio. */
   primary:
-    "bg-brand text-onbrand hover:bg-brand-600 active:scale-[0.98] shadow-[0_10px_30px_-12px_rgba(216,26,34,0.65)]",
+    "bg-brand text-onbrand hover:bg-brand-600 active:scale-[0.98] shadow-[0_10px_30px_-12px_color-mix(in_srgb,var(--color-brand)_65%,transparent)]",
   /** Sobre fondo oscuro: borde tenue y texto blanco, se prende en rojo al pasar. */
   outline:
     "border border-ink/25 text-ink hover:border-brand hover:bg-brand/15 active:scale-[0.98]",

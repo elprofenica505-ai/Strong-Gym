@@ -10,6 +10,7 @@ import {
   normalizeSearch,
   searchEntries,
 } from "@/lib/admin/search-index";
+import { CASHIER_PERMISSIONS_OFF } from "@/lib/finance/cashier-permissions";
 import { cn } from "@/lib/utils";
 
 interface ClientHit {
@@ -23,7 +24,7 @@ interface ClientHit {
  */
 export function PanelCommandPalette({ onClose }: { onClose: () => void }) {
   const { locale } = useDictionary();
-  const { user } = useApp();
+  const { user, isDemo, cashierPermissions } = useApp();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -34,8 +35,15 @@ export function PanelCommandPalette({ onClose }: { onClose: () => void }) {
 
   // Sin usuario (modo demo) se muestra todo; con usuario, sólo lo que su rol ve.
   const index = useMemo(
-    () => buildSearchIndex(user?.role ?? null, !user),
-    [user],
+    () =>
+      buildSearchIndex(
+        user?.role ?? null,
+        !user,
+        !isDemo && user?.role === "cashier"
+          ? (cashierPermissions ?? CASHIER_PERMISSIONS_OFF)
+          : undefined,
+      ),
+    [user, isDemo, cashierPermissions],
   );
   const results = useMemo(() => searchEntries(index, query), [index, query]);
   const total = results.length + clients.length;

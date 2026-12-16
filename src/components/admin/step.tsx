@@ -18,7 +18,7 @@ export function AdminStep({
       <div className="flex gap-3">
         <span
           aria-hidden="true"
-          className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[0.875rem] font-bold text-white"
+          className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[0.875rem] font-bold text-onbrand"
         >
           {number}
         </span>

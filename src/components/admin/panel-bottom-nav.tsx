@@ -13,6 +13,7 @@ import {
   bottomNavRest,
   bottomNavTabs,
   type PanelModule,
+  type PanelRole,
 } from "@/lib/admin/modules";
 import { cn } from "@/lib/utils";
 
@@ -23,17 +24,24 @@ interface PanelBadges {
 }
 
 /** Barra móvil: cuatro tareas frecuentes y un cajón jerárquico para el resto. */
-export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
+export function PanelBottomNav({
+  modules,
+  role,
+}: {
+  modules: PanelModule[];
+  role?: PanelRole;
+}) {
   const { locale } = useDictionary();
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [badges, setBadges] = useState<PanelBadges | null>(null);
+  const isCashier = role === "cashier";
   const prefix = `/${locale}`;
   const relative = pathname.startsWith(prefix) ? pathname.slice(prefix.length) || "/" : pathname;
   const route = `${relative}?${searchParams.toString()}`;
   const tabs = bottomNavTabs(modules);
-  const rest = bottomNavRest(modules);
+  const rest = bottomNavRest(modules, role);
   const activeId = activeModuleId(route, modules);
   const isMoreActive = rest.some((module) => module.id === activeId);
   const columns = rest.length ? tabs.length + 1 : tabs.length;
@@ -145,8 +153,12 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
           <section className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[1.75rem] border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper/95 px-5 py-4 backdrop-blur">
               <div>
-                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-brand-300 uppercase">Panel Strong Gym</p>
-                <h2 className="mt-0.5 text-lg font-bold text-ink">Todos los módulos</h2>
+                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+                  {isCashier ? "Mostrador · Caja" : "Panel Strong Gym"}
+                </p>
+                <h2 className="mt-0.5 text-lg font-bold text-ink">
+                  {isCashier ? "Permisos activos" : "Todos los módulos"}
+                </h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="grid size-10 place-items-center rounded-full border border-line text-mist hover:border-brand hover:text-ink">
                 <X className="size-4" aria-hidden="true" />

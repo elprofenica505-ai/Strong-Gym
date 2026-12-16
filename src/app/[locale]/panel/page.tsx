@@ -1,6 +1,7 @@
 import { readData } from "@/lib/data/read-result";
 import { readFinance } from "@/lib/finance/read-result";
 import { getTrainerAccessAdmin } from "@/lib/data/queries";
+import { CashierHome } from "@/components/admin/cashier-home";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { FinanceUnavailable } from "@/components/admin/finance-unavailable";
 import {
@@ -15,7 +16,7 @@ import { ActivityTrendChart, FinanceTrendChart } from "@/components/admin/dashbo
 import { buildActivityTrendPeriods, buildFinanceTrendPeriods } from "@/lib/admin/dashboard-trends";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole, roleLabel } from "@/lib/auth/current-user";
 import { LinkPending } from "@/components/ui/link-pending";
 import { panelAccess, visibleModules, type PanelModule } from "@/lib/admin/modules";
 import { CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, Users } from "lucide-react";
@@ -24,7 +25,11 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { redirect } from "next/navigation";
 import { SectionHeading } from "@/components/ui/section";
 import { ButtonLink } from "@/components/ui/button";
-import { CASHIER_PERMISSIONS_ALL, type CashierPermissions } from "@/lib/finance/cashier-permissions";
+import {
+  CASHIER_PERMISSIONS_ALL,
+  CASHIER_PERMISSIONS_OFF,
+  type CashierPermissions,
+} from "@/lib/finance/cashier-permissions";
 import {
   countMembers,
   getAllBookings,
@@ -115,7 +120,6 @@ export default async function PanelHomePage({
 
   const role = user?.role ?? null;
   const access = panelAccess(role, demo);
-  const modules = visibleModules(role, demo).filter((m) => m.id !== "inicio");
 
   // Cuenta de entrenador: sin módulos de gestión todavía.
   if (!demo && access === "none") {
@@ -123,6 +127,66 @@ export default async function PanelHomePage({
       <TrainerNotice locale={locale} />
     );
   }
+
+  const now = gymNow();
+
+  // El cajero entra a su «Mostrador de turno»: sólo estado del turno, accesos
+  // rápidos, pendientes de hoy y permisos delegados (sin gráficas ni totales).
+  if (!demo && role === "cashier" && user) {
+    const [opResult, permissionResult] = await Promise.all([
+      readData(() => Promise.all([getAllBookings(), getContactMessages()])),
+      readFinance(() => getCashierPermissions()),
+    ]);
+    const cashierPermissions = permissionResult.ok
+      ? permissionResult.data
+      : CASHIER_PERMISSIONS_OFF;
+    const summaryResult = permissionResult.ok
+      ? await readFinance(() => getCashSummary())
+      : permissionResult;
+
+    const todayNumeric = formatDateNumeric(now, "es");
+    const bookingsTodayList = opResult.ok
+      ? opResult.data[0].filter(
+          (b) =>
+            b.status !== "cancelled" &&
+            formatDateNumeric(new Date(b.session.starts_at), "es") === todayNumeric,
+        )
+      : [];
+    const attendedToday = bookingsTodayList.filter((b) => b.status === "attended").length;
+    const unreadMessages = opResult.ok
+      ? opResult.data[1].filter((m) => !m.is_read).length
+      : 0;
+    const finanzasModule =
+      visibleModules(role, false, cashierPermissions).find((m) => m.id === "finanzas") ?? null;
+    const dateLabel = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-NI", {
+      timeZone: "America/Managua",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(now);
+
+    return (
+      <CashierHome
+        locale={locale}
+        fullName={user.fullName}
+        dateLabel={dateLabel}
+        permissions={cashierPermissions}
+        finanzasModule={finanzasModule}
+        summary={summaryResult.ok ? summaryResult.data : null}
+        financeError={
+          summaryResult.ok
+            ? null
+            : { code: summaryResult.code, message: summaryResult.message }
+        }
+        operationError={opResult.ok ? null : opResult.code}
+        bookingsToday={bookingsTodayList.length}
+        attendedToday={attendedToday}
+        unreadMessages={unreadMessages}
+      />
+    );
+  }
+
+  const modules = visibleModules(role, demo).filter((m) => m.id !== "inicio");
 
   /* ---------- Operación: reservas, clientes y mensajes ---------- */
   let bookingsRaw: Awaited<ReturnType<typeof getAllBookings>> = [];
@@ -147,7 +211,6 @@ export default async function PanelHomePage({
     }
   }
 
-  const now = gymNow();
   const todayParts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Managua",
     year: "numeric",
@@ -237,7 +300,7 @@ export default async function PanelHomePage({
           <p className="mt-4 text-[0.8125rem] text-fog">
             {user ? (
               <>
-                {user.fullName} · <span className="font-mono text-brand-300">{user.role}</span>
+                {user.fullName} · <span className="font-semibold text-brand-300">{roleLabel(user.role, locale)}</span>
               </>
             ) : (
               <>{dict.demo.title}</>
@@ -282,7 +345,7 @@ export default async function PanelHomePage({
               />
               {cashierPermissions.monthlyResult ? (
                 <FinanceTrendChart periods={buildFinanceTrendPeriods(finance.data[2], finance.data[1], todayKey)} />
-              ) : <CashTodayStrip summary={finance.data[0]} />}
+              ) : <CashTodayStrip summary={finance.data[0]} showExpenses={cashierPermissions.expenses} />}
             </div>
           ) : null}
 

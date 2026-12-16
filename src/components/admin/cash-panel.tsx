@@ -562,9 +562,9 @@ export function CashPanel({
             Caja y cuentas
           </h1>
           <p className="mt-2 max-w-xl text-[0.875rem] leading-relaxed text-fog">
-            Ingresos, egresos, cuentas por cobrar y métodos de pago del
-            gimnasio. Las conversiones deben usar la tasa guardada en cada
-            movimiento, no una tasa fija.
+            {permissions.expenses || permissions.receivables || permissions.monthlyResult
+              ? "Ingresos, egresos, cuentas por cobrar y métodos de pago del gimnasio. Las conversiones deben usar la tasa guardada en cada movimiento, no una tasa fija."
+              : "Turnos, arqueos y movimientos permitidos de tu caja. Las vistas financieras extra se habilitan desde administración."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -652,13 +652,15 @@ export function CashPanel({
           trend="up"
           tone="income"
         />
-        <Kpi
-          label="Egresos hoy"
-          value={formatMoney(summary.expenseToday)}
-          Icon={Receipt}
-          trend="down"
-          tone="expense"
-        />
+        {permissions.expenses ? (
+          <Kpi
+            label="Egresos hoy"
+            value={formatMoney(summary.expenseToday)}
+            Icon={Receipt}
+            trend="down"
+            tone="expense"
+          />
+        ) : null}
         {permissions.monthlyResult ? (
           <Kpi
             label="Resultado del mes · NIO"
@@ -716,7 +718,7 @@ export function CashPanel({
             onClick={() => setOpenModule("movimientos")}
           />
           <ModuleAction
-            title="Cuentas y saldos"
+            title={permissions.accountBalances ? "Cuentas y saldos" : "Cuentas activas"}
             hint={`${accounts.length} cuentas activas`}
             Icon={CreditCard}
             onClick={() => setOpenModule("cuentas")}

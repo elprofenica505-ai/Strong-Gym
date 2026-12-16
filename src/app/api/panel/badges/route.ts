@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminRole, isFinanceRole, isStaffRole } from "@/lib/auth/current-user";
 import {
   getAccountsReceivable,
+  getCashierPermissions,
   getContactMessages,
   getCurrentUser,
   getTrainerAccessAdmin,
@@ -25,6 +26,14 @@ export async function GET() {
   const admin = isAdminRole(user.role);
   const finance = isFinanceRole(user.role);
 
+  const canViewReceivables =
+    admin ||
+    (finance &&
+      user.mfa === "ok" &&
+      (await getCashierPermissions()
+        .then((permissions) => permissions.receivables)
+        .catch(() => false)));
+
   const [trainerRequests, unreadMessages, receivables] = await Promise.all([
     admin
       ? getTrainerAccessAdmin()
@@ -36,7 +45,7 @@ export async function GET() {
           .then((rows) => rows.filter((m) => !m.is_read).length)
           .catch(() => null)
       : Promise.resolve(null),
-    finance
+    canViewReceivables
       ? getAccountsReceivable()
           .then((rows) => rows.length)
           .catch(() => null)

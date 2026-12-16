@@ -88,6 +88,23 @@
   --animate-flip-in: flip-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Tema de mostrador para el rol Cajero (opción A: negro + dorado cálido).
+   Conserva el fondo oscuro (#0c0c0e) y el emblema rojo del local, pero cambia
+   el acento operativo a dorado (#f5b942) para distinguir Caja de Administración
+   en un segundo. El texto sobre botones dorados pasa a oscuro (#141006, >10:1). */
+[data-panel-theme="cashier"] {
+  --color-brand: #f5b942;
+  --color-brand-600: #dfa020;
+  --color-brand-700: #b87e0e;
+  --color-brand-300: #fbd378;
+  --color-brand-soft: #31240a;
+  --color-onbrand: #141006;
+}
+
+[data-panel-theme="cashier"] .text-gradient-brand {
+  background-image: linear-gradient(100deg, #fbd378 0%, #f5b942 48%, #b87e0e 100%);
+}
+
 @keyframes marquee {
   from {
     transform: translateX(0);

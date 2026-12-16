@@ -30,6 +30,33 @@ export function isAdminRole(role: unknown): boolean {
   return role === "admin" || role === "superadmin";
 }
 
+/** Etiquetas legibles por rol en español (las que se muestran en la interfaz). */
+export const ROLE_LABELS: Record<string, string> = {
+  member: "Cliente",
+  cashier: "Cajero",
+  trainer: "Entrenador",
+  admin: "Administrador",
+  superadmin: "Super admin",
+  staff: "Personal anterior (sin acceso)",
+};
+
+const ROLE_LABELS_EN: Record<string, string> = {
+  member: "Member",
+  cashier: "Cashier",
+  trainer: "Trainer",
+  admin: "Admin",
+  superadmin: "Super admin",
+  staff: "Former staff (no access)",
+};
+
+export function roleLabel(
+  role: string | null | undefined,
+  locale: "es" | "en" = "es",
+): string {
+  if (!role) return locale === "en" ? "No role" : "Sin rol";
+  return (locale === "en" ? ROLE_LABELS_EN[role] : ROLE_LABELS[role]) ?? role;
+}
+
 export function mfaStateFromLevels(
   role: unknown,
   levels: AalLevels | null | undefined,

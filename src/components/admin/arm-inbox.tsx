@@ -196,7 +196,7 @@ export function ArmInbox({
           <MessageSquare aria-hidden="true" className="mr-1.5 inline size-4" />
           {t.inbox}
           {noLeidos > 0 ? (
-            <span className="ml-2 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold text-white">
+            <span className="ml-2 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold text-onbrand">
               {noLeidos}
             </span>
           ) : null}
@@ -248,7 +248,7 @@ export function ArmInbox({
                           {h.full_name || t.visitor}
                         </span>
                         {h.staff_unread > 0 ? (
-                          <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold text-white">
+                          <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold text-onbrand">
                             {h.staff_unread}
                           </span>
                         ) : null}
@@ -417,7 +417,7 @@ export function ArmThreadView({
               type="submit"
               disabled={enviando || respuesta.trim() === ""}
               aria-label={t.send}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-onbrand transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Send aria-hidden="true" className="size-4" />
             </button>
@@ -725,7 +725,7 @@ function ConocimientoEditor({
           <div className="flex gap-2">
             <button
               type="submit"
-              className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand/90"
+              className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-onbrand hover:bg-brand/90"
             >
               {t.knowledgeSave}
             </button>
@@ -842,7 +842,7 @@ function AjustesEditor({
         <div className="sm:col-span-2">
           <button
             type="submit"
-            className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand/90"
+            className="min-h-11 rounded-full bg-brand px-5 text-sm font-semibold text-onbrand hover:bg-brand/90"
           >
             {t.settingsSave}
           </button>

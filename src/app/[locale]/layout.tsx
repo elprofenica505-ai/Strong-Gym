@@ -17,7 +17,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { getSiteUrl, siteConfig } from "@/config/site";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, locales, type Locale } from "@/i18n/config";
-import { getCurrentUser } from "@/lib/data/queries";
+import { getCashierPermissions, getCurrentUser } from "@/lib/data/queries";
+import { CASHIER_PERMISSIONS_OFF } from "@/lib/finance/cashier-permissions";
 import { getPublicDisciplineState } from "@/lib/data/public-discipline-state";
 import { selectPublicDisciplineText } from "@/lib/public-disciplines";
 import { DEMO_MODE, CONFIGURATION_UNAVAILABLE } from "@/lib/supabase/env";
@@ -136,6 +137,12 @@ export default async function LocaleLayout({
     </main></body></html>;
   }
   const user = await getCurrentUser();
+  const initialCashierPermissions =
+    !DEMO_MODE && user?.role === "cashier"
+      ? user.mfa === "ok"
+        ? await getCashierPermissions().catch(() => CASHIER_PERMISSIONS_OFF)
+        : CASHIER_PERMISSIONS_OFF
+      : null;
   const { visibility } = await getPublicDisciplineState();
 
   return (
@@ -167,7 +174,11 @@ export default async function LocaleLayout({
       <body className="min-h-dvh bg-paper text-ink antialiased">
         <CartProvider>
         <DictionaryProvider dict={dict} locale={locale as Locale}>
-          <AppProvider initialUser={user} isDemo={DEMO_MODE}>
+          <AppProvider
+            initialUser={user}
+            initialCashierPermissions={initialCashierPermissions}
+            isDemo={DEMO_MODE}
+          >
             <a
               href="#contenido"
               className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-onbrand"

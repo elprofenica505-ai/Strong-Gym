@@ -20,7 +20,8 @@ import { useApp } from "@/components/providers/app-provider";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { LinkPending } from "@/components/ui/link-pending";
-import { canAccessPanel } from "@/lib/auth/current-user";
+import { canAccessPanel, roleLabel } from "@/lib/auth/current-user";
+import { CASHIER_PERMISSIONS_OFF } from "@/lib/finance/cashier-permissions";
 import { cn, initials } from "@/lib/utils";
 import { activeModuleId, PANEL_NAV_GROUPS, visibleModules } from "@/lib/admin/modules";
 import { PANEL_ICONS } from "@/components/admin/panel-nav";
@@ -43,7 +44,7 @@ const SECTION_TO_NAV: { id: string; nav: NavId }[] = [
 export function SideNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { dict, locale } = useDictionary();
   const localePrefix = `/${locale}`;
-  const { user, signOut, hydrated } = useApp();
+  const { user, isDemo, cashierPermissions, signOut, hydrated } = useApp();
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   /* Sección del inicio marcada, junto con la pantalla donde se marcó. */
@@ -51,7 +52,12 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
   const sectionNav: NavId = spy.path === pathname ? spy.nav : "home";
   const isHome = pathname === `/${locale}`;
   const inPanel = pathname.startsWith(`/${locale}/panel`);
-  const panelModules = visibleModules(user?.role, DEMO_MODE);
+  const isCashier = !isDemo && !DEMO_MODE && user?.role === "cashier";
+  const panelModules = visibleModules(
+    user?.role,
+    DEMO_MODE,
+    isCashier ? (cashierPermissions ?? CASHIER_PERMISSIONS_OFF) : undefined,
+  );
   const relativePanelPath = pathname.startsWith(`/${locale}`)
     ? pathname.slice(locale.length + 1) || "/"
     : pathname;
@@ -141,10 +147,22 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
       >
         {isPanel ? (
           <>
-            <div className="px-4 pb-2 pt-1">
-              <p className="text-[0.65rem] font-bold tracking-[0.16em] text-fog uppercase">Panel de gestión</p>
-              <p className="mt-1 text-xs text-fog">Elegí un área; sus tareas aparecen debajo.</p>
-            </div>
+            {isCashier ? (
+              <div className="mx-1 mb-2 rounded-2xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5">
+                <p className="inline-flex items-center gap-1.5 text-[0.65rem] font-bold tracking-[0.16em] text-brand-300 uppercase">
+                  <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+                  {locale === "en" ? "Desk · Cashier" : "Mostrador · Caja"}
+                </p>
+                <p className="mt-0.5 text-xs text-mist">
+                  {locale === "en" ? "Daily service and active shift." : "Atención diaria y turno activo."}
+                </p>
+              </div>
+            ) : (
+              <div className="px-4 pb-2 pt-1">
+                <p className="text-[0.65rem] font-bold tracking-[0.16em] text-fog uppercase">Panel de gestión</p>
+                <p className="mt-1 text-xs text-fog">Elegí un área; sus tareas aparecen debajo.</p>
+              </div>
+            )}
             {PANEL_NAV_GROUPS.map((group) => {
               const groupModules = panelModules.filter((module) => module.navGroup === group.id);
               if (!groupModules.length) return null;
@@ -255,7 +273,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
                 )}
               >
                 <LayoutDashboard className="size-5 shrink-0" aria-hidden="true" />
-                {dict.nav.admin}
+                {isCashier ? (locale === "en" ? "Cashier desk" : "Mostrador de caja") : dict.nav.admin}
               </Link>
             ) : null}
           </>
@@ -274,7 +292,9 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
               </span>
               <div className="min-w-0">
                 <p className="truncate text-[0.875rem] font-semibold text-ink">{user.fullName}</p>
-                <p className="truncate text-[0.75rem] text-fog">{user.email}</p>
+                <p className="truncate text-[0.75rem] text-fog">
+                  {isCashier && isPanel ? roleLabel(user.role, locale) : user.email}
+                </p>
               </div>
             </div>
             <button

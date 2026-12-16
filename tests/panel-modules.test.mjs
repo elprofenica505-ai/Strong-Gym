@@ -9,6 +9,7 @@ import {
   panelAccess,
   visibleModules,
 } from "../src/lib/admin/modules.ts";
+import { CASHIER_PERMISSIONS_ALL, CASHIER_PERMISSIONS_OFF } from "../src/lib/finance/cashier-permissions.ts";
 
 const ids = (mods) => mods.map((module) => module.id);
 const childIds = (mods, id) => mods.find((module) => module.id === id)?.children.map((child) => child.id) ?? [];
@@ -81,6 +82,33 @@ test("barra inferior mantiene cuatro accesos diarios y Más para administración
   assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["finanzas", "clases", "inventario"]);
   assert.deepEqual(bottomNavTabs(visibleModules("trainer")), []);
   assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador"]);
+});
+
+test("cajero filtra Finanzas y sus submódulos según los 7 permisos activos", () => {
+  const allOff = visibleModules("cashier", false, CASHIER_PERMISSIONS_OFF);
+  assert.deepEqual(ids(allOff), ["inicio", "clientes", "ventas", "caja", "clases", "inventario"]);
+  assert.equal(allOff.some((m) => m.id === "finanzas"), false);
+  assert.deepEqual(bottomNavRest(allOff, "cashier"), []);
+
+  const receivablesOnly = visibleModules("cashier", false, { ...CASHIER_PERMISSIONS_OFF, receivables: true });
+  assert.ok(ids(receivablesOnly).includes("finanzas"));
+  assert.deepEqual(childIds(receivablesOnly, "finanzas"), ["cuentas"]);
+  assert.deepEqual(bottomNavRest(receivablesOnly, "cashier").map((m) => m.id), ["finanzas"]);
+
+  const closeOnly = visibleModules("cashier", false, { ...CASHIER_PERMISSIONS_OFF, dailyClose: true });
+  const reportes = closeOnly.find((m) => m.id === "finanzas")?.children.find((c) => c.id === "reportes");
+  assert.equal(reportes?.label, "Cierre del día");
+
+  const chartsOnly = visibleModules("cashier", false, { ...CASHIER_PERMISSIONS_OFF, charts: true });
+  assert.ok(ids(chartsOnly).includes("finanzas"));
+  assert.deepEqual(childIds(chartsOnly, "finanzas"), []);
+
+  const allOn = visibleModules("cashier", false, CASHIER_PERMISSIONS_ALL);
+  assert.deepEqual(childIds(allOn, "finanzas"), ["cuentas", "gastos", "reportes"]);
+
+  // Admin y superadmin nunca se ven recortados aunque se pasen permisos apagados.
+  assert.deepEqual(ids(visibleModules("admin", false, CASHIER_PERMISSIONS_OFF)), ids(visibleModules("admin")));
+  assert.deepEqual(ids(visibleModules("superadmin", false, CASHIER_PERMISSIONS_OFF)), ids(visibleModules("admin")));
 });
 
 test("cada ruta del catálogo tiene destino existente en el app router", async () => {

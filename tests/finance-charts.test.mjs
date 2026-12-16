@@ -365,6 +365,9 @@ test("permisos de caja apagados: Caja conserva el día y oculta informes, saldos
   );
 
   assert.match(html, /Ingresos hoy/);
+  assert.doesNotMatch(html, /Egresos hoy/);
+  assert.match(html, /Cuentas activas/);
+  assert.doesNotMatch(html, /Cuentas y saldos/);
   assert.match(html, /Cobro de ejemplo/);
   assert.match(html, /Cierre del día/);
   assert.doesNotMatch(html, /Resultado del mes|Deuda informada/);

@@ -2,21 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { AdminEmpty } from "@/components/admin/admin-empty";
+import { ROLE_LABELS } from "@/lib/auth/current-user";
 
 export interface RoleProfile {
   id: string;
   fullName: string;
   role: string;
 }
-
-const ROLE_LABELS: Record<string, string> = {
-  member: "Cliente",
-  cashier: "Cajero",
-  trainer: "Entrenador",
-  admin: "Administrador",
-  superadmin: "Super admin",
-  staff: "Personal anterior (sin acceso)",
-};
 
 const SELECTABLE = ["member", "cashier", "trainer", "admin", "superadmin"] as const;
 
@@ -89,7 +81,7 @@ export function RolesManager({
           />
         </label>
         <p className="text-[0.75rem] text-fog">
-          Caja cobra y registra gastos. Entrenador ve sólo nombre y asistencia. Cliente no tiene acceso al panel.
+          Caja opera el mostrador y el turno; sus vistas extra se activan abajo. Entrenador ve sólo nombre y asistencia. Cliente no tiene acceso al panel.
         </p>
       </div>
 
