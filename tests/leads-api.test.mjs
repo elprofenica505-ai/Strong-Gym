@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createLoader } from "./helpers/react-loader.mjs";
+import { rateLimitStub } from "./helpers/rate-limit-stub.mjs";
 
 const ORIGIN = "https://gym.example";
 const url = `${ORIGIN}/api/admin/leads`;
 
-function makeDb({ leads = [], message = null, rpcError = null } = {}) {
+function makeDb({ leads = [], lead = null, message = null, rpcError = null } = {}) {
   const calls = { from: [], rpc: [] };
   const db = {
     from(table) {
@@ -15,6 +16,9 @@ function makeDb({ leads = [], message = null, rpcError = null } = {}) {
           select: () => ({
             order: () => ({
               limit: async () => ({ data: leads, error: null }),
+            }),
+            eq: () => ({
+              maybeSingle: async () => ({ data: lead, error: null }),
             }),
           }),
         };
@@ -38,11 +42,14 @@ function makeDb({ leads = [], message = null, rpcError = null } = {}) {
 const load = (configured = "true") =>
   createLoader({
     "server-only": "export {};",
+    "@/lib/security/rate-limit": rateLimitStub,
     "@/lib/supabase/env": `export const isSupabaseConfigured=${configured};export const DEMO_MODE=false;export const CONFIGURATION_UNAVAILABLE=false;`,
     "@/lib/supabase/server":
       "export const getSupabaseServerClient=async()=>globalThis.__leadsDb();",
     "@/lib/data/queries":
       "export const getCurrentUser=async()=>globalThis.__leadsUser;",
+    "@/lib/auth/lead-invite":
+      "export const inviteLeadByEmail=async(input)=>globalThis.__adminInvite(input);",
   })("app/api/admin/leads/route.ts");
 
 function setUser(role) {
@@ -258,4 +265,74 @@ test("leads: pasar a prospecto crea el lead con source manual", async () => {
       p_locale: "es",
     },
   });
+});
+
+test("leads: pasar a prospecto conserva el correo en minúsculas cuando el mensaje lo trae", async () => {
+  setUser("cashier");
+  const { db, calls } = makeDb({
+    message: {
+      name: "Ana Correo",
+      phone: "88887777",
+      email: " Ana@Ejemplo.COM ",
+      subject: "trial",
+      locale: "en",
+    },
+  });
+  globalThis.__leadsDb = () => db;
+  const api = await load();
+  const res = await api.POST(
+    post({
+      action: "from-message",
+      messageId: "44444444-4444-4444-8444-444444444444",
+    }),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(calls.rpc[0].args.p_email, "ana@ejemplo.com");
+});
+
+test("leads: invite valida existencia, correo y traduce el resultado del envío", async () => {
+  setUser("admin");
+  const leadId = "11111111-1111-4111-8111-111111111111";
+  const api = await load();
+
+  // Inexistente -> 404
+  globalThis.__leadsDb = () => makeDb({ lead: null }).db;
+  assert.equal((await api.POST(post({ action: "invite", id: leadId }))).status, 404);
+
+  // Sin correo -> 422
+  globalThis.__leadsDb = () =>
+    makeDb({ lead: { id: leadId, full_name: "Sin Mail", phone: "88887777", email: null, locale: "es" } }).db;
+  const noMail = await api.POST(post({ action: "invite", id: leadId }));
+  assert.equal(noMail.status, 422);
+  assert.equal((await noMail.json()).error, "EMAIL_MISSING");
+
+  // Con correo -> envía con force=true y mapea respuestas
+  const validLead = {
+    id: leadId,
+    full_name: "Ana Lead",
+    phone: "88887777",
+    email: "Ana@Ejemplo.COM",
+    locale: "es",
+  };
+  for (const [status, httpStatus, expectedError] of [
+    ["invited", 200, null],
+    ["already_registered", 409, "ALREADY_REGISTERED"],
+    ["rate_limited", 429, "RATE_LIMIT"],
+    ["unconfigured", 503, "INVITE_UNCONFIGURED"],
+    ["error", 502, "INVITE_FAILED"],
+  ]) {
+    let seen = null;
+    globalThis.__leadsDb = () => makeDb({ lead: validLead }).db;
+    globalThis.__adminInvite = async (input) => {
+      seen = input;
+      return { status };
+    };
+    const res = await api.POST(post({ action: "invite", id: leadId }));
+    assert.equal(res.status, httpStatus);
+    assert.equal(seen.email, "ana@ejemplo.com");
+    assert.equal(seen.force, true);
+    const body = await res.json();
+    if (expectedError) assert.equal(body.error, expectedError);
+    else assert.equal(body.ok, true);
+  }
 });

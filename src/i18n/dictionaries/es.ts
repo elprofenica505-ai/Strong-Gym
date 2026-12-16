@@ -102,6 +102,8 @@ const es = {
     namePh: "Tu nombre",
     phone: "WhatsApp",
     phonePh: "Ej. 8888 8888",
+    email: "Correo electrónico",
+    emailPh: "vos@correo.com",
     interest: "Te interesa",
     interests: {
       gym: "Gimnasio / pesas",
@@ -111,11 +113,13 @@ const es = {
     },
     submit: "Quiero mi clase gratis",
     sending: "Enviando…",
-    privacy: "Tus datos sólo se usan para contactarte. Nunca los compartimos.",
+    privacy: "Tus datos sólo se usan para contactarte y crear tu acceso. Nunca los compartimos.",
     required: "Completá este campo",
     invalidPhone: "Ingresá un teléfono válido (mínimo 6 dígitos)",
+    invalidEmail: "Ingresá un correo electrónico válido",
     sentTitle: "¡Listo!",
-    sentBody: "Recibimos tu solicitud — te escribimos por WhatsApp pronto.",
+    sentBody:
+      "Recibimos tu solicitud — te escribimos por WhatsApp pronto. Si aún no tenés cuenta, revisá tu correo (y spam) para activar tu acceso.",
     errorBody: "No se pudo enviar. Probá de nuevo en unos minutos.",
     tooFast: "Esperá unos segundos antes de volver a enviar.",
   },
@@ -731,6 +735,18 @@ const es = {
         "Ese mensaje no tiene teléfono: agregalo a la consulta antes de pasarlo a prospecto.",
       pendingToday: "seguimiento de hoy",
       call: "Llamar",
+      invited: "Invitado",
+      invite: "Enviar invitación",
+      resendInvite: "Reenviar invitación",
+      inviting: "Enviando…",
+      inviteSent: "Invitación enviada al correo del prospecto.",
+      inviteAlreadyRegistered:
+        "Ese correo ya tiene cuenta; puede usar «¿Olvidaste tu contraseña?» al ingresar.",
+      inviteUnconfigured:
+        "Falta configurar la clave de servidor para invitaciones en el despliegue.",
+      inviteRateLimited:
+        "Se enviaron invitaciones recientemente a ese correo. Esperá unos minutos.",
+      inviteFailed: "No se pudo enviar la invitación. Probá de nuevo.",
     },
     empty: {
       bookings: "Todavía no hay reservas registradas.",

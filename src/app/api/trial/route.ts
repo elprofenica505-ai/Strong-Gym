@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { inviteLeadByEmail } from "@/lib/auth/lead-invite";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { clientIp, isHoneypotFilled } from "@/lib/antispam";
@@ -7,6 +8,13 @@ import { checkRateLimit, rateLimitHeaders, WRITE_RULES } from "@/lib/security/ra
 import { sameOrigin } from "@/lib/security/same-origin";
 
 export const dynamic = "force-dynamic";
+
+const responseHeaders = { "Cache-Control": "private, no-store" };
+const HOUR_MS = 60 * 60 * 1000;
+/** Topes extra para no saturar el correo SMTP desde un formulario público. */
+const INVITE_EMAIL_RULE = { limit: 1, windowMs: HOUR_MS };
+const INVITE_IP_RULE = { limit: 3, windowMs: HOUR_MS };
+const INVITE_GLOBAL_RULE = { limit: 25, windowMs: HOUR_MS };
 
 const trialSchema = z.object({
   name: z.string().trim().min(2, "name").max(120, "name"),
@@ -16,6 +24,7 @@ const trialSchema = z.object({
     .min(6, "phone")
     .max(40, "phone")
     .refine((v) => v.replace(/\D/g, "").length >= 6, "phone"),
+  email: z.string().trim().toLowerCase().email("email").max(180, "email"),
   interest: z.enum(["gym", "boxing", "dance", "all"]).optional().default("gym"),
   locale: z.enum(["es", "en"]).optional().default("es"),
   /** Campo trampa: si viene completo, es un bot. */
@@ -54,9 +63,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  const ip = clientIp(request);
   const limit = await checkRateLimit({
     scope: "trial",
-    raw: clientIp(request),
+    raw: ip,
     rule: WRITE_RULES.publicForm,
   });
   if (!limit.allowed) {
@@ -95,10 +105,10 @@ export async function POST(request: Request) {
     if (!supabase)
       return NextResponse.json({ error: "UNAVAILABLE" }, { status: 503 });
 
-    const { error } = await supabase.rpc("embudo_guardar_lead", {
+    const { data: leadId, error } = await supabase.rpc("embudo_guardar_lead", {
       p_full_name: data.name,
       p_phone: data.phone,
-      p_email: null,
+      p_email: data.email,
       p_source: "landing",
       p_interest: interestLabel[data.interest][data.locale],
       p_locale: data.locale,
@@ -115,7 +125,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "UNKNOWN" }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true });
+    // Invitación automática de Supabase Auth (mejor esfuerzo, sin enumerar
+    // cuentas ni bloquear el alta del prospecto si el correo ya existe o la
+    // clave de servidor aún no está configurada).
+    try {
+      const emailLimit = await checkRateLimit({
+        scope: "trial_invite_email",
+        raw: data.email,
+        rule: INVITE_EMAIL_RULE,
+        client: supabase,
+      });
+      if (emailLimit.allowed) {
+        const ipInviteLimit = await checkRateLimit({
+          scope: "trial_invite_ip",
+          raw: ip,
+          rule: INVITE_IP_RULE,
+          client: supabase,
+        });
+        if (ipInviteLimit.allowed) {
+          const globalLimit = await checkRateLimit({
+            scope: "trial_invite_global",
+            raw: "all",
+            rule: INVITE_GLOBAL_RULE,
+            client: supabase,
+          });
+          if (globalLimit.allowed) {
+            await inviteLeadByEmail({
+              leadId: typeof leadId === "string" ? leadId : null,
+              email: data.email,
+              fullName: data.name,
+              phone: data.phone,
+              locale: data.locale,
+              force: false,
+            });
+          }
+        }
+      }
+    } catch {
+      console.warn("[trial] No se pudo completar la invitación automática");
+    }
+
+    return NextResponse.json({ ok: true }, { headers: responseHeaders });
   } catch {
     return NextResponse.json({ error: "UNAVAILABLE" }, { status: 503 });
   }

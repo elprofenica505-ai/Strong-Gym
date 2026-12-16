@@ -98,6 +98,46 @@ test('callback sin configuración responde503 sin SDK',async()=>{
   assert.equal(response.status,503);assert.equal((await response.json()).error,'CONFIGURATION_UNAVAILABLE');
 });
 
+for(const query of [
+  '?token_hash=short&type=invite',
+  '?token_hash=1234567890abcdef&type=magiclink',
+  '?token_hash=1234567890abcdef&type=recovery',
+  '?token_hash=1234567890abcdef',
+  '?token_hash=1234567890abcdef&token_hash=abcdef1234567890&type=invite',
+  '?token_hash=1234567890abcdef!bad&type=invite',
+  '?code=x&flow=recovery&token_hash=1234567890abcdef&type=invite',
+  '?error=access_denied&token_hash=1234567890abcdef&type=invite',
+])test(`callback invite inválido no consulta SDK (${query})`,async()=>{
+  const calls=[];
+  globalThis.__callbackClient={auth:{
+    exchangeCodeForSession:async()=>{calls.push('exchange');return {data:{session:null},error:null};},
+    verifyOtp:async()=>{calls.push('otp');return {data:{session:{user:{id:'expected'}}},error:null};},
+    getUser:async()=>{calls.push('verify');return {data:{user:{id:'expected'}},error:null};},
+  }};
+  const response=await GET(new Request('https://untrusted.example/api/auth/callback'+query));
+  assert.equal(response.status,303);assert.equal(response.headers.get('location'),'/es/recuperar?error=link');
+  assert.deepEqual(calls,[]);
+});
+test('callback invite válido verifica OTP, comprueba identidad y envía a crear contraseña',async()=>{
+  const calls=[];
+  const token='pkce_1234567890abcdef1234567890abcdef';
+  globalThis.__callbackClient={auth:{
+    verifyOtp:async params=>{calls.push(['otp',params]);return {data:{session:{user:{id:'invited-1'}}},error:null};},
+    getUser:async()=>{calls.push('verify');return {data:{user:{id:'invited-1'}},error:null};},
+  }};
+  const response=await GET(new Request(`https://untrusted.example/api/auth/callback?token_hash=${token}&type=invite&locale=en&next=https://evil.example`));
+  assert.equal(response.status,303);assert.equal(response.headers.get('location'),'/en/recuperar/actualizar');
+  assert.deepEqual(calls,[['otp',{token_hash:token,type:'invite'}],'verify']);
+});
+for(const failure of ['otp','verify','identity','throw'])test(`callback invite ${failure} no anuncia acceso`,async()=>{
+  globalThis.__callbackClient={auth:{
+    verifyOtp:async()=>{if(failure==='throw')throw Error('EXAMPLE_PRIVATE');return {data:{session:{user:{id:'invited-1'}}},error:failure==='otp'?{}:null};},
+    getUser:async()=>({data:{user:{id:failure==='identity'?'other':'invited-1'}},error:failure==='verify'?{}:null}),
+  }};
+  const response=await GET(new Request('https://strong.example/api/auth/callback?token_hash=pkce_1234567890abcdef&type=invite'));
+  assert.equal(response.headers.get('location'),'/es/recuperar?error=link');
+});
+
 test('callback con SDK/SSR reales intercambia PKCE, escribe cookies y rechaza replay sin verificador',async()=>{
   const originalFetch=globalThis.fetch;
   const id='00000000-0000-4000-8000-000000000001';

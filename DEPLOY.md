@@ -150,6 +150,7 @@ sólo existe localmente con opt-in, nunca en producción: [Seguridad1B](docs/DEM
    | `NEXT_PUBLIC_SUPABASE_URL` | `https://tuproyecto.supabase.co` |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `eyJhbGciOi...` |
    | `NEXT_PUBLIC_SITE_URL` | `https://tu-dominio.vercel.app` |
+   | `SUPABASE_SERVICE_ROLE_KEY` *(opcional, sólo servidor)* | Clave `service_role` / `sb_secret_...` para invitaciones automáticas del embudo (nunca `NEXT_PUBLIC_`) |
 
 5. Apretá **Deploy** y esperá un minuto.
 
