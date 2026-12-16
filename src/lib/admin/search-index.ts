@@ -28,6 +28,7 @@ const SYNONYMS: Record<string, string> = {
   caja: "finanzas arqueo cierre turno movimientos dinero",
   turno: "apertura cierre arqueo efectivo",
   movimientos: "ingresos egresos historial caja",
+  contingencia: "offline sin internet apagón luz libreta emergencia hoja imprimir papel respaldo",
   finanzas: "dinero cobros gastos balances",
   cuentas: "deudas por cobrar abonos",
   gastos: "egresos pagos salidas",
