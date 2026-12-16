@@ -18,7 +18,7 @@ test("admin ve las áreas organizadas y las tareas de cada módulo", () => {
   assert.deepEqual(ids(modules), ["inicio", "clientes", "ventas", "caja", "finanzas", "clases", "inventario", "equipo", "configuracion", "ayuda"]);
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso", "importar"]);
   assert.deepEqual(childIds(modules, "ventas"), ["presencial", "productos", "online", "prospectos", "mensajes", "arm"]);
-  assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos"]);
+  assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos", "contingencia"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "dinero", "reportes"]);
   assert.deepEqual(childIds(modules, "inventario"), ["catalogo", "compras"]);
   assert.equal(PANEL_NAV_GROUPS.length, 4);
@@ -40,6 +40,7 @@ test("cajero encuentra atención, ventas, caja e inventario pero no administraci
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso"]);
   assert.deepEqual(childIds(modules, "ventas"), ["presencial", "productos", "online", "prospectos", "mensajes", "arm"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "reportes"]);
+  assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos", "contingencia"]);
   assert.equal(modules.some((module) => module.id === "configuracion" || module.id === "equipo"), false);
   assert.equal(panelAccess("cashier"), "finance");
 });
@@ -65,6 +66,7 @@ test("la sección activa identifica ruta raíz, ruta hija, query interna y anida
   assert.equal(activeModuleId("/panel/operacion?tab=arm", modules), "ventas");
   assert.equal(activeModuleId("/panel/operacion?tab=classes", modules), "clases");
   assert.equal(activeModuleId("/panel/administracion/roles", modules), "equipo");
+  assert.equal(activeModuleId("/panel/contingencia", modules), "caja");
   assert.equal(activeModuleId("/panel/otra-cosa", modules), null);
   assert.equal(activeModuleId("/panel/cajas", modules), null);
 });

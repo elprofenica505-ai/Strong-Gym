@@ -1540,6 +1540,62 @@ body::after {
   .strong-card-qr-wrap { gap: 0.6mm !important; width: 27mm !important; padding: 1mm !important; border-radius: 2mm !important; }
   .strong-card-qr-wrap > span { font-size: 1.2mm !important; }
   .strong-card-footer { gap: 0.7mm !important; padding-top: 1mm !important; font-size: 1.5mm !important; }
+
+  /* Hoja de contingencia (sin internet): usa su propia página sin alterar el carné. */
+  @page strong-sheet {
+    size: letter portrait;
+    margin: 10mm;
+  }
+  body:has(.strong-print-sheet) {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body:has(.strong-print-sheet) nav,
+  body:has(.strong-print-sheet) header,
+  body:has(.strong-print-sheet) footer,
+  body:has(.strong-print-sheet) aside {
+    display: none !important;
+  }
+  body:has(.strong-print-sheet) :is(div, section, main):not(.strong-print-sheet):not(.strong-print-sheet *):not(:has(.strong-print-sheet)) {
+    display: none !important;
+  }
+  body:has(.strong-print-sheet) :is(div, section, main):has(.strong-print-sheet) {
+    display: block !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  .strong-print-sheet,
+  .strong-print-sheet * {
+    visibility: visible !important;
+  }
+  .strong-print-sheet {
+    page: strong-sheet;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .strong-print-sheet thead {
+    display: table-header-group;
+  }
+  .strong-print-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
 
 .account-section-heading {

@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   Trash2,
   Upload,
+  WifiOff,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/data/queries";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -80,6 +81,13 @@ export default async function HerramientasPage({
           title="Guía paso a paso"
           description="Recibí los datos del dueño, armá el Excel/CSV, importá, y empezá a usar el sistema."
           cta="Ver la guía"
+        />
+        <ToolCard
+          href={`/${locale}/panel/contingencia`}
+          Icon={WifiOff}
+          title="Contingencia (sin internet)"
+          description="Revisá la libreta local de emergencia o imprimí la hoja en papel para recepción."
+          cta="Abrir respaldo"
         />
         <ToolCard
           href={`/${locale}/panel`}

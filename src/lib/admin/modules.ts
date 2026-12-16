@@ -85,6 +85,7 @@ export const PANEL_MODULES: PanelModule[] = [
     children: [
       { id: "turno", label: "Apertura y cierre de turno", href: "/panel/caja?vista=turno" },
       { id: "movimientos", label: "Movimientos de caja", href: "/panel/caja?vista=movimientos" },
+      { id: "contingencia", label: "Contingencia (sin internet)", href: "/panel/contingencia" },
     ],
   },
   {

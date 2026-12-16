@@ -48,3 +48,67 @@ test("SW no intercepta API ni RSC/prefetch", () => {
     handlers.fetch({ request: { method: "GET", mode: "cors", url: `https://gym.example${path}` }, respondWith: () => assert.fail("no interceptar") });
   }
 });
+
+test("SW en install precarga /es/offline en PAGE_CACHE (sin cookies) y sólo chunks JS/CSS locales", async () => {
+  const handlers = {};
+  const stores = new Map();
+  const fetchCalls = [];
+  let skipped = false;
+  const getStore = (name) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const map = stores.get(name);
+    return {
+      add: async (url) => { map.set(url, new Response("asset")); },
+      put: async (url, res) => { map.set(url, res); },
+      match: async (url) => map.get(url),
+    };
+  };
+  const fakeHtml = [
+    '<link rel="stylesheet" href="/_next/static/css/app-123.css">',
+    '<script src="/_next/static/chunks/main-abc.js?v=1"></script>',
+    '<script src="https://evil.example/_next/static/chunks/bad.js"></script>',
+    '<script src="//evil.example/_next/static/chunks/proto.js"></script>',
+    '<script src="/_next/static/chunks/../../secret.js"></script>',
+    '<script src="/api/private.js"></script>',
+  ].join("");
+
+  vm.runInNewContext(source, {
+    self: {
+      location: { origin: "https://gym.example" },
+      addEventListener: (name, handler) => { handlers[name] = handler; },
+      skipWaiting: async () => { skipped = true; },
+    },
+    caches: { open: async (name) => getStore(name) },
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, init });
+      if (url === "/es/offline" || url === "/en/offline") {
+        return new Response(fakeHtml, { status: 200, headers: { "content-type": "text/html" } });
+      }
+      if (String(url).startsWith("/_next/static/")) {
+        return new Response("chunk", { status: 200 });
+      }
+      return new Response("", { status: 404 });
+    },
+    URL,
+    Response,
+  });
+
+  let installPromise;
+  handlers.install({ waitUntil: (p) => { installPromise = p; } });
+  await installPromise;
+
+  const pageStore = stores.get("strong-gym-v10-pages");
+  const assetStore = stores.get("strong-gym-v10-assets");
+  assert.ok(pageStore.has("/es/offline"));
+  assert.ok(pageStore.has("/en/offline"));
+  assert.ok(!assetStore.has("/es/offline"));
+  assert.ok(assetStore.has("/_next/static/css/app-123.css"));
+  assert.ok(assetStore.has("/_next/static/chunks/main-abc.js?v=1"));
+  assert.ok(!assetStore.has("https://evil.example/_next/static/chunks/bad.js"));
+  assert.ok(!assetStore.has("//evil.example/_next/static/chunks/proto.js"));
+  assert.ok(!assetStore.has("/_next/static/chunks/../../secret.js"));
+  assert.ok(!assetStore.has("/api/private.js"));
+  const offlineCall = fetchCalls.find((c) => c.url === "/es/offline");
+  assert.equal(offlineCall?.init?.credentials, "omit");
+  assert.equal(skipped, true);
+});

@@ -16,13 +16,16 @@
  * Versión del caché: cambiarla fuerza al SW a descartar todo el
  * caché viejo en la próxima activación.
  */
-const CACHE_VERSION = "strong-gym-v9";
+const CACHE_VERSION = "strong-gym-v10";
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
+const OFFLINE_PAGES = ["/es/offline", "/en/offline"];
+const NEXT_STATIC_REF_RE =
+  /["'](\/_next\/static\/[A-Za-z0-9._/%-]+?\.(?:js|css)(?:\?[^"'\s<>]*)?)["']/g;
+const MAX_OFFLINE_CHUNKS = 60;
+
 const PRECACHE_ASSETS = [
-  "/es/offline",
-  "/en/offline",
   "/brand/strong-gym-logo.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -70,22 +73,91 @@ const isAsset = (req) => {
 
 const isNavigation = (req) => req.mode === "navigate";
 
+/* Extrae sólo rutas JS/CSS de /_next/static del mismo origen para que
+   /es/offline y /en/offline hidraten su libreta local sin conexión. */
+function extractOfflineChunks(html) {
+  const chunks = new Set();
+  if (typeof html !== "string") return chunks;
+  NEXT_STATIC_REF_RE.lastIndex = 0;
+  let match;
+  while ((match = NEXT_STATIC_REF_RE.exec(html)) !== null) {
+    const raw = match[1];
+    if (
+      !raw ||
+      raw.startsWith("//") ||
+      raw.includes("..") ||
+      raw.includes("\\")
+    ) {
+      continue;
+    }
+    try {
+      const resolved = new URL(raw, self.location.origin);
+      if (isSameOrigin(resolved) && resolved.pathname.startsWith("/_next/static/")) {
+        chunks.add(resolved.pathname + resolved.search);
+        if (chunks.size >= MAX_OFFLINE_CHUNKS) break;
+      }
+    } catch {
+      // Ignoramos referencias malformadas.
+    }
+  }
+  return chunks;
+}
+
 self.addEventListener("install", (event) => {
   // Tomamos el control apenas se instala, sin esperar a que se cierren
   // las pestañas viejas. Así la primera visita offline ya funciona.
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(ASSET_CACHE);
+      const [assetCache, pageCache] = await Promise.all([
+        caches.open(ASSET_CACHE),
+        caches.open(PAGE_CACHE),
+      ]);
       // addAll falla si UNA URL falla. Usamos individual para que la
       // SW se instale aunque falte una imagen puntual.
       await Promise.all(
         PRECACHE_ASSETS.map((url) =>
-          cache.add(url).catch(() => {
+          assetCache.add(url).catch(() => {
             // Si un asset no existe todavía, lo dejamos fuera de la
             // precarga; igual lo cachearemos la primera vez que el
             // usuario lo pida.
           }),
         ),
+      );
+      // Precargamos /es/offline y /en/offline en PAGE_CACHE (sin cookies,
+      // para nunca guardar HTML con sesión) junto con sus chunks JS/CSS.
+      const offlineChunks = new Set();
+      await Promise.all(
+        OFFLINE_PAGES.map(async (pageUrl) => {
+          try {
+            const res = await fetch(pageUrl, {
+              cache: "reload",
+              credentials: "omit",
+            });
+            if (!res || !res.ok) return;
+            await pageCache.put(pageUrl, res.clone());
+            const html = await res.text();
+            for (const chunk of extractOfflineChunks(html)) {
+              offlineChunks.add(chunk);
+            }
+          } catch {
+            // Si falla en la instalación, networkFirstPage seguirá
+            // intentando guardarla si el usuario la abre con red.
+          }
+        }),
+      );
+      await Promise.all(
+        Array.from(offlineChunks)
+          .slice(0, MAX_OFFLINE_CHUNKS)
+          .map(async (chunkUrl) => {
+            try {
+              const res = await fetch(chunkUrl, { credentials: "omit" });
+              if (res && res.ok) {
+                await assetCache.put(chunkUrl, res.clone());
+              }
+            } catch {
+              // Se ignoran errores puntuales de precarga.
+            }
+          }),
       );
       await self.skipWaiting();
     })(),
