@@ -120,7 +120,12 @@ export function FinanceOverview({
           <p className="mt-1 text-xs text-fog">Ingresos y egresos completados que están registrados en el sistema.</p>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-line bg-cloud px-3 py-1.5 text-xs text-mist">
-          <span className={cn("size-2 rounded-full", summary.netMonth >= 0 ? "bg-ok" : "bg-alert")} />
+          <span
+            className={cn(
+              "size-2 rounded-full",
+              showMonthly ? (summary.netMonth >= 0 ? "bg-ok" : "bg-alert") : "bg-brand",
+            )}
+          />
           {showMonthly ? `Mes actual · ${monthLabel(monthKey)}` : "Vista de caja de hoy"}
         </div>
       </div>
@@ -340,13 +345,23 @@ export function ActionCenter({
   );
 }
 
-export function CashTodayStrip({ summary }: { summary: CashSummary }) {
+export function CashTodayStrip({
+  summary,
+  showExpenses = true,
+}: {
+  summary: CashSummary;
+  showExpenses?: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-cloud px-4 py-3 text-xs">
       <span className="font-semibold text-ink">Caja hoy</span>
       <span className="text-mist">Entró <strong className="text-ok">{formatMoney(summary.incomeToday, "NIO", { compact: true })}</strong></span>
-      <span className="text-mist">Salió <strong className="text-alert">{formatMoney(summary.expenseToday, "NIO", { compact: true })}</strong></span>
-      <span className="text-mist">Neto <strong className="text-ink">{formatMoney(summary.netToday, "NIO", { compact: true })}</strong></span>
+      {showExpenses ? (
+        <>
+          <span className="text-mist">Salió <strong className="text-alert">{formatMoney(summary.expenseToday, "NIO", { compact: true })}</strong></span>
+          <span className="text-mist">Neto <strong className="text-ink">{formatMoney(summary.netToday, "NIO", { compact: true })}</strong></span>
+        </>
+      ) : null}
       <span className="ml-auto inline-flex items-center gap-1.5 text-fog"><CalendarDays className="size-3.5" aria-hidden="true" />{summary.txToday} movimiento{summary.txToday === 1 ? "" : "s"}</span>
     </div>
   );

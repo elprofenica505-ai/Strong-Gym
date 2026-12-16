@@ -13,6 +13,7 @@ import {
   bottomNavRest,
   bottomNavTabs,
   type PanelModule,
+  type PanelRole,
 } from "@/lib/admin/modules";
 import { cn } from "@/lib/utils";
 
@@ -23,17 +24,24 @@ interface PanelBadges {
 }
 
 /** Barra móvil: cuatro tareas frecuentes y un cajón jerárquico para el resto. */
-export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
+export function PanelBottomNav({
+  modules,
+  role,
+}: {
+  modules: PanelModule[];
+  role?: PanelRole;
+}) {
   const { locale } = useDictionary();
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [badges, setBadges] = useState<PanelBadges | null>(null);
+  const isCashier = role === "cashier";
   const prefix = `/${locale}`;
   const relative = pathname.startsWith(prefix) ? pathname.slice(prefix.length) || "/" : pathname;
   const route = `${relative}?${searchParams.toString()}`;
   const tabs = bottomNavTabs(modules);
-  const rest = bottomNavRest(modules);
+  const rest = bottomNavRest(modules, role);
   const activeId = activeModuleId(route, modules);
   const isMoreActive = rest.some((module) => module.id === activeId);
   const columns = rest.length ? tabs.length + 1 : tabs.length;
@@ -86,10 +94,21 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
     <>
       <nav
         aria-label="Navegación rápida del panel"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 shadow-[0_-12px_30px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl print:hidden sm:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 print:hidden sm:hidden",
+          isCashier
+            ? "pointer-events-none px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
+            : "border-t border-line bg-paper/95 shadow-[0_-12px_30px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl",
+        )}
+        style={isCashier ? undefined : { paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <ul
+          className={cn(
+            "grid",
+            isCashier ? "cashier-dock pointer-events-auto rounded-[1.5rem] px-1 py-1" : "",
+          )}
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
           {tabs.map((module) => {
             const Icon = PANEL_ICONS[module.id];
             const active = module.id === activeId;
@@ -100,18 +119,29 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                   aria-label={module.label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-15 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                    "relative flex min-h-15 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                    isCashier ? "rounded-2xl" : "",
                     active ? "text-brand-300" : "text-mist hover:text-ink",
                   )}
                 >
-                  <Icon className="size-5" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "grid place-items-center transition-colors",
+                      isCashier ? "h-8 w-12 rounded-full" : "",
+                      isCashier && active
+                        ? "bg-brand/18 text-brand-300 shadow-[inset_0_1px_0_rgba(252,224,150,0.28)]"
+                        : "",
+                    )}
+                  >
+                    <Icon className={isCashier ? "size-4.5" : "size-5"} aria-hidden="true" />
+                  </span>
                   <span className="max-w-full truncate">{module.shortLabel}</span>
                   {badgeFor(module.id) ? (
                     <span className="absolute right-2 top-1 min-w-4 rounded-full bg-alert px-1 text-center text-[0.55rem] leading-4 font-bold text-white" aria-hidden="true">
                       {badgeFor(module.id)}
                     </span>
                   ) : null}
-                  {active ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
+                  {active && !isCashier ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
                   <LinkPending label={`Abriendo ${module.label}…`} />
                 </Link>
               </li>
@@ -125,14 +155,25 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
                 aria-expanded={open}
                 aria-label="Abrir más módulos"
                 className={cn(
-                  "relative flex min-h-15 w-full flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                  "relative flex min-h-15 w-full flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-[0.65rem] leading-tight font-bold transition-colors",
+                  isCashier ? "rounded-2xl" : "",
                   isMoreActive ? "text-brand-300" : "text-mist hover:text-ink",
                 )}
               >
-                <MoreHorizontal className="size-5" aria-hidden="true" />
+                <span
+                  className={cn(
+                    "grid place-items-center transition-colors",
+                    isCashier ? "h-8 w-12 rounded-full" : "",
+                    isCashier && isMoreActive
+                      ? "bg-brand/18 text-brand-300 shadow-[inset_0_1px_0_rgba(252,224,150,0.28)]"
+                      : "",
+                  )}
+                >
+                  <MoreHorizontal className={isCashier ? "size-4.5" : "size-5"} aria-hidden="true" />
+                </span>
                 <span>Más</span>
                 {moreBadge ? <span className="absolute right-2 top-1 min-w-4 rounded-full bg-alert px-1 text-center text-[0.55rem] leading-4 font-bold text-white" aria-hidden="true">{moreBadge}</span> : null}
-                {isMoreActive ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
+                {isMoreActive && !isCashier ? <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true" /> : null}
               </button>
             </li>
           ) : null}
@@ -145,8 +186,12 @@ export function PanelBottomNav({ modules }: { modules: PanelModule[] }) {
           <section className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[1.75rem] border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper/95 px-5 py-4 backdrop-blur">
               <div>
-                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-brand-300 uppercase">Panel Strong Gym</p>
-                <h2 className="mt-0.5 text-lg font-bold text-ink">Todos los módulos</h2>
+                <p className="text-[0.65rem] font-bold tracking-[0.14em] text-brand-300 uppercase">
+                  {isCashier ? "Mostrador · Caja" : "Panel Strong Gym"}
+                </p>
+                <h2 className="mt-0.5 text-lg font-bold text-ink">
+                  {isCashier ? "Permisos activos" : "Todos los módulos"}
+                </h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="grid size-10 place-items-center rounded-full border border-line text-mist hover:border-brand hover:text-ink">
                 <X className="size-4" aria-hidden="true" />

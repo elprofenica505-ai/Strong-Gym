@@ -63,6 +63,10 @@ const messages: Record<string, string> = {
     "El cobro quedó sin confirmar el efectivo. Revisá el historial antes de repetir: no se guardó un comprobante completo.",
   PLAN_NOT_COMBINABLE:
     "Boxeo se cobra solo, sin productos, porque es un cobro de servicio. Quitá los productos; no se registró el cobro.",
+  CASH_SHIFT_REQUIRED:
+    "Primero tenés que iniciar tu turno de caja antes de registrar un cobro o venta. No se guardó ningún movimiento.",
+  CASH_SHIFT_OTHER_USER:
+    "Hay un turno abierto por otra persona. Debe cerrarse ese turno antes de que puedas abrir el tuyo y cobrar.",
 };
 function failure(error: { code?: string; message?: string }) {
   const code = /^[A-Z0-9]{5,12}$/.test(error.code ?? "")

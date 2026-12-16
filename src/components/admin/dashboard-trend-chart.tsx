@@ -119,7 +119,7 @@ function GroupedTrendChart({
                 }}
                 className={cn(
                   "min-h-9 rounded-lg px-2.5 text-[0.68rem] font-semibold transition sm:px-3",
-                  selected ? "bg-brand text-white shadow-sm" : "text-mist hover:text-ink",
+                  selected ? "bg-brand text-onbrand shadow-sm" : "text-mist hover:text-ink",
                 )}
               >
                 {item.label}

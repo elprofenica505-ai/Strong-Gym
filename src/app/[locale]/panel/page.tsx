@@ -1,6 +1,8 @@
 import { readData } from "@/lib/data/read-result";
 import { readFinance } from "@/lib/finance/read-result";
 import { getTrainerAccessAdmin } from "@/lib/data/queries";
+import { CashierHome } from "@/components/admin/cashier-home";
+import { CashierShiftGate } from "@/components/admin/cashier-shift-gate";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { FinanceUnavailable } from "@/components/admin/finance-unavailable";
 import {
@@ -15,7 +17,7 @@ import { ActivityTrendChart, FinanceTrendChart } from "@/components/admin/dashbo
 import { buildActivityTrendPeriods, buildFinanceTrendPeriods } from "@/lib/admin/dashboard-trends";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole, roleLabel } from "@/lib/auth/current-user";
 import { LinkPending } from "@/components/ui/link-pending";
 import { panelAccess, visibleModules, type PanelModule } from "@/lib/admin/modules";
 import { CalendarCheck, CalendarDays, MessageSquare, ShieldAlert, Users } from "lucide-react";
@@ -24,7 +26,11 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { redirect } from "next/navigation";
 import { SectionHeading } from "@/components/ui/section";
 import { ButtonLink } from "@/components/ui/button";
-import { CASHIER_PERMISSIONS_ALL, type CashierPermissions } from "@/lib/finance/cashier-permissions";
+import {
+  CASHIER_PERMISSIONS_ALL,
+  CASHIER_PERMISSIONS_OFF,
+  type CashierPermissions,
+} from "@/lib/finance/cashier-permissions";
 import {
   countMembers,
   getAllBookings,
@@ -34,8 +40,10 @@ import {
   getCurrentUser,
   getDailyCash,
   getMonthlyPnl,
+  getRecentTransactions,
   getSessionsForWeek,
 } from "@/lib/data/queries";
+import { formatManaguaTime, getManaguaClockParts } from "@/lib/finance/cashier-shift";
 import { demoAdminBookings, demoAdminClasses, demoAdminMessages } from "@/lib/data/demo-admin";
 import { formatDateNumeric, getWeekRange, gymNow, weekDays as getWeekDays } from "@/lib/schedule";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -115,7 +123,6 @@ export default async function PanelHomePage({
 
   const role = user?.role ?? null;
   const access = panelAccess(role, demo);
-  const modules = visibleModules(role, demo).filter((m) => m.id !== "inicio");
 
   // Cuenta de entrenador: sin módulos de gestión todavía.
   if (!demo && access === "none") {
@@ -123,6 +130,126 @@ export default async function PanelHomePage({
       <TrainerNotice locale={locale} />
     );
   }
+
+  const now = gymNow();
+
+  // El cajero entra a su «Mostrador de turno»: si aún no abrió su propio turno
+  // se muestra la pantalla de bienvenida neón; si ya está abierto, sólo ve el
+  // resumen y los movimientos aislados de su turno actual.
+  if (!demo && role === "cashier" && user) {
+    const initialClock = getManaguaClockParts(now, locale);
+    const [opResult, permissionResult, summaryResult] = await Promise.all([
+      readData(() => Promise.all([getAllBookings(), getContactMessages(), getSessionsForWeek()])),
+      readFinance(() => getCashierPermissions()),
+      readFinance(() => getCashSummary()),
+    ]);
+
+    if (!summaryResult.ok) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="error"
+          initialClock={initialClock}
+          errorCode={summaryResult.code}
+        />
+      );
+    }
+
+    const openRegister = summaryResult.data.openRegister ?? null;
+    if (!openRegister) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="closed"
+          initialClock={initialClock}
+        />
+      );
+    }
+
+    if (openRegister.openedById && openRegister.openedById !== user.id) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="other_user"
+          initialClock={initialClock}
+          blockedByName={openRegister.openedByName ?? null}
+          blockedOpenedAtLabel={formatManaguaTime(openRegister.openedAt, locale)}
+        />
+      );
+    }
+
+    const cashierPermissions = permissionResult.ok
+      ? permissionResult.data
+      : CASHIER_PERMISSIONS_OFF;
+    const recentResult = await readFinance(() => getRecentTransactions(30));
+
+    const todayNumeric = formatDateNumeric(now, "es");
+    const intlLocale = locale === "en" ? "en-US" : "es-NI";
+    const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
+      timeZone: "America/Managua",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    const bookingsTodayList = opResult.ok
+      ? opResult.data[0].filter(
+          (b) =>
+            b.status !== "cancelled" &&
+            formatDateNumeric(new Date(b.session.starts_at), "es") === todayNumeric,
+        )
+      : [];
+    const attendedToday = bookingsTodayList.filter((b) => b.status === "attended").length;
+    const unreadMessages = opResult.ok
+      ? opResult.data[1].filter((m) => !m.is_read).length
+      : 0;
+    const todaySessions = opResult.ok
+      ? [...opResult.data[2].sessions]
+          .filter(
+            (s) =>
+              s.status !== "cancelled" &&
+              formatDateNumeric(new Date(s.starts_at), "es") === todayNumeric,
+          )
+          .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+          .slice(0, 3)
+          .map((s) => ({
+            id: s.id,
+            timeLabel: timeFormatter.format(new Date(s.starts_at)),
+            className: locale === "en" ? s.gymClass.name_en : s.gymClass.name_es,
+            room: s.room,
+            bookedCount: s.bookedCount,
+            capacity: s.capacity,
+          }))
+      : [];
+    const finanzasModule =
+      visibleModules(role, false, cashierPermissions).find((m) => m.id === "finanzas") ?? null;
+    const openedAtLabel = formatManaguaTime(openRegister.openedAt, locale);
+
+    return (
+      <CashierHome
+        locale={locale}
+        fullName={user.fullName}
+        greeting={initialClock.greeting}
+        shiftLabel={initialClock.shiftLabel}
+        initialTimeLabel={initialClock.timeShort}
+        dateLabel={initialClock.dateLabel}
+        openedAtLabel={openedAtLabel}
+        permissions={cashierPermissions}
+        finanzasModule={finanzasModule}
+        summary={summaryResult.data}
+        recentTransactions={recentResult.ok ? recentResult.data : []}
+        operationError={opResult.ok ? null : opResult.code}
+        bookingsToday={bookingsTodayList.length}
+        attendedToday={attendedToday}
+        todaySessions={todaySessions}
+        unreadMessages={unreadMessages}
+      />
+    );
+  }
+
+  const modules = visibleModules(role, demo).filter((m) => m.id !== "inicio");
 
   /* ---------- Operación: reservas, clientes y mensajes ---------- */
   let bookingsRaw: Awaited<ReturnType<typeof getAllBookings>> = [];
@@ -147,7 +274,6 @@ export default async function PanelHomePage({
     }
   }
 
-  const now = gymNow();
   const todayParts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Managua",
     year: "numeric",
@@ -237,7 +363,7 @@ export default async function PanelHomePage({
           <p className="mt-4 text-[0.8125rem] text-fog">
             {user ? (
               <>
-                {user.fullName} · <span className="font-mono text-brand-300">{user.role}</span>
+                {user.fullName} · <span className="font-semibold text-brand-300">{roleLabel(user.role, locale)}</span>
               </>
             ) : (
               <>{dict.demo.title}</>
@@ -282,7 +408,7 @@ export default async function PanelHomePage({
               />
               {cashierPermissions.monthlyResult ? (
                 <FinanceTrendChart periods={buildFinanceTrendPeriods(finance.data[2], finance.data[1], todayKey)} />
-              ) : <CashTodayStrip summary={finance.data[0]} />}
+              ) : <CashTodayStrip summary={finance.data[0]} showExpenses={cashierPermissions.expenses} />}
             </div>
           ) : null}
 

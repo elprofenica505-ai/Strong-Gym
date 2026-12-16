@@ -5,7 +5,7 @@ import { readFinance } from "@/lib/finance/read-result";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isFinanceRole, isAdminRole } from "@/lib/auth/current-user";
+import { isFinanceRole } from "@/lib/auth/current-user";
 import { visibleModules } from "@/lib/admin/modules";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -55,13 +55,12 @@ export default async function FinanzasPage({
     ? { ok: true as const, data: CASHIER_PERMISSIONS_ALL }
     : await readFinance(() => getCashierPermissions());
   const permissions = permissionResult.ok ? permissionResult.data : null;
-  const children = (visibleModules(user?.role, demo).find((m) => m.id === "finanzas")?.children ?? []).filter(
-    (child) =>
-      permissions &&
-      (child.id !== "cuentas" || permissions.receivables) &&
-      (child.id !== "gastos" || permissions.expenses) &&
-      (child.id !== "reportes" || permissions.dailyClose || isAdminRole(user?.role)),
-  );
+  const isCashier = !demo && user?.role === "cashier";
+  const children = permissions
+    ? (visibleModules(user?.role, demo, isCashier ? permissions : undefined).find(
+        (m) => m.id === "finanzas",
+      )?.children ?? [])
+    : [];
 
   const result = demo
     ? null
@@ -92,18 +91,21 @@ export default async function FinanzasPage({
           {/* Acción primaria de la sección: el día a día del dinero vive en Caja. */}
           <a
             href={`/${locale}/panel/caja`}
-            className="group flex items-center gap-4 rounded-2xl bg-brand p-5 text-onbrand shadow-[0_16px_38px_-16px_rgba(216,26,34,0.85)] transition hover:bg-brand-600 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            className="group flex items-center gap-4 rounded-2xl bg-brand p-5 text-onbrand shadow-[0_16px_38px_-16px_color-mix(in_srgb,var(--color-brand)_85%,transparent)] transition hover:bg-brand-600 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
           >
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-onbrand/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
               <Banknote className="size-6" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[1rem] font-bold leading-snug">
-                Ir a Caja · cobrar, gastos y arqueo
+                {isCashier && !permissions?.expenses
+                  ? "Ir a Caja · turno, cobros y arqueo"
+                  : "Ir a Caja · cobrar, gastos y arqueo"}
               </span>
-              <span className="mt-1 block text-sm leading-relaxed text-white/85">
-                Abrir el turno, cobrar un pase o servicio, registrar gastos y
-                cerrar con arqueo: todo eso se hace desde Caja.
+              <span className="mt-1 block text-sm leading-relaxed text-onbrand/85">
+                {isCashier && !permissions?.expenses
+                  ? "Abrir el turno, consultar movimientos permitidos y cerrar con arqueo: todo eso se hace desde Caja."
+                  : "Abrir el turno, cobrar un pase o servicio, registrar gastos y cerrar con arqueo: todo eso se hace desde Caja."}
               </span>
             </span>
             <ChevronRight
@@ -148,20 +150,26 @@ export default async function FinanzasPage({
             </>
           ) : null}
 
-          <div>
-            <h2 className="mb-3 text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Submódulos</h2>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {children.map((c) => (
-                <Link
-                  key={c.id}
-                  href={`/${locale}${c.href}`}
-                  className="rounded-2xl border border-line bg-card p-5 transition-colors hover:border-brand"
-                >
-                  <p className="text-[1rem] font-semibold text-ink">{c.label} →</p>
-                </Link>
-              ))}
+          {children.length > 0 ? (
+            <div>
+              <h2 className="mb-3 text-[0.6875rem] font-semibold tracking-[0.14em] text-fog uppercase">Submódulos</h2>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {children.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/${locale}${c.href}`}
+                    className="rounded-2xl border border-line bg-card p-5 transition-colors hover:border-brand"
+                  >
+                    <p className="text-[1rem] font-semibold text-ink">{c.label} →</p>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : isCashier && !permissions?.monthlyResult && !permissions?.charts ? (
+            <p className="rounded-2xl border border-dashed border-line bg-card px-5 py-6 text-sm text-mist">
+              Administración no activó vistas financieras adicionales para caja. Tu operación diaria de turnos y cobros está en Caja.
+            </p>
+          ) : null}
         </div>
       </section>
     </>

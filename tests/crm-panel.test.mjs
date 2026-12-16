@@ -170,8 +170,24 @@ test("nombre primero, QR opcional; búsqueda envía nombre sin exigir carnet", a
   const searchAgain = await screen.findByLabelText(
     "Nombre, teléfono o número de cliente",
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Usar QR o lector (opcional)" }),
+  const qrButton = screen.getByRole("button", { name: "Escanear QR" });
+  const firstClientCard = await screen.findByRole("button", {
+    name: /Hellen Reyes/,
+  });
+  assert.ok(
+    (qrButton.compareDocumentPosition(firstClientCard) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0,
+    "el botón Escanear QR debe aparecer antes del listado de clientes",
+  );
+  fireEvent.click(qrButton);
+  const scannerPanel = document.getElementById("crm-qr-scanner-panel");
+  assert.ok(scannerPanel, "el escáner QR se despliega al tocar el botón");
+  assert.ok(
+    (scannerPanel.compareDocumentPosition(firstClientCard) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0,
+    "el escáner QR desplegado debe quedar arriba de la lista",
   );
   fireEvent.click(
     screen.getByRole("button", { name: "Buscar por nombre", exact: true }),
@@ -1289,4 +1305,221 @@ test("el listado distingue la categoría por vigencia y el filtro la envía al s
       "el filtro de categoría debe viajar al servidor",
     ),
   );
+});
+
+function setupSaleCheckout(detailPayload) {
+  window.confirm = () => true;
+  window.requestAnimationFrame = (cb) => {
+    cb(0);
+    return 1;
+  };
+  globalThis.requestAnimationFrame = window.requestAnimationFrame;
+  const bank = {
+    ...options,
+    finance_layout: "bank_accounts_split",
+    payments_enabled: false,
+    plans: quickTariffPlans,
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url, "https://strong.test");
+    if (u.pathname === "/api/products") return json(saleCatalogResponse);
+    if (u.pathname === "/api/admin/finance") {
+      return json(
+        u.searchParams.has("history")
+          ? []
+          : {
+              protocol: "service-v1",
+              writes_enabled: true,
+              finance_layout: "bank_accounts_split",
+              methods: bank.methods,
+              accounts: bank.accounts,
+              categories: [],
+              plans: quickTariffPlans,
+            },
+      );
+    }
+    if (u.searchParams.get("mode") === "options") return json(bank);
+    if (!u.searchParams.has("id") && init.method !== "POST")
+      return json({ rows: [client()], total: 1 });
+    return json({ ...detail(), finance_layout: "bank_accounts_split", ...detailPayload });
+  };
+  render(
+    React.createElement(ClientsPanel, {
+      isAdmin: true,
+      isDemo: false,
+      initialIntent: "sale",
+    }),
+  );
+}
+
+test("venta presencial: con pase del día vigente muestra Semana, Quincena y Mes desde mañana y permanece en cobro", async () => {
+  setupSaleCheckout({
+    plan_validity: {
+      today: "2026-12-16",
+      gym: {
+        key: "gym",
+        label: "Gimnasio",
+        state: "active",
+        plan_id: "pln_dia",
+        starts_on: "2026-12-16",
+        expires_on: "2026-12-16",
+        days_left: 1,
+      },
+      classes: [],
+      segments: [
+        {
+          id: "seg_dia",
+          plan_id: "pln_dia",
+          access: "gym",
+          class_id: null,
+          class_name: null,
+          started_on: "2026-12-16",
+          expires_on: "2026-12-16",
+          price: 40,
+          currency: "NIO",
+        },
+      ],
+    },
+  });
+  await open();
+  await heading();
+  const screenEl = document.getElementById("ficha-cliente");
+  assert.equal(screenEl.dataset.moduleScreen, "cobrar");
+  assert.ok(document.querySelector('[data-active-validity="day"]'));
+  assert.ok(screen.getByText(/El día de hoy ya está pagado/));
+  assert.equal(document.querySelector('[data-plan-card="pase-del-dia"]'), null);
+  const weekCard = document.querySelector('[data-plan-card="gimnasio-semanal"]');
+  assert.ok(weekCard);
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-quincenal"]'));
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-mensual"]'));
+  assert.match(weekCard.textContent, /Mañana/);
+
+  fireEvent.click(weekCard);
+  assert.equal(screenEl.dataset.moduleScreen, "cobrar");
+  assert.equal(weekCard.getAttribute("aria-pressed"), "true");
+  const cobro = document.getElementById("cobro");
+  await waitFor(() =>
+    assert.match(
+      cobro?.textContent ?? "",
+      /Como ya tiene vigencia hasta el .*contará a partir de mañana/,
+    ),
+  );
+  assert.equal(screen.getByLabelText("Monto").value, "150");
+  // Vista previa en el calendario arranca mañana (17 dic).
+  assert.equal(
+    document.querySelector('[data-day="2026-12-16"][data-validity-state]')?.dataset.validityState,
+    "today_active",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-17"][data-validity-state]')?.dataset.validityState,
+    "preview",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Quitar selección" }));
+  assert.equal(weekCard.getAttribute("aria-pressed"), "false");
+});
+
+test("venta presencial: mensualidad activa resalta tarjeta, oculta mes de las no activas y dibuja ambos calendarios", async () => {
+  setupSaleCheckout({
+    plan_validity: {
+      today: "2026-12-16",
+      gym: {
+        key: "gym",
+        label: "Gimnasio",
+        state: "active",
+        plan_id: "pln_mes",
+        starts_on: "2026-12-01",
+        expires_on: "2026-12-30",
+        days_left: 15,
+      },
+      classes: [],
+      segments: [
+        {
+          id: "seg_mes",
+          plan_id: "pln_mes",
+          access: "gym",
+          class_id: null,
+          class_name: null,
+          started_on: "2026-12-01",
+          expires_on: "2026-12-30",
+          price: 560,
+          currency: "NIO",
+        },
+      ],
+    },
+    visits: [
+      { id: "v1", visited_at: "2026-12-10T15:00:00Z", local_day: "2026-12-10", source: "qr" },
+      { id: "v2", visited_at: "2026-12-14T16:30:00Z", local_day: "2026-12-14", source: "manual" },
+    ],
+  });
+  await open();
+  await heading();
+  const activeCard = document.querySelector('[data-active-validity="month"]');
+  assert.ok(activeCard);
+  assert.match(activeCard.textContent, /15/);
+  assert.match(activeCard.textContent, /Día 16 de 30/);
+  assert.ok(screen.getByRole("button", { name: /Renovar mes · C\$560/ }));
+  assert.equal(document.querySelector('[data-plan-card="gimnasio-mensual"]'), null);
+  assert.equal(document.querySelector('[data-plan-card="pase-del-dia"]'), null);
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-semanal"]'));
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-quincenal"]'));
+
+  assert.ok(screen.getByText("Recorrido de vigencia"));
+  assert.ok(screen.getByText("Asistencia al gimnasio"));
+  assert.equal(
+    document.querySelector('[data-day="2026-12-05"][data-validity-state]')?.dataset.validityState,
+    "elapsed",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-16"][data-validity-state]')?.dataset.validityState,
+    "today_active",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-20"][data-validity-state]')?.dataset.validityState,
+    "remaining",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-10"][data-visit-state]')?.dataset.visitState,
+    "qr",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-14"][data-visit-state]')?.dataset.visitState,
+    "manual",
+  );
+  assert.equal(
+    document.querySelector('[data-day="2026-12-08"][data-visit-state]')?.dataset.visitState,
+    "missed",
+  );
+  // Tocar un día asistido muestra su detalle (QR vs Manual) y se puede cambiar de mes.
+  fireEvent.click(document.querySelector('[data-day="2026-12-10"][data-visit-state]'));
+  assert.ok(screen.getByText(/Entrada:/));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mes siguiente del calendario de vigencia" }),
+  );
+  assert.ok(screen.getByText(/Enero (de )?2027/i));
+});
+
+test("venta presencial: sin vigencia activa muestra las cuatro tarjetas desde hoy", async () => {
+  setupSaleCheckout({
+    plan_validity: {
+      today: "2026-12-16",
+      gym: {
+        key: "gym",
+        label: "Gimnasio",
+        state: "none",
+        plan_id: null,
+        starts_on: null,
+        expires_on: null,
+        days_left: 0,
+      },
+      classes: [],
+      segments: [],
+    },
+  });
+  await open();
+  await heading();
+  assert.ok(document.querySelector('[data-active-validity="none"]'));
+  assert.ok(document.querySelector('[data-plan-card="pase-del-dia"]'));
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-semanal"]'));
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-quincenal"]'));
+  assert.ok(document.querySelector('[data-plan-card="gimnasio-mensual"]'));
 });

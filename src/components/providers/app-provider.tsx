@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import type { BookingDetail } from "@/lib/types";
+import type { CashierPermissions } from "@/lib/finance/cashier-permissions";
 import { authEmailFailure } from "@/lib/auth/email-errors";
 import { validNewPassword } from "@/lib/auth/password-recovery";
 import { inactivityLimitMs, isInactive } from "@/lib/auth/session-policy";
@@ -72,6 +73,8 @@ interface Toast {
 
 interface AppContextValue {
   user: AppUser | null;
+  /** Permisos delegados al cajero leídos en el servidor; null para otros roles o demo. */
+  cashierPermissions: CashierPermissions | null;
   isDemo: boolean;
   authLoading: boolean;
   /** true cuando ya leímos la sesión del navegador (evita parpadeos). */
@@ -145,10 +148,12 @@ function toAppBookings(rows: BookingDetail[], userId: string): AppBooking[] {
 export function AppProvider({
   children,
   initialUser,
+  initialCashierPermissions = null,
   isDemo,
 }: {
   children: ReactNode;
   initialUser: AppUser | null;
+  initialCashierPermissions?: CashierPermissions | null;
   isDemo: boolean;
 }) {
   const router = useRouter();
@@ -159,6 +164,8 @@ export function AppProvider({
   const [signedOutUser, setSignedOutUser] = useState<AppUser | null>(null);
   const user: AppUser | null =
     isDemo || (signedOutUser !== null && signedOutUser === initialUser) ? null : initialUser;
+  const cashierPermissions: CashierPermissions | null =
+    !isDemo && user?.role === "cashier" ? initialCashierPermissions : null;
   const hydrated = true;
   const [authLoading, setAuthLoading] = useState(false);
   const [bookings, setBookings] = useState<AppBooking[]>([]);
@@ -567,6 +574,7 @@ export function AppProvider({
   const value = useMemo<AppContextValue>(
     () => ({
       user,
+      cashierPermissions,
       isDemo,
       authLoading,
       hydrated,
@@ -588,6 +596,7 @@ export function AppProvider({
     }),
     [
       user,
+      cashierPermissions,
       isDemo,
       authLoading,
       hydrated,

@@ -9,6 +9,7 @@ import {
   normalizeSearch,
   searchEntries,
 } from "../src/lib/admin/search-index.ts";
+import { CASHIER_PERMISSIONS_OFF } from "../src/lib/finance/cashier-permissions.ts";
 
 const entry = (id, label, keywords = "", group = "") => ({
   id,
@@ -45,6 +46,16 @@ test("el índice respeta los permisos por rol", () => {
   assert.ok(cashierIds.includes("finanzas"), "cajero ve Finanzas");
   assert.ok(!cashierIds.includes("entrenador"), "cajero no ve Entrenamiento");
   assert.ok(!cashierIds.includes("equipo.roles"), "cajero no ve Roles");
+
+  const cashierOffIds = buildSearchIndex("cashier", false, CASHIER_PERMISSIONS_OFF).map((e) => e.id);
+  assert.ok(!cashierOffIds.includes("finanzas"), "cajero sin permisos no ve Finanzas en búsqueda");
+  assert.ok(!cashierOffIds.includes("finanzas.gastos"), "cajero sin permiso de gastos no ve Gastos");
+  assert.ok(!cashierOffIds.includes("finanzas.cuentas"), "cajero sin permiso de cuentas no ve Cuentas");
+  assert.ok(!cashierOffIds.includes("finanzas.reportes"), "cajero sin permiso de cierre no ve Reportes");
+
+  const cashierRecIds = buildSearchIndex("cashier", false, { ...CASHIER_PERMISSIONS_OFF, receivables: true }).map((e) => e.id);
+  assert.ok(cashierRecIds.includes("finanzas.cuentas"), "cajero con cuentas por cobrar sí la encuentra");
+  assert.ok(!cashierRecIds.includes("finanzas.gastos"), "sigue sin ver Gastos");
 });
 
 test("en demo (sin sesión) se busca en todo el panel", () => {

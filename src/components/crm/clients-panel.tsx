@@ -1,7 +1,14 @@
 "use client";
-import { accessLabel, formatPlanDate, validityRows } from "@/lib/crm/validity";
+import { formatPlanDate, validityRows } from "@/lib/crm/validity";
+import {
+  computePlanWindow,
+  describeStartPhrase,
+  resolveGymValidity,
+  resolveNextClassStartOn,
+} from "@/lib/crm/validity-calendar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientCategoryPanel } from "@/components/crm/client-category";
 import { AdminEmpty } from "@/components/admin/admin-empty";
@@ -17,6 +24,7 @@ import {
 } from "@/lib/crm/types";
 import { crmActionSchema } from "@/lib/crm/schemas";
 import { ClientCard } from "./client-card";
+import { ClientValidityHub, type ValidityTariff } from "./client-validity-hub";
 import { QrScanner } from "./qr-scanner";
 import { MovementForm } from "@/components/admin/movement-form";
 import { formatMoney } from "@/lib/finance/format-money";
@@ -148,16 +156,7 @@ const QUICK_TARIFFS = [
   { slug: "gimnasio-quincenal", period: "fortnight", buttonLabel: "quincena" },
   { slug: "gimnasio-mensual", period: "month", buttonLabel: "mes" },
 ] as const;
-type QuickTariff = {
-  plan: CrmOptions["plans"][number];
-  /** Importe y moneda canónicos de la tarifa; el cobro exige que coincidan. */
-  amount: number;
-  currency: "NIO" | "USD";
-  buttonLabel: string;
-  isDayPass: boolean;
-  /** Un plan de disciplina es un acceso aparte: no registra entrada de gimnasio. */
-  isClass: boolean;
-};
+type QuickTariff = ValidityTariff;
 function validQuickTariffPrice(plan: CrmOptions["plans"][number]) {
   const price = Number(plan.price_nio);
   return Number.isFinite(price) && price > 0 ? price : null;
@@ -418,8 +417,16 @@ export function ClientsPanel({
   const selectedQuickTariff = gymTariffSelected ?? classSelected;
   const quickTariffArmed = !!selectedQuickTariff;
   /** Arma un cobro con plan y abre su formulario en el módulo de cobro. */
-  function armPlan(tariff: QuickTariff, registerEntry: boolean, stamp: number) {
+  function armPlan(
+    tariff: QuickTariff,
+    registerEntry: boolean,
+    stamp: number,
+    target?: "entrada" | "cobrar",
+  ) {
     if (!detail || detailBusy || detail.client.status !== "active") return;
+    const destination =
+      target ??
+      (tariff.isClass || openModule === "cobrar" ? "cobrar" : "entrada");
     setEntryChargeClientId(detail.client.id);
     setRegisterEntryAfterQuickTariff(registerEntry);
     setQuickTariffPreset(
@@ -441,105 +448,77 @@ export function ClientsPanel({
         : null,
     );
     setEntryFeedback(null);
-    openModuleView(tariff.isClass ? "cobrar" : "entrada");
+    if (openModule !== destination) {
+      openModuleView(destination);
+    }
     requestAnimationFrame(() =>
       document
         .getElementById("cobro")
         ?.scrollIntoView?.({ behavior: "smooth", block: "start" }),
     );
   }
-  /** Tarifa de gimnasio sugerida para renovar: mes si existe, si no la primera. */
-  const renewTariff =
-    quickTariffs.find((tariff) => tariff.plan.slug === "gimnasio-mensual") ??
-    quickTariffs[quickTariffs.length - 1] ??
-    null;
-  /** Panel de vigencias: gimnasio y cada disciplina, con su botón de cobro. */
-  const validityPanel = () => {
+  function clearArmedPlan() {
+    setQuickTariffPreset(null);
+    setClassPreset(null);
+  }
+  const gymValiditySnapshot =
+    detail && options.finance_layout === "bank_accounts_split"
+      ? resolveGymValidity(detail.plan_validity, options.plans)
+      : null;
+  const armedPlanSchedule = (() => {
+    if (!detail || !selectedQuickTariff?.plan.duration_days) return null;
+    if (selectedQuickTariff.isClass && selectedQuickTariff.plan.class_id) {
+      const chain = resolveNextClassStartOn(
+        detail.plan_validity,
+        selectedQuickTariff.plan.class_id,
+      );
+      return {
+        ...computePlanWindow(
+          chain.nextStartOn,
+          selectedQuickTariff.plan.duration_days,
+        ),
+        today: chain.today,
+        chainEndOn: chain.chainEndOn,
+      };
+    }
+    const snap =
+      gymValiditySnapshot ?? resolveGymValidity(detail.plan_validity, options.plans);
+    return {
+      ...computePlanWindow(
+        snap.nextStartOn,
+        selectedQuickTariff.plan.duration_days,
+      ),
+      today: snap.today,
+      chainEndOn: snap.chainEndOn,
+    };
+  })();
+  /** Panel de vigencias: gimnasio y cada disciplina, con tarjetas y calendarios. */
+  const validityPanel = (mode: "overview" | "checkout") => {
     if (!detail || options.finance_layout !== "bank_accounts_split") return null;
-    // Una fila por disciplina: primero las que tienen plan cobrable y luego
-    // las que solo tienen vigencia registrada, para no ocultar ninguna.
-    const registered = detail.plan_validity?.classes ?? [];
-    const classRows = [
-      ...classTariffs.map((tariff) => ({
-        key: tariff.plan.class_id as string,
-        label: tariff.buttonLabel,
-        access: registered.find((row) => row.key === tariff.plan.class_id),
-        tariff: tariff as QuickTariff | null,
-      })),
-      ...registered
-        .filter(
-          (row) => !classTariffs.some((tariff) => tariff.plan.class_id === row.key),
-        )
-        .map((row) => ({
-          key: row.key,
-          label: row.label,
-          access: row as (typeof registered)[number] | undefined,
-          tariff: null,
-        })),
-    ];
-    const rows = [
-      {
-        key: "gym" as string,
-        label: "Gimnasio",
-        access: detail.plan_validity?.gym,
-        tariff: renewTariff,
-      },
-      ...classRows,
-    ];
     return (
-      <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
-        <div>
-          <h3 className="text-lg font-bold text-ink">Vigencias</h3>
-          <p className="text-sm text-fog">
-            Cada acceso se cobra y vence por separado: el gimnasio y cada
-            disciplina con plan configurado. Podés tener varios vigentes a la
-            vez. El «plan asignado» de la ficha es solo una etiqueta y no cobra
-            ni activa nada.
-          </p>
-        </div>
-        <ul className="space-y-2">
-          {rows.map((row) => (
-            <li
-              key={row.key}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/60 p-3"
-            >
-              <div className="min-w-0">
-                <p className="font-semibold text-ink">{row.label}</p>
-                <p
-                  className={`text-sm ${row.access?.state === "active" ? "text-brand-300" : row.access?.state === "expired" ? "text-alert" : "text-fog"}`}
-                >
-                  {row.access ? accessLabel(row.access, "es") : "Sin vigencia registrada"}
-                  {row.access?.expires_on &&
-                    row.access.state !== "none" &&
-                    ` · vence el ${formatPlanDate(row.access.expires_on, "es")}`}
-                </p>
-              </div>
-              {row.tariff ? (
-                <Button
-                  type="button"
-                  variant={row.key === "gym" ? "primary" : "outline"}
-                  size="sm"
-                  className="shrink-0"
-                  disabled={detailBusy || detail.client.status !== "active"}
-                  onClick={() => armPlan(row.tariff!, false, Date.now())}
-                >
-                  Cobrar {row.label} ·{" "}
-                  {formatMoney(row.tariff.amount, "NIO")}
-                </Button>
-              ) : (
-                <p className="text-xs text-fog">
-                  Sin tarifa configurada para este acceso.
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ClientValidityHub
+        key={detail.client.id}
+        mode={mode}
+        clientStatus={detail.client.status}
+        validity={detail.plan_validity}
+        visits={detail.visits}
+        plans={options.plans}
+        gymTariffs={quickTariffs}
+        classTariffs={classTariffs}
+        selectedPlanId={selectedQuickTariff?.plan.id ?? null}
+        disabled={detailBusy}
+        onSelectTariff={(tariff) => armPlan(tariff, false, Date.now(), "cobrar")}
+        onOpenCalendars={
+          mode === "overview" ? () => openModuleView("cobrar") : undefined
+        }
+      />
     );
   };
   function select(id: string, token: string | null = null) {
     setEntryFeedback(null);
     setQuickTariffPreset(null);
+    setClassPreset(null);
+    setShowScanner(false);
     setRegisterEntryAfterQuickTariff(true);
     // Continúa el recorrido iniciado: venta abre cobro; recepción abre entrada.
     // Si hay un intento sin confirmar, se conserva por encima del flujo nuevo.
@@ -646,21 +625,37 @@ export function ClientsPanel({
       <div id="cobro" className="scroll-mt-24 space-y-3">
         {quickTariffArmed && selectedQuickTariff && (
           <div className="space-y-3 rounded-xl border border-brand/50 bg-brand/10 p-4 text-sm">
-            <p>
-              <strong>
-                {selectedQuickTariff.plan.name_es} listo para cobrar.
-              </strong>{" "}
-              El monto de{" "}
-              {formatMoney(selectedQuickTariff.amount, "NIO")}{" "}
-              y el concepto ya están cargados; elegí método, cuenta y tasa como
-              siempre.{" "}
-              {selectedQuickTariff.isClass
-                ? `${selectedQuickTariff.buttonLabel} se cobra solo, sin productos, y crea una vigencia aparte de la del gimnasio.`
-                : "También podés agregar productos con stock al mismo total antes de confirmar."}
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="min-w-0 flex-1">
+                <strong>
+                  {selectedQuickTariff.plan.name_es} listo para cobrar.
+                </strong>{" "}
+                El monto de{" "}
+                {formatMoney(selectedQuickTariff.amount, "NIO")}{" "}
+                y el concepto ya están cargados; elegí método, cuenta y tasa como
+                siempre.{" "}
+                {selectedQuickTariff.isClass
+                  ? `${selectedQuickTariff.buttonLabel} se cobra solo, sin productos, y crea una vigencia aparte de la del gimnasio.`
+                  : "También podés agregar productos con stock al mismo total antes de confirmar."}
+              </p>
+              {openModule === "cobrar" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={detailBusy}
+                  onClick={clearArmedPlan}
+                  className="shrink-0"
+                >
+                  Quitar selección
+                </Button>
+              )}
+            </div>
             <p className="text-fog">
-              {selectedQuickTariff.plan.duration_days
-                ? `Al confirmarse, activa o renueva la vigencia del plan: ${selectedQuickTariff.plan.duration_days} ${selectedQuickTariff.plan.duration_days === 1 ? "día" : "días"} contando este pago como día 1.`
+              {selectedQuickTariff.plan.duration_days && armedPlanSchedule
+                ? armedPlanSchedule.chainEndOn
+                  ? `Al confirmarse, activa o renueva la vigencia del plan: ${selectedQuickTariff.plan.duration_days} ${selectedQuickTariff.plan.duration_days === 1 ? "día" : "días"}. Como ya tiene vigencia hasta el ${formatPlanDate(armedPlanSchedule.chainEndOn, "es")}, contará a partir de ${describeStartPhrase(armedPlanSchedule.startsOn, armedPlanSchedule.today)} hasta el ${formatPlanDate(armedPlanSchedule.expiresOn, "es")}.`
+                  : `Al confirmarse, activa o renueva la vigencia del plan: ${selectedQuickTariff.plan.duration_days} ${selectedQuickTariff.plan.duration_days === 1 ? "día" : "días"}, desde ${describeStartPhrase(armedPlanSchedule.startsOn, armedPlanSchedule.today)} hasta el ${formatPlanDate(armedPlanSchedule.expiresOn, "es")}.`
                 : "Este plan no tiene una duración definida: el cobro solo registra el pago y no crea vigencia."}
             </p>
             {!selectedQuickTariff.isClass && (
@@ -873,13 +868,15 @@ export function ClientsPanel({
       {!focusDetail && (
         <>
       <section className="rounded-2xl border border-line bg-card p-5 space-y-4">
-        <h2 className="text-xl font-bold">Buscar por nombre · sin QR</h2>
-        <p className="text-sm text-fog">
-          Escribí parte del nombre, tocá Buscar y después elegí la tarjeta del
-          cliente. También sirve teléfono o número.
-        </p>
+        <div>
+          <h2 className="text-xl font-bold">Buscar cliente</h2>
+          <p className="mt-1 text-sm text-fog">
+            Escribí parte del nombre, teléfono o número, o tocá Escanear QR para
+            abrir la ficha directo. No hace falta carnet para buscar por nombre.
+          </p>
+        </div>
         <form
-          className="grid gap-3 sm:grid-cols-[1fr_auto_auto]"
+          className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]"
           onSubmit={(e) => {
             e.preventDefault();
             setQuery(search.trim());
@@ -887,16 +884,35 @@ export function ClientsPanel({
             setRevision((n) => n + 1);
           }}
         >
-          <Field label="Nombre, teléfono o número de cliente">
-            <input
-              ref={searchInput}
-              className={input}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              maxLength={120}
-              placeholder="Escribí el nombre del cliente…"
-            />
-          </Field>
+          <div className="space-y-1 text-sm text-fog">
+            <label htmlFor="crm-client-search" className="block">
+              Nombre, teléfono o número de cliente
+            </label>
+            <div className="flex items-stretch gap-2">
+              <input
+                id="crm-client-search"
+                ref={searchInput}
+                className={`${input} min-w-0 flex-1`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                maxLength={120}
+                placeholder="Escribí el nombre del cliente…"
+              />
+              <Button
+                type="button"
+                variant={showScanner ? "primary" : "outline"}
+                disabled={isDemo || busy}
+                aria-expanded={showScanner}
+                aria-controls="crm-qr-scanner-panel"
+                aria-label={showScanner ? "Cerrar escáner QR" : "Escanear QR"}
+                onClick={() => setShowScanner((v) => !v)}
+                className="shrink-0 rounded-lg px-3.5 sm:px-4"
+              >
+                <QrCode className="size-4 shrink-0" aria-hidden="true" />
+                <span>{showScanner ? "Cerrar QR" : "Escanear QR"}</span>
+              </Button>
+            </div>
+          </div>
           <Field label="Categoría o etiqueta">
             <select
               className={input}
@@ -927,6 +943,19 @@ export function ClientsPanel({
             Buscar
           </Button>
         </form>
+        {showScanner && !isDemo && (
+          <div id="crm-qr-scanner-panel">
+            <QrScanner
+              key={busy ? "locked" : "ready"}
+              onRead={scan}
+              disabled={busy}
+              onManual={() => {
+                setShowScanner(false);
+                searchInput.current?.focus();
+              }}
+            />
+          </div>
+        )}
         {directoryResource.error && (
           <div
             role="alert"
@@ -1049,31 +1078,6 @@ export function ClientsPanel({
           </Button>
         </div>
       </section>
-      <div className="rounded-2xl border border-line bg-card p-4 space-y-3">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={isDemo || busy}
-          aria-expanded={showScanner}
-          onClick={() => setShowScanner((v) => !v)}
-        >
-          {showScanner ? "Cerrar escáner QR" : "Usar QR o lector (opcional)"}
-        </Button>
-        <p className="text-xs text-fog">
-          No hace falta carnet ni celular para buscar por nombre.
-        </p>
-        {showScanner && !isDemo && (
-          <QrScanner
-            key={busy ? "locked" : "ready"}
-            onRead={scan}
-            disabled={busy}
-            onManual={() => {
-              setShowScanner(false);
-              searchInput.current?.focus();
-            }}
-          />
-        )}
-      </div>
       <div className="flex flex-wrap gap-3">
         <Button
           variant="outline"
@@ -1318,12 +1322,45 @@ export function ClientsPanel({
                 </Button>
               </div>
               <div className="space-y-3">
-                <h2 className="text-lg font-bold text-ink">
-                  #{detail.client.client_number} · {detail.client.full_name}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-ink">
+                    #{detail.client.client_number} · {detail.client.full_name}
+                  </h2>
+                  {openModule === "cobrar" && (
+                    <>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                          enteredToday
+                            ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200"
+                            : "border-line bg-card text-fog"
+                        }`}
+                      >
+                        {enteredToday ? "Ya entró hoy" : "Sin entrada hoy"}
+                      </span>
+                      {headerDebt && headerDebt.debt_nio > 0 && (
+                        <span className="rounded-full border border-alert/50 px-2.5 py-0.5 text-xs text-alert">
+                          Debe C$ {headerDebt.debt_nio.toFixed(2)}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                {openModule === "cobrar" && detail.client.status !== "active" && (
+                  <p className="rounded-xl border border-alert/50 bg-alert/10 px-3.5 py-2 text-xs text-alert">
+                    Ficha{" "}
+                    {detail.client.status === "frozen"
+                      ? "congelada"
+                      : "cancelada"}
+                    : revisá el estado antes de cobrar un plan.
+                  </p>
+                )}
                 {pendingBanner}
                 <h3 className="text-base font-semibold text-brand-300">
-                  {openModule ? MODULE_INFO[openModule].title : ""}
+                  {openModule === "cobrar"
+                    ? "Vigencias y cobro"
+                    : openModule
+                      ? MODULE_INFO[openModule].title
+                      : ""}
                 </h3>
               </div>
             </>
@@ -1377,8 +1414,16 @@ export function ClientsPanel({
             </div>
           )}
           {openModule === "cobrar" && (
-            <div className="space-y-4">
-            {validityPanel()}
+            <div className="space-y-5">
+            {validityPanel("checkout")}
+            {entryFeedback?.clientId === detail.client.id && (
+              <p
+                role={entryFeedback.failed ? "alert" : "status"}
+                className={`rounded-xl border p-4 text-sm ${entryFeedback.failed ? "border-alert/50 text-alert" : "border-brand/40 text-brand-300"}`}
+              >
+                {entryFeedback.message}
+              </p>
+            )}
             {paymentBlock()}
             </div>
           )}
@@ -1529,7 +1574,7 @@ export function ClientsPanel({
           )}
           {openModule === null && (
             <>
-              {validityPanel()}
+              {validityPanel("overview")}
               <div className="space-y-3">
                 <ModuleCard
                   module="entrada"

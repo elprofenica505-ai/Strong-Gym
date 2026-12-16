@@ -169,6 +169,8 @@ const failures: Record<string, string> = {
   INVALID_ACCOUNT: "Elegí una cuenta activa de la misma moneda.",
   INVALID_METHOD: "El método no está habilitado para esta moneda.",
   FINANCE_REVIEW_REQUIRED: "La cuenta financiera no está habilitada para registrar esta operación. No se registró nada.",
+  CASH_SHIFT_REQUIRED: "Primero tenés que iniciar tu turno de caja antes de registrar una venta. No se guardó nada.",
+  CASH_SHIFT_OTHER_USER: "Hay un turno abierto por otra persona. Debe cerrarse antes de abrir el tuyo y vender.",
 };
 /** Mensaje en español para un código de la base de datos. Nunca muestra detalles técnicos. */
 export function productFailureMessage(code: string | undefined): string {

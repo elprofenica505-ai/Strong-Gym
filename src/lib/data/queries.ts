@@ -916,10 +916,12 @@ export interface CashSummary {
     openedAt: string;
     openingAmount: number;
     openingAmountUsd?: number;
+    openedById?: string | null;
+    openedByName?: string | null;
   } | null;
 }
 
-export async function getCashSummary(): Promise<CashSummary> {
+const loadCashSummary = cache(async (): Promise<CashSummary> => {
   const supabase = await getSupabaseServerClient();
   if (!supabase) {
     if (!DEMO_MODE)
@@ -1003,6 +1005,10 @@ export async function getCashSummary(): Promise<CashSummary> {
         }
       : null,
   };
+});
+
+export async function getCashSummary(): Promise<CashSummary> {
+  return loadCashSummary();
 }
 
 /**

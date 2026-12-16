@@ -126,6 +126,16 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
     });
     setAccionId(null);
     if (err) {
+      if (err.message?.includes("CASH_SHIFT_REQUIRED")) {
+        setError("Primero tenés que iniciar tu turno de caja antes de confirmar esta venta.");
+        cargar();
+        return;
+      }
+      if (err.message?.includes("CASH_SHIFT_OTHER_USER")) {
+        setError("Hay un turno abierto por otra persona. Debe cerrarse antes de confirmar ventas.");
+        cargar();
+        return;
+      }
       // Mostrar el error real de Supabase (code + message) para diagnosticar
       // por qué no aplica la confirmación, en vez de un mensaje genérico.
       console.error("[ventas] confirmar falló", orden.public_id, err);

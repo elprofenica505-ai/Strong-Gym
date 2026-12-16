@@ -327,6 +327,10 @@ interface Props {
    * aprobación y el botón para aprobarlas (suma la plata a Caja fuerte).
    */
   canApprove?: boolean;
+  /** Módulo a abrir al entrar (por ejemplo desde `?vista=turno` o `?vista=movimientos`). */
+  initialModule?: CashModule | null;
+  /** `true` para rol Cajero: ajusta los títulos a los movimientos del turno abierto. */
+  isCashier?: boolean;
 }
 
 export function CashPanel({
@@ -343,9 +347,11 @@ export function CashPanel({
   voids = [],
   canPrefillExpected = false,
   canApprove = false,
+  initialModule = null,
+  isCashier = false,
 }: Props) {
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
-  const [openModule, setOpenModule] = useState<CashModule | null>(null);
+  const [openModule, setOpenModule] = useState<CashModule | null>(initialModule);
   const [movementView, setMovementView] =
     useState<MovementView>("movimientos");
   const [movementSearch, setMovementSearch] = useState("");
@@ -556,15 +562,15 @@ export function CashPanel({
         <div>
           <span className="eyebrow">
             <span className="h-px w-6 bg-brand" aria-hidden="true" />
-            Fase 1 · Contabilidad
+            {permissions.monthlyResult || permissions.charts ? "Fase 1 · Contabilidad" : "Operación · Caja"}
           </span>
           <h1 className="display-xl mt-3 text-[1.75rem] sm:text-[2.5rem]">
             Caja y cuentas
           </h1>
           <p className="mt-2 max-w-xl text-[0.875rem] leading-relaxed text-fog">
-            Ingresos, egresos, cuentas por cobrar y métodos de pago del
-            gimnasio. Las conversiones deben usar la tasa guardada en cada
-            movimiento, no una tasa fija.
+            {permissions.expenses || permissions.receivables || permissions.monthlyResult
+              ? "Ingresos, egresos, cuentas por cobrar y métodos de pago del gimnasio. Las conversiones deben usar la tasa guardada en cada movimiento, no una tasa fija."
+              : "Turnos, arqueos y movimientos permitidos de tu caja. Las vistas financieras extra se habilitan desde administración."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -652,13 +658,15 @@ export function CashPanel({
           trend="up"
           tone="income"
         />
-        <Kpi
-          label="Egresos hoy"
-          value={formatMoney(summary.expenseToday)}
-          Icon={Receipt}
-          trend="down"
-          tone="expense"
-        />
+        {permissions.expenses ? (
+          <Kpi
+            label="Egresos hoy"
+            value={formatMoney(summary.expenseToday)}
+            Icon={Receipt}
+            trend="down"
+            tone="expense"
+          />
+        ) : null}
         {permissions.monthlyResult ? (
           <Kpi
             label="Resultado del mes · NIO"
@@ -716,7 +724,7 @@ export function CashPanel({
             onClick={() => setOpenModule("movimientos")}
           />
           <ModuleAction
-            title="Cuentas y saldos"
+            title={permissions.accountBalances ? "Cuentas y saldos" : "Cuentas activas"}
             hint={`${accounts.length} cuentas activas`}
             Icon={CreditCard}
             onClick={() => setOpenModule("cuentas")}
@@ -777,10 +785,12 @@ export function CashPanel({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[1.0625rem] font-semibold text-ink">
-              Movimientos recientes
+              {isCashier ? "Movimientos de este turno" : "Movimientos recientes"}
             </h2>
             <p className="mt-1 text-[0.75rem] text-fog">
-              Los últimos cargados, en su moneda original.
+              {isCashier
+                ? "Sólo se muestran los cobros y movimientos de tu turno abierto, en su moneda original."
+                : "Los últimos cargados, en su moneda original."}
             </p>
           </div>
           <button

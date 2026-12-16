@@ -111,6 +111,8 @@ jobs:
       # de cuadrar y nadie se entera hasta que falta en el bolsillo.
       - name: Probar apertura, arqueo y cierre de caja (PGlite)
         run: npm run test:caja:arqueo
+      - name: Turno obligatorio y aislamiento de caja (SQL)
+        run: npm run test:caja:turno
 
       - name: Probar roles, entrenadores y cierre de caja (PGlite)
         run: npm run test:roles

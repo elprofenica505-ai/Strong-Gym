@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   CheckCircle2,
@@ -117,6 +118,7 @@ export function CashSessionPanel({
    */
   canApprove?: boolean;
 }) {
+  const router = useRouter();
   const [state, setState] = useState<CashState | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -231,6 +233,7 @@ export function CashSessionPanel({
     setNoticeTone("ok");
     setNotice("Caja abierta. Ahora todo cobro y gasto de efectivo se suma o se resta solo.");
     refresh();
+    router.refresh();
   }
 
   const openSession = state?.open ?? null;
@@ -280,6 +283,7 @@ export function CashSessionPanel({
       setNotice(closeSavedWithDifference({ nio: check.differenceNio }));
     }
     refresh();
+    router.refresh();
   }
 
   async function handleApprove(sessionId: string) {

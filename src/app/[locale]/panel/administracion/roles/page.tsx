@@ -3,10 +3,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { isAdminRole } from "@/lib/auth/current-user";
+import { CashierPermissionsToggles } from "@/components/admin/cashier-permissions-toggles";
 import { RolesManager } from "@/components/admin/roles-manager";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { readData } from "@/lib/data/read-result";
-import { getCurrentUser, getProfilesForRoles, getRoleChanges, getStaffAudit, getStaffMembers } from "@/lib/data/queries";
+import {
+  getCashierPermissionsAdmin,
+  getCurrentUser,
+  getProfilesForRoles,
+  getRoleChanges,
+  getStaffAudit,
+  getStaffMembers,
+} from "@/lib/data/queries";
 import { StaffAuditList } from "@/components/admin/staff-audit-list";
 import { staffAuditItems } from "@/lib/admin/staff";
 import { StaffManager } from "@/components/admin/staff-manager";
@@ -39,10 +47,15 @@ export default async function RolesPage({
     redirect(`/${locale}/panel`);
   }
 
-  const result = DEMO_MODE ? null : await readData(() => getProfilesForRoles());
-  const audit = DEMO_MODE ? null : await readData(() => getRoleChanges());
-  const staff = DEMO_MODE ? null : await readData(() => getStaffMembers());
-  const staffLog = DEMO_MODE ? null : await readData(() => getStaffAudit());
+  const [result, cashierPermissions, audit, staff, staffLog] = DEMO_MODE
+    ? [null, null, null, null, null]
+    : await Promise.all([
+        readData(() => getProfilesForRoles()),
+        readData(() => getCashierPermissionsAdmin()),
+        readData(() => getRoleChanges()),
+        readData(() => getStaffMembers()),
+        readData(() => getStaffAudit()),
+      ]);
   const names = new Map((result && result.ok ? result.data : []).map((p) => [p.id, p.fullName] as const));
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleString("es-NI", { timeZone: "America/Managua", dateStyle: "short", timeStyle: "short" });
@@ -61,7 +74,7 @@ export default async function RolesPage({
           <SectionHeading
             eyebrow="Administración · Personal"
             title="Personal y roles"
-            subtitle="Asigná caja, entrenador o administrador. Cada cambio queda registrado."
+            subtitle="Asigná caja, entrenador o administrador y definí qué puede ver caja. Cada cambio queda registrado."
           />
         </div>
       </section>
@@ -75,6 +88,15 @@ export default async function RolesPage({
             <DataUnavailable locale={locale} code={result.code} />
           ) : result && result.ok ? (
             <RolesManager profiles={result.data} currentUserId={user?.id ?? ""} />
+          ) : null}
+          {!DEMO_MODE ? (
+            <section id="permisos-caja" aria-label="Permisos de caja" className="mt-10 scroll-mt-24">
+              {cashierPermissions && cashierPermissions.ok ? (
+                <CashierPermissionsToggles initialPermissions={cashierPermissions.data} />
+              ) : cashierPermissions && !cashierPermissions.ok ? (
+                <DataUnavailable locale={locale} code={cashierPermissions.code} />
+              ) : null}
+            </section>
           ) : null}
           {!DEMO_MODE && result && result.ok && staff && staff.ok ? (
             <StaffManager staff={staff.data} people={result.data} currentUserId={user?.id ?? ""} />

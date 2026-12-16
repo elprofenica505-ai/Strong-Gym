@@ -1,4 +1,5 @@
 import { visibleModules, type PanelRole } from "./modules.ts";
+import type { CashierPermissions } from "../finance/cashier-permissions.ts";
 
 /** Entrada del buscador del panel: una sección o subsección navegable. */
 export interface SearchEntry {
@@ -41,7 +42,7 @@ const SYNONYMS: Record<string, string> = {
   catalogo: "productos stock existencias",
   compras: "reposicion proveedor existencias",
   equipo: "personal usuarios roles entrenadores asignaciones",
-  roles: "usuarios permisos empleados",
+  roles: "usuarios permisos empleados cajero caja interruptores",
   entrenadores: "solicitudes accesos pedidos coaches",
   asignaciones: "coaches profesores instructores clientes",
   configuracion: "configuración ajustes gimnasio",
@@ -69,9 +70,13 @@ export function normalizeSearch(value: string): string {
  * Índice plano de destinos del panel para la paleta de búsqueda. Se construye
  * desde `visibleModules`, así que respeta los permisos por rol.
  */
-export function buildSearchIndex(role: PanelRole, demo = false): SearchEntry[] {
+export function buildSearchIndex(
+  role: PanelRole,
+  demo = false,
+  cashierPermissions?: CashierPermissions | null,
+): SearchEntry[] {
   const entries: SearchEntry[] = [];
-  for (const mod of visibleModules(role, demo)) {
+  for (const mod of visibleModules(role, demo, cashierPermissions)) {
     entries.push({
       id: mod.id,
       label: mod.label,

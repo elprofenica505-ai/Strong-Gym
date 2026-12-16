@@ -4,12 +4,10 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { isAdminRole } from "@/lib/auth/current-user";
 import { TrainerAccessManager } from "@/components/admin/trainer-access-manager";
-import { CashierPermissionsToggles } from "@/components/admin/cashier-permissions-toggles";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { readData } from "@/lib/data/read-result";
 import {
   getAssignableClients,
-  getCashierPermissionsAdmin,
   getCurrentUser,
   getProfilesForRoles,
   getTrainerAccessAdmin,
@@ -42,7 +40,6 @@ export default async function EntrenadoresAccesoPage({
   }
 
   const result = DEMO_MODE ? null : await readData(() => getTrainerAccessAdmin());
-  const cashierPermissions = DEMO_MODE ? null : await readData(() => getCashierPermissionsAdmin());
   const staffResult = DEMO_MODE ? null : await readData(() => getProfilesForRoles());
   const trainers =
     staffResult && staffResult.ok
@@ -81,21 +78,24 @@ export default async function EntrenadoresAccesoPage({
             <DataUnavailable locale={locale} code={result.code} />
           ) : result && result.ok ? (
             <div className="flex flex-col gap-10">
-              <section aria-labelledby="permisos-caja">
-                <div className="mb-4">
-                  <h2 id="permisos-caja" className="text-[1.0625rem] font-semibold text-ink">
+              <section
+                aria-labelledby="permisos-caja"
+                className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <h2 id="permisos-caja" className="text-[1rem] font-semibold text-ink">
                     Permisos de caja
                   </h2>
-                  <p className="text-[0.875rem] leading-relaxed text-fog">
-                    Qué ve y qué hace el cajero. Administración no depende de estos
-                    interruptores.
+                  <p className="mt-1 text-[0.8125rem] leading-relaxed text-fog">
+                    Los 7 interruptores de caja ahora se administran junto con los roles en Personal y roles.
                   </p>
                 </div>
-                {cashierPermissions && cashierPermissions.ok ? (
-                  <CashierPermissionsToggles initialPermissions={cashierPermissions.data} />
-                ) : cashierPermissions && !cashierPermissions.ok ? (
-                  <DataUnavailable locale={locale} code={cashierPermissions.code} />
-                ) : null}
+                <Link
+                  href={`/${locale}/panel/administracion/roles#permisos-caja`}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/10 px-4 text-[0.8125rem] font-semibold text-brand-300 transition-colors hover:border-brand hover:bg-brand/15"
+                >
+                  Abrir en Personal y roles →
+                </Link>
               </section>
               <section aria-labelledby="accesos-entrenadores">
                 <div className="mb-4">

@@ -1,3 +1,5 @@
+import type { CashierPermissions } from "../finance/cashier-permissions.ts";
+
 /**
  * Mapa único del panel: define qué tarea vive en cada módulo y qué roles
  * pueden descubrirla. Las rutas y las páginas siguen aplicando sus propios
@@ -191,23 +193,87 @@ export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   return "none";
 }
 
-export function visibleModules(role: PanelRole, demo = false): PanelModule[] {
+function filterCashierModule(
+  module: PanelModule,
+  permissions: CashierPermissions,
+): PanelModule | null {
+  if (module.id === "finanzas") {
+    const children = module.children
+      .filter((child) => {
+        if (child.adminOnly) return false;
+        if (child.id === "cuentas") return permissions.receivables;
+        if (child.id === "gastos") return permissions.expenses;
+        if (child.id === "reportes") return permissions.dailyClose;
+        return true;
+      })
+      .map((child) => (child.id === "reportes" ? { ...child, label: "Cierre del día" } : child));
+    if (children.length === 0 && !permissions.monthlyResult && !permissions.charts) {
+      return null;
+    }
+    return { ...module, children };
+  }
+  return {
+    ...module,
+    children: module.children.filter((child) => !child.adminOnly),
+  };
+}
+
+/** Orden operativo para el rol Cajero: prioriza cobro, caja y atención al cliente. */
+const CASHIER_MODULE_ORDER = [
+  "inicio",
+  "ventas",
+  "caja",
+  "clientes",
+  "inventario",
+  "clases",
+  "finanzas",
+] as const;
+
+function sortCashierModules(modules: PanelModule[]): PanelModule[] {
+  const rank = (id: string) => {
+    const idx = (CASHIER_MODULE_ORDER as readonly string[]).indexOf(id);
+    return idx === -1 ? CASHIER_MODULE_ORDER.length : idx;
+  };
+  return [...modules].sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+export function visibleModules(
+  role: PanelRole,
+  demo = false,
+  cashierPermissions?: CashierPermissions | null,
+): PanelModule[] {
   const access = panelAccess(role, demo);
   if (access === "none") return [];
   if (access === "trainer") return PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] }));
   const isAdmin = access === "all";
-  return PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) => ({
+  if (!isAdmin && cashierPermissions) {
+    return sortCashierModules(
+      PANEL_MODULES.filter((module) => !module.trainerOnly && !module.adminOnly)
+        .map((module) => filterCashierModule(module, cashierPermissions))
+        .filter((module): module is PanelModule => module !== null),
+    );
+  }
+  const list = PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) => ({
     ...module,
     children: module.children.filter((child) => isAdmin || !child.adminOnly),
   }));
+  return isAdmin ? list : sortCashierModules(list);
 }
 
 export const BOTTOM_NAV_IDS = ["inicio", "clientes", "ventas", "caja"] as const;
+/** En el rol cajero, clases e inventario siguen en el menú lateral y en Inicio para dejar limpia la barra inferior. */
+export const CASHIER_SECONDARY_NAV_IDS = ["clases", "inventario"] as const;
+
 export function bottomNavTabs(modules: PanelModule[]): PanelModule[] {
   return modules.filter((module) => (BOTTOM_NAV_IDS as readonly string[]).includes(module.id));
 }
-export function bottomNavRest(modules: PanelModule[]): PanelModule[] {
-  return modules.filter((module) => !(BOTTOM_NAV_IDS as readonly string[]).includes(module.id));
+export function bottomNavRest(modules: PanelModule[], role?: PanelRole): PanelModule[] {
+  const hiddenForCashier = role === "cashier" ? (CASHIER_SECONDARY_NAV_IDS as readonly string[]) : [];
+  return modules.filter(
+    (module) =>
+      !(BOTTOM_NAV_IDS as readonly string[]).includes(module.id) &&
+      !hiddenForCashier.includes(module.id),
+  );
 }
 
 /** La ruta más específica gana; los query params apuntan a pestañas internas. */

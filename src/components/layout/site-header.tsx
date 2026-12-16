@@ -7,6 +7,8 @@ import { isOpenAt } from "@/config/site";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { useApp } from "@/components/providers/app-provider";
 import { ButtonLink } from "@/components/ui/button";
+import { roleLabel } from "@/lib/auth/current-user";
+import { DEMO_MODE } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "./language-switcher";
 import { Logo } from "./logo";
@@ -36,9 +38,10 @@ export function SiteHeader({
   showSearch?: boolean;
 }) {
   const { dict, locale } = useDictionary();
-  const { user } = useApp();
+  const { user, isDemo } = useApp();
   // El personal no reserva clases: no se muestra el botón de reserva en el encabezado.
   const staff = user?.role === "admin" || user?.role === "superadmin" || user?.role === "cashier" || user?.role === "trainer";
+  const cashierInPanel = showSearch && !isDemo && !DEMO_MODE && user?.role === "cashier";
   const [scrolled, setScrolled] = useState(false);
   const [progress, setProgress] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -84,7 +87,7 @@ export function SiteHeader({
       className={cn(
         "sticky top-0 z-40 border-b bg-paper/95 backdrop-blur-xl transition-all duration-300",
         scrolled
-          ? "border-brand/30 shadow-[0_10px_30px_-24px_rgba(216,26,34,0.55)]"
+          ? "border-brand/30 shadow-[0_10px_30px_-24px_color-mix(in_srgb,var(--color-brand)_55%,transparent)]"
           : "border-line-soft",
       )}
     >
@@ -146,6 +149,13 @@ export function SiteHeader({
                   aria-hidden="true"
                 />
                 {abierto ? dict.contact.openNow : dict.contact.closedNow}
+              </span>
+            ) : null}
+
+            {cashierInPanel ? (
+              <span className="hidden items-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft px-3 py-1.5 text-[0.6875rem] font-bold tracking-[0.1em] text-brand-300 uppercase sm:inline-flex">
+                <span className="size-1.5 rounded-full bg-[#d81a22]" aria-hidden="true" />
+                {roleLabel(user.role, locale)}
               </span>
             ) : null}
 
