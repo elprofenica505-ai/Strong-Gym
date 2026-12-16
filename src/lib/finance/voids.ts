@@ -81,6 +81,10 @@ export const VOID_MESSAGES: Record<string, string> = {
   // FIN-04: el arqueo firmado no se reescribe desde una anulación.
   CASH_SESSION_CLOSED:
     "Ese cobro en efectivo quedó dentro de una caja que ya se cerró con su arqueo, así que no se anula. Registrá un movimiento nuevo que corrija la diferencia, o pedile a administración que revise el turno.",
+  CASH_SHIFT_REQUIRED:
+    "Necesitás tener tu turno de caja abierto para anular un movimiento de este turno.",
+  CASH_SHIFT_OTHER_USER:
+    "Hay un turno abierto por otra persona. No podés anular movimientos de otro turno.",
   NOT_ALLOWED: "Este movimiento no se puede anular con tu rol.",
   INVALID_REASON: "Contá en pocas palabras por qué se anula (entre 5 y 300 caracteres).",
   REQUEST_CONFLICT:

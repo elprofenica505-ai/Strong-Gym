@@ -37,7 +37,7 @@ test("superadmin tiene la misma estructura administrativa; trainer sigue separad
 
 test("cajero encuentra atención, ventas, caja e inventario pero no administración", () => {
   const modules = visibleModules("cashier");
-  assert.deepEqual(ids(modules), ["inicio", "clientes", "ventas", "caja", "finanzas", "clases", "inventario"]);
+  assert.deepEqual(ids(modules), ["inicio", "ventas", "caja", "clientes", "inventario", "clases", "finanzas"]);
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso"]);
   assert.deepEqual(childIds(modules, "ventas"), ["presencial", "productos", "online", "prospectos", "mensajes", "arm"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "reportes"]);
@@ -78,15 +78,15 @@ test("barra inferior mantiene cuatro accesos diarios y Más para administración
   assert.deepEqual(bottomNavRest(admin).map((module) => module.id), ["finanzas", "clases", "inventario", "equipo", "configuracion", "ayuda"]);
 
   const cashier = visibleModules("cashier");
-  assert.deepEqual(bottomNavTabs(cashier).map((module) => module.id), ["inicio", "clientes", "ventas", "caja"]);
-  assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["finanzas", "clases", "inventario"]);
+  assert.deepEqual(bottomNavTabs(cashier).map((module) => module.id), ["inicio", "ventas", "caja", "clientes"]);
+  assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["inventario", "clases", "finanzas"]);
   assert.deepEqual(bottomNavTabs(visibleModules("trainer")), []);
   assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador"]);
 });
 
 test("cajero filtra Finanzas y sus submódulos según los 7 permisos activos", () => {
   const allOff = visibleModules("cashier", false, CASHIER_PERMISSIONS_OFF);
-  assert.deepEqual(ids(allOff), ["inicio", "clientes", "ventas", "caja", "clases", "inventario"]);
+  assert.deepEqual(ids(allOff), ["inicio", "ventas", "caja", "clientes", "inventario", "clases"]);
   assert.equal(allOff.some((m) => m.id === "finanzas"), false);
   assert.deepEqual(bottomNavRest(allOff, "cashier"), []);
 

@@ -327,6 +327,10 @@ interface Props {
    * aprobación y el botón para aprobarlas (suma la plata a Caja fuerte).
    */
   canApprove?: boolean;
+  /** Módulo a abrir al entrar (por ejemplo desde `?vista=turno` o `?vista=movimientos`). */
+  initialModule?: CashModule | null;
+  /** `true` para rol Cajero: ajusta los títulos a los movimientos del turno abierto. */
+  isCashier?: boolean;
 }
 
 export function CashPanel({
@@ -343,9 +347,11 @@ export function CashPanel({
   voids = [],
   canPrefillExpected = false,
   canApprove = false,
+  initialModule = null,
+  isCashier = false,
 }: Props) {
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
-  const [openModule, setOpenModule] = useState<CashModule | null>(null);
+  const [openModule, setOpenModule] = useState<CashModule | null>(initialModule);
   const [movementView, setMovementView] =
     useState<MovementView>("movimientos");
   const [movementSearch, setMovementSearch] = useState("");
@@ -779,10 +785,12 @@ export function CashPanel({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[1.0625rem] font-semibold text-ink">
-              Movimientos recientes
+              {isCashier ? "Movimientos de este turno" : "Movimientos recientes"}
             </h2>
             <p className="mt-1 text-[0.75rem] text-fog">
-              Los últimos cargados, en su moneda original.
+              {isCashier
+                ? "Sólo se muestran los cobros y movimientos de tu turno abierto, en su moneda original."
+                : "Los últimos cargados, en su moneda original."}
             </p>
           </div>
           <button

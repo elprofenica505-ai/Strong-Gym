@@ -55,11 +55,11 @@ const allOffCashierPermissions = {
   dailyClose: false, monthlyResult: false, charts: false, accountBalances: false, expenses: false, receivables: false, void: false,
 };
 
-function context(user, { cashierPermissions = defaultCashierPermissions, summary = {} } = {}) {
+function context(user, { cashierPermissions = defaultCashierPermissions, summary = {}, recentTransactions = [] } = {}) {
   const cashSummary = {
     incomeToday: 0, expenseToday: 0, netToday: 0, txToday: 0,
     incomeMonth: 0, expenseMonth: 0, netMonth: 0, txMonth: 0,
-    pendingInvoices: null, ...summary,
+    pendingInvoices: null, openRegister: null, ...summary,
   };
   return {
     "@/components/providers/dictionary-provider": dictionary,
@@ -77,7 +77,9 @@ function context(user, { cashierPermissions = defaultCashierPermissions, summary
       export const getCashierPermissionsAdmin = async () => (${JSON.stringify(cashierPermissions)});
       export const getCashSummary = async () => (${JSON.stringify(cashSummary)});
       export const getDailyCash = async () => [];
-      export const getMonthlyPnl = async () => []; export const getTrainerAccessAdmin = async () => ({ enabled: false, requests: [] });
+      export const getMonthlyPnl = async () => [];
+      export const getRecentTransactions = async () => (${JSON.stringify(recentTransactions)});
+      export const getTrainerAccessAdmin = async () => ({ enabled: false, requests: [] });
       export const getProfilesForRoles = async () => [];
       export const getRoleChanges = async () => [];
       export const getStaffMembers = async () => [];
@@ -147,18 +149,108 @@ test("render real ventas: separa venta presencial, mostrador, pedidos online y s
   assert.ok(inPerson.includes("href=\"/es/panel/clientes?intent=checkin\""));
 });
 
-test("render real cashier sin permisos extra: Mostrador de turno limpio, etiqueta Cajero y barra de 4 tabs", async () => {
-  const load = loader(context({ ...baseUser, fullName: "Conexia X", role: "cashier" }, { cashierPermissions: allOffCashierPermissions }));
+test("render real cashier sin turno abierto: muestra sólo bienvenida neón, reloj e Iniciar turno", async () => {
+  const load = loader(context({ ...baseUser, fullName: "Sofía López", role: "cashier" }, { cashierPermissions: allOffCashierPermissions }));
+  const { default: Page } = await load("app/[locale]/panel/page.tsx");
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
+  assert.ok(html.includes("Bienvenida"));
+  assert.ok(html.includes("Sofía"));
+  assert.ok(html.includes("Iniciar turno"));
+  assert.ok(html.includes("Managua, Nicaragua"));
+  assert.ok(html.includes("/images/cashier-dashboard-hero.jpg"));
+  assert.ok(html.includes('href="/es/offline"'));
+  assert.ok(html.includes('href="/es/mi-cuenta"'));
+  assert.ok(!html.includes("Buen turno"));
+  assert.ok(!html.includes('href="/es/panel/ventas/presencial"'));
+  assert.ok(!html.includes("Cobrado en este turno"));
+
+  const { default: Layout } = await load("app/[locale]/panel/layout.tsx");
+  const gated = renderToStaticMarkup(await Layout({
+    params: Promise.resolve({ locale: "es" }),
+    children: createElement("div", null, "CONTENIDO_PRIVADO"),
+  }));
+  assert.ok(gated.includes("Iniciar turno"));
+  assert.ok(!gated.includes("CONTENIDO_PRIVADO"));
+});
+
+test("render real cashier cuando otra persona dejó un turno abierto: bloquea sin mostrar montos", async () => {
+  const otherId = "00000000-0000-4000-8000-000000000099";
+  const load = loader(context(
+    { ...baseUser, fullName: "Ana Ruiz", role: "cashier" },
+    {
+      cashierPermissions: allOffCashierPermissions,
+      summary: {
+        openRegister: {
+          id: "shift-1",
+          openedAt: "2026-12-16T14:00:00.000Z",
+          openingAmount: 0,
+          openedById: otherId,
+          openedByName: "Sofía López",
+        },
+      },
+    },
+  ));
+  const { default: Page } = await load("app/[locale]/panel/page.tsx");
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
+  assert.ok(html.includes("Hay un turno abierto sin cerrar"));
+  assert.ok(html.includes("Sofía López"));
+  assert.ok(!html.includes("Iniciar turno"));
+  assert.ok(!html.includes('href="/es/panel/ventas/presencial"'));
+});
+
+test("render real cashier con turno propio abierto y sin permisos extra: Mostrador limpio y aislado", async () => {
+  const ownShift = {
+    id: "shift-own",
+    openedAt: "2026-12-16T14:00:00.000Z",
+    openingAmount: 1000,
+    openedById: baseUser.id,
+    openedByName: "Conexia X",
+  };
+  const load = loader(context(
+    { ...baseUser, fullName: "Conexia X", role: "cashier" },
+    {
+      cashierPermissions: allOffCashierPermissions,
+      summary: { incomeToday: 60, expenseToday: 0, netToday: 60, txToday: 1, openRegister: ownShift },
+      recentTransactions: [
+        {
+          id: "tx-1",
+          occurredAt: "2026-12-16T14:15:00.000Z",
+          direction: "income",
+          status: "completed",
+          amount: 60,
+          currency: "NIO",
+          fxRate: 36.6243,
+          baseAmount: 60,
+          paymentMethodId: "efectivo_nio",
+          accountId: "caja_fuerte_nio",
+          memberId: null,
+          memberName: "Cliente Turno",
+          invoiceId: null,
+          expenseCategoryId: null,
+          concept: "Pase del día",
+          notes: null,
+          createdBy: baseUser.id,
+        },
+      ],
+    },
+  ));
   const { default: Page } = await load("app/[locale]/panel/page.tsx");
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));
   assert.ok(html.includes("Mostrador de turno"));
   assert.ok(html.includes("Cajero"));
   assert.ok(!html.includes(">cashier<"));
-  assert.ok(html.includes("Sin turno abierto"));
+  assert.ok(!html.includes("Buen turno"));
+  assert.ok(html.includes("Turno abierto"));
+  assert.ok(html.includes("Cobrado en este turno"));
+  assert.ok(html.includes("Movimientos de este turno"));
+  assert.ok(html.includes("Pase del día"));
+  assert.ok(!html.includes("Egresos del turno"));
   assert.ok(html.includes('href="/es/panel/ventas/presencial"'));
   assert.ok(html.includes('href="/es/panel/clientes?intent=checkin"'));
   assert.ok(html.includes('href="/es/panel/caja?vista=turno"'));
+  assert.ok(html.includes('href="/es/panel/caja?vista=movimientos"'));
   assert.ok(html.includes('href="/es/panel/contingencia"'));
+  assert.ok(html.includes('href="/es/offline"'));
   assert.ok(html.includes("/images/cashier-dashboard-hero.jpg"));
   assert.ok(html.includes("Agenda de hoy"));
   assert.ok(html.includes('action="/es/panel/clientes"'));
@@ -195,11 +287,25 @@ test("render real cashier sin permisos extra: Mostrador de turno limpio, etiquet
   assert.ok(shell.includes('data-panel-theme="cashier"'));
 });
 
-test("render real cashier con cuentas por cobrar y turno abierto: muestra sólo lo habilitado", async () => {
+test("render real cashier con cuentas por cobrar y turno propio abierto: muestra sólo lo habilitado", async () => {
   const perms = { ...allOffCashierPermissions, receivables: true };
   const load = loader(context(
     { ...baseUser, fullName: "Conexia X", role: "cashier" },
-    { cashierPermissions: perms, summary: { sourceModel: "bank_accounts_split", openRegisterCount: 1, pendingInvoices: 2 } },
+    {
+      cashierPermissions: perms,
+      summary: {
+        sourceModel: "bank_accounts_split",
+        openRegisterCount: 1,
+        pendingInvoices: 2,
+        openRegister: {
+          id: "shift-own",
+          openedAt: "2026-12-16T14:00:00.000Z",
+          openingAmount: 500,
+          openedById: baseUser.id,
+          openedByName: "Conexia X",
+        },
+      },
+    },
   ));
   const { default: Page } = await load("app/[locale]/panel/page.tsx");
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "es" }) }));

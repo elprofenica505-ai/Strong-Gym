@@ -21,6 +21,8 @@ const errors:Record<string,string>={
   INVALID_DEBT:'Revisá importe, moneda y concepto. No se confirmó una operación nueva.',
   INVALID_PAYMENT:'Revisá importe, tasa y límites de la cuenta.',INVALID_ACCOUNT:'Elegí una cuenta activa de la misma moneda.',
   INVALID_METHOD:'Elegí un método activo que acepte esa moneda.',NOT_FOUND:'No encontramos la ficha. No creés otra sin buscarla.',
+  CASH_SHIFT_REQUIRED:'Primero tenés que iniciar tu turno de caja antes de registrar un abono. No se guardó nada.',
+  CASH_SHIFT_OTHER_USER:'Hay un turno abierto por otra persona. Debe cerrarse antes de abrir el tuyo y cobrar.',
 };
 function failure(error:{message?:string;code?:string}) {
   const key=error.message??'';

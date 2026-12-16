@@ -156,7 +156,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
             {isCashier ? (
               <div className="mx-1 mb-2.5 rounded-2xl border border-brand/30 bg-gradient-to-br from-brand/16 via-brand-soft/65 to-transparent px-3.5 py-3 shadow-[inset_0_1px_0_rgba(252,224,150,0.2)]">
                 <p className="inline-flex items-center gap-1.5 text-[0.65rem] font-bold tracking-[0.16em] text-brand-300 uppercase">
-                  <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_rgba(245,185,66,0.9)]" aria-hidden="true" />
+                  <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_rgba(255,42,52,0.95)]" aria-hidden="true" />
                   {locale === "en" ? "Desk · Cashier" : "Mostrador · Caja"}
                 </p>
                 <p className="mt-0.5 text-xs text-mist">
@@ -194,7 +194,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
                           )}>
                             {selectedModule && isCashier ? (
                               <span
-                                className="pointer-events-none absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-brand shadow-[0_0_10px_rgba(245,185,66,0.9)]"
+                                className="pointer-events-none absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-brand shadow-[0_0_10px_rgba(255,42,52,0.95)]"
                                 aria-hidden="true"
                               />
                             ) : null}
@@ -306,7 +306,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
               <span
                 className={cn(
                   "grid size-10 shrink-0 place-items-center rounded-full bg-brand text-[0.75rem] font-bold text-onbrand",
-                  isCashier && isPanel ? "ring-2 ring-brand/40 shadow-[0_0_20px_-6px_rgba(245,185,66,0.75)]" : "",
+                  isCashier && isPanel ? "ring-2 ring-brand/45 shadow-[0_0_20px_-4px_rgba(255,42,52,0.8)]" : "",
                 )}
               >
                 {initials(user.fullName)}

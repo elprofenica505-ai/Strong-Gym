@@ -47,6 +47,14 @@ function failure(
       "La estructura financiera no coincide con un modelo verificado. No reinstalés la base; revisá la compatibilidad antes de cobrar.",
       503,
     ],
+    CASH_SHIFT_REQUIRED: [
+      "Primero tenés que iniciar tu turno de caja antes de registrar un cobro. No se guardó nada.",
+      422,
+    ],
+    CASH_SHIFT_OTHER_USER: [
+      "Hay un turno abierto por otra persona. Debe cerrarse antes de abrir el tuyo y cobrar.",
+      409,
+    ],
   };
   const match = Object.hasOwn(known, error.message ?? "")
     ? known[error.message!]

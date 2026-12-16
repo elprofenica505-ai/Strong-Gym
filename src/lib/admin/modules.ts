@@ -218,6 +218,25 @@ function filterCashierModule(
   };
 }
 
+/** Orden operativo para el rol Cajero: prioriza cobro, caja y atención al cliente. */
+const CASHIER_MODULE_ORDER = [
+  "inicio",
+  "ventas",
+  "caja",
+  "clientes",
+  "inventario",
+  "clases",
+  "finanzas",
+] as const;
+
+function sortCashierModules(modules: PanelModule[]): PanelModule[] {
+  const rank = (id: string) => {
+    const idx = (CASHIER_MODULE_ORDER as readonly string[]).indexOf(id);
+    return idx === -1 ? CASHIER_MODULE_ORDER.length : idx;
+  };
+  return [...modules].sort((a, b) => rank(a.id) - rank(b.id));
+}
+
 export function visibleModules(
   role: PanelRole,
   demo = false,
@@ -228,14 +247,17 @@ export function visibleModules(
   if (access === "trainer") return PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] }));
   const isAdmin = access === "all";
   if (!isAdmin && cashierPermissions) {
-    return PANEL_MODULES.filter((module) => !module.trainerOnly && !module.adminOnly)
-      .map((module) => filterCashierModule(module, cashierPermissions))
-      .filter((module): module is PanelModule => module !== null);
+    return sortCashierModules(
+      PANEL_MODULES.filter((module) => !module.trainerOnly && !module.adminOnly)
+        .map((module) => filterCashierModule(module, cashierPermissions))
+        .filter((module): module is PanelModule => module !== null),
+    );
   }
-  return PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) => ({
+  const list = PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) => ({
     ...module,
     children: module.children.filter((child) => isAdmin || !child.adminOnly),
   }));
+  return isAdmin ? list : sortCashierModules(list);
 }
 
 export const BOTTOM_NAV_IDS = ["inicio", "clientes", "ventas", "caja"] as const;

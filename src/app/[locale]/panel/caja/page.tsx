@@ -36,11 +36,23 @@ export async function generateMetadata({
 
 export default async function CajaPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams?: Promise<{ vista?: string | string[] }>;
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) redirect("/es");
+  const resolvedSearch = searchParams ? await searchParams : {};
+  const vista = Array.isArray(resolvedSearch.vista)
+    ? resolvedSearch.vista[0]
+    : resolvedSearch.vista;
+  const initialModule =
+    vista === "turno"
+      ? "cierre"
+      : vista === "movimientos"
+        ? "movimientos"
+        : null;
   const isDemo = DEMO_MODE;
   const user = await getCurrentUser();
 
@@ -121,6 +133,7 @@ export default async function CajaPage({
 
   return (
     <CashPanel
+      key={initialModule ?? "root"}
       summary={summary}
       recent={visibleRecent}
       daily={daily}
@@ -134,6 +147,8 @@ export default async function CajaPage({
       voids={voids}
       canPrefillExpected={fillExpected}
       canApprove={approveCash}
+      initialModule={initialModule}
+      isCashier={!isDemo && user?.role === "cashier"}
     />
   );
 }

@@ -2,6 +2,7 @@ import { readData } from "@/lib/data/read-result";
 import { readFinance } from "@/lib/finance/read-result";
 import { getTrainerAccessAdmin } from "@/lib/data/queries";
 import { CashierHome } from "@/components/admin/cashier-home";
+import { CashierShiftGate } from "@/components/admin/cashier-shift-gate";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { FinanceUnavailable } from "@/components/admin/finance-unavailable";
 import {
@@ -39,8 +40,10 @@ import {
   getCurrentUser,
   getDailyCash,
   getMonthlyPnl,
+  getRecentTransactions,
   getSessionsForWeek,
 } from "@/lib/data/queries";
+import { formatManaguaTime, getManaguaClockParts } from "@/lib/finance/cashier-shift";
 import { demoAdminBookings, demoAdminClasses, demoAdminMessages } from "@/lib/data/demo-admin";
 import { formatDateNumeric, getWeekRange, gymNow, weekDays as getWeekDays } from "@/lib/schedule";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -130,19 +133,58 @@ export default async function PanelHomePage({
 
   const now = gymNow();
 
-  // El cajero entra a su «Mostrador de turno»: sólo estado del turno, accesos
-  // rápidos, agenda y pendientes de hoy, y permisos delegados (sin gráficas ni totales).
+  // El cajero entra a su «Mostrador de turno»: si aún no abrió su propio turno
+  // se muestra la pantalla de bienvenida neón; si ya está abierto, sólo ve el
+  // resumen y los movimientos aislados de su turno actual.
   if (!demo && role === "cashier" && user) {
-    const [opResult, permissionResult] = await Promise.all([
+    const initialClock = getManaguaClockParts(now, locale);
+    const [opResult, permissionResult, summaryResult] = await Promise.all([
       readData(() => Promise.all([getAllBookings(), getContactMessages(), getSessionsForWeek()])),
       readFinance(() => getCashierPermissions()),
+      readFinance(() => getCashSummary()),
     ]);
+
+    if (!summaryResult.ok) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="error"
+          initialClock={initialClock}
+          errorCode={summaryResult.code}
+        />
+      );
+    }
+
+    const openRegister = summaryResult.data.openRegister ?? null;
+    if (!openRegister) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="closed"
+          initialClock={initialClock}
+        />
+      );
+    }
+
+    if (openRegister.openedById && openRegister.openedById !== user.id) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="other_user"
+          initialClock={initialClock}
+          blockedByName={openRegister.openedByName ?? null}
+          blockedOpenedAtLabel={formatManaguaTime(openRegister.openedAt, locale)}
+        />
+      );
+    }
+
     const cashierPermissions = permissionResult.ok
       ? permissionResult.data
       : CASHIER_PERMISSIONS_OFF;
-    const summaryResult = permissionResult.ok
-      ? await readFinance(() => getCashSummary())
-      : permissionResult;
+    const recentResult = await readFinance(() => getRecentTransactions(30));
 
     const todayNumeric = formatDateNumeric(now, "es");
     const intlLocale = locale === "en" ? "en-US" : "es-NI";
@@ -183,34 +225,21 @@ export default async function PanelHomePage({
       : [];
     const finanzasModule =
       visibleModules(role, false, cashierPermissions).find((m) => m.id === "finanzas") ?? null;
-    const dateLabel = new Intl.DateTimeFormat(intlLocale, {
-      timeZone: "America/Managua",
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).format(now);
-    const initialTimeLabel = timeFormatter.format(now);
-    const rawOpenedAt = summaryResult.ok ? summaryResult.data.openRegister?.openedAt : null;
-    const openedAtLabel =
-      rawOpenedAt && !Number.isNaN(new Date(rawOpenedAt).getTime())
-        ? timeFormatter.format(new Date(rawOpenedAt))
-        : null;
+    const openedAtLabel = formatManaguaTime(openRegister.openedAt, locale);
 
     return (
       <CashierHome
         locale={locale}
         fullName={user.fullName}
-        initialTimeLabel={initialTimeLabel}
-        dateLabel={dateLabel}
+        greeting={initialClock.greeting}
+        shiftLabel={initialClock.shiftLabel}
+        initialTimeLabel={initialClock.timeShort}
+        dateLabel={initialClock.dateLabel}
         openedAtLabel={openedAtLabel}
         permissions={cashierPermissions}
         finanzasModule={finanzasModule}
-        summary={summaryResult.ok ? summaryResult.data : null}
-        financeError={
-          summaryResult.ok
-            ? null
-            : { code: summaryResult.code, message: summaryResult.message }
-        }
+        summary={summaryResult.data}
+        recentTransactions={recentResult.ok ? recentResult.data : []}
         operationError={opResult.ok ? null : opResult.code}
         bookingsToday={bookingsTodayList.length}
         attendedToday={attendedToday}

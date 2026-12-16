@@ -23,6 +23,7 @@ const connected = createLoader({
  export const getCashierPermissions=async()=>globalThis.__dataRead();
  export const getCashSummary=async()=>globalThis.__dataRead();
  export const getDailyCash=async()=>globalThis.__dataRead();
+ export const getRecentTransactions=async()=>globalThis.__dataRead();
  export const getMonthlyPnl=async()=>globalThis.__dataRead(); export const getTrainerAccessAdmin = async () => ({ enabled: false, requests: [] });`,
   "@/lib/supabase/server":
     "export const getSupabaseServerClient=async()=>globalThis.__dataDb();",

@@ -1,21 +1,84 @@
 import type { ReactNode } from "react";
+import { CashierShiftGate } from "@/components/admin/cashier-shift-gate";
 import { PanelNav } from "@/components/admin/panel-nav";
 import { PanelBottomNav } from "@/components/admin/panel-bottom-nav";
 import { ContingencyPendingBanner } from "@/components/contingency/pending-banner";
+import { isLocale } from "@/i18n/config";
 import { visibleModules } from "@/lib/admin/modules";
-import { getCashierPermissions, getCurrentUser } from "@/lib/data/queries";
+import {
+  getCashSummary,
+  getCashierPermissions,
+  getCurrentUser,
+} from "@/lib/data/queries";
 import { CASHIER_PERMISSIONS_OFF } from "@/lib/finance/cashier-permissions";
+import {
+  formatManaguaTime,
+  getManaguaClockParts,
+} from "@/lib/finance/cashier-shift";
+import { readFinance } from "@/lib/finance/read-result";
 import { DEMO_MODE } from "@/lib/supabase/env";
 
 /**
  * Cáscara común de los módulos de gestión. Muestra sólo los módulos que el
- * rol puede usar. Cada página sigue validando el acceso por su cuenta.
- * En el celular la navegación principal es la barra inferior; el contenido
- * lleva padding para no quedar tapado por ella.
+ * rol puede usar. Para el rol Cajero con 2FA verificado exige tener su propio
+ * turno abierto antes de mostrar cualquier pantalla de cobro o panel; si no
+ * tiene turno abierto, muestra la pantalla de bienvenida neón con reloj e
+ * inicio de turno directo. Administración y superadmin nunca se ven afectados.
  */
-export default async function PanelLayout({ children }: { children: ReactNode }) {
+export default async function PanelLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale: rawLocale } = await params;
+  const locale = isLocale(rawLocale) ? rawLocale : "es";
   const user = await getCurrentUser();
   const isCashier = !DEMO_MODE && user?.role === "cashier";
+
+  if (isCashier && user.mfa === "ok") {
+    const summaryResult = await readFinance(() => getCashSummary());
+    const initialClock = getManaguaClockParts(new Date(), locale);
+
+    if (!summaryResult.ok) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="error"
+          initialClock={initialClock}
+          errorCode={summaryResult.code}
+        />
+      );
+    }
+
+    const openRegister = summaryResult.data.openRegister ?? null;
+    if (!openRegister) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="closed"
+          initialClock={initialClock}
+        />
+      );
+    }
+
+    if (openRegister.openedById && openRegister.openedById !== user.id) {
+      return (
+        <CashierShiftGate
+          locale={locale}
+          fullName={user.fullName}
+          status="other_user"
+          initialClock={initialClock}
+          blockedByName={openRegister.openedByName ?? null}
+          blockedOpenedAtLabel={formatManaguaTime(openRegister.openedAt, locale)}
+        />
+      );
+    }
+  }
+
   const cashierPermissions = isCashier
     ? user.mfa === "ok"
       ? await getCashierPermissions().catch(() => CASHIER_PERMISSIONS_OFF)
