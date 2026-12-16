@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   financeOptionsSchema,
+  findWalkInDayPass,
   movementResultSchema,
   movementSchema,
   receiptSchema,
@@ -207,6 +208,64 @@ export async function POST(request: Request) {
         422,
       );
     const d = parsed.data;
+    if (d.kind === "walk_in_income") {
+      // Pase del día para visitante sin ficha: valida la tarifa oficial en el
+      // servidor y delega en `finance_record_movement` con `p_client = null`
+      // (ya soportado desde 00097 y sujeto al cierre/turno obligatorio de 00121).
+      const { data: rawOptions, error: optError } = await ctx.db
+        .rpc("finance_options")
+        .abortSignal(AbortSignal.timeout(15000));
+      if (optError) return failure(optError);
+      const parsedOptions = financeOptionsSchema.safeParse(rawOptions);
+      if (!parsedOptions.success)
+        return reply(
+          {
+            error:
+              "No se pudo confirmar la tarifa vigente del pase del día. No se registró el cobro.",
+            code: "FIN_RESPONSE_INVALID",
+          },
+          503,
+        );
+      if (!parsedOptions.data.writes_enabled)
+        return failure({ message: "FINANCE_REVIEW_REQUIRED" });
+      const dayPass = findWalkInDayPass(parsedOptions.data.plans);
+      if (!dayPass) return failure({ message: "PLAN_PRICE_MISSING" });
+      if (Math.round(d.amount * 100) !== Math.round(dayPass.amount * 100))
+        return failure({ message: "PLAN_PRICE_MISMATCH" });
+      const baseConcept = `${dayPass.name} (visitante sin ficha)`;
+      const visitor = d.visitorName?.trim();
+      const finalConcept = (
+        visitor ? `${baseConcept} — ${visitor}` : baseConcept
+      ).slice(0, 200);
+      const { data, error } = await ctx.db
+        .rpc("finance_record_movement", {
+          p_request: d.requestId,
+          p_kind: "service_income",
+          p_client: null,
+          p_amount: dayPass.amount,
+          p_currency: "NIO",
+          p_method: d.method,
+          p_account: d.account,
+          p_concept: finalConcept,
+          p_fx: d.fx,
+          p_category: null,
+          ...(d.cashReceived !== undefined
+            ? { p_cash_received: d.cashReceived }
+            : {}),
+        })
+        .abortSignal(AbortSignal.timeout(25000));
+      if (error) return failure(error);
+      return z.string().uuid().safeParse(data).success
+        ? reply({ id: data })
+        : reply(
+            {
+              error:
+                "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
+              code: "FIN_RESPONSE_INVALID",
+            },
+            503,
+          );
+    }
     const planId = d.kind === "service_income" ? d.planId : undefined;
     // Solo un cobro por servicio puede traer efectivo; un gasto nunca.
     const cash = d.kind === "service_income" ? d.cashReceived : undefined;

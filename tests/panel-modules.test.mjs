@@ -18,7 +18,7 @@ test("admin ve las áreas organizadas y las tareas de cada módulo", () => {
   const modules = visibleModules("admin");
   assert.deepEqual(ids(modules), ["inicio", "clientes", "ventas", "caja", "finanzas", "clases", "inventario", "equipo", "configuracion", "ayuda"]);
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso", "importar"]);
-  assert.deepEqual(childIds(modules, "ventas"), ["presencial", "productos", "online", "prospectos", "mensajes", "arm"]);
+  assert.deepEqual(childIds(modules, "ventas"), ["presencial", "pase-rapido", "productos", "online", "prospectos", "mensajes", "arm"]);
   assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos", "contingencia"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "dinero", "reportes"]);
   assert.deepEqual(childIds(modules, "inventario"), ["catalogo", "compras"]);
@@ -39,7 +39,7 @@ test("cajero encuentra atención, ventas, caja e inventario pero no administraci
   const modules = visibleModules("cashier");
   assert.deepEqual(ids(modules), ["inicio", "ventas", "caja", "clientes", "inventario", "clases", "finanzas"]);
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso"]);
-  assert.deepEqual(childIds(modules, "ventas"), ["presencial", "productos", "online", "prospectos", "mensajes", "arm"]);
+  assert.deepEqual(childIds(modules, "ventas"), ["presencial", "pase-rapido", "productos", "online", "prospectos", "mensajes", "arm"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "reportes"]);
   assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos", "contingencia"]);
   assert.equal(modules.some((module) => module.id === "configuracion" || module.id === "equipo"), false);
@@ -63,6 +63,7 @@ test("la sección activa identifica ruta raíz, ruta hija, query interna y anida
   assert.equal(activeModuleId("/panel/clientes", modules), "clientes");
   assert.equal(activeModuleId("/panel/clientes?intent=checkin", modules), "clientes");
   assert.equal(activeModuleId("/panel/ventas/presencial", modules), "ventas");
+  assert.equal(activeModuleId("/panel/ventas/pase-rapido", modules), "ventas");
   assert.equal(activeModuleId("/panel/operacion?tab=leads", modules), "ventas");
   assert.equal(activeModuleId("/panel/operacion?tab=arm", modules), "ventas");
   assert.equal(activeModuleId("/panel/operacion?tab=classes", modules), "clases");

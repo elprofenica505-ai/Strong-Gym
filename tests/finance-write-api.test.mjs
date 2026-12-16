@@ -332,3 +332,131 @@ test("rol retirado entre envío y reintento: no vuelve a llamar al writer", asyn
   assert.equal((await POST(req())).status, 403);
   assert.equal(calls.length, 1);
 });
+
+const walkInOptions = {
+  protocol: "service-v1",
+  writes_enabled: true,
+  finance_layout: "bank_accounts_split",
+  methods: [{ id: "efectivo_nio", name_es: "Efectivo Córdobas", accepts_nio: true, accepts_usd: false }],
+  accounts: [{ id: "caja_fuerte_nio", name: "Caja fuerte NIO", currency: "NIO" }],
+  categories: [],
+  plans: [
+    {
+      id: "pln_dia",
+      name_es: "Pase del día",
+      slug: "pase-del-dia",
+      period: "session",
+      price_nio: 60,
+      access: "gym",
+      duration_days: 1,
+      validity_currency: "NIO",
+      validity_amount: "60.00",
+    },
+  ],
+};
+
+function setupWalkIn(opts = walkInOptions, writeResult = { data: id, error: null }) {
+  calls = [];
+  globalThis.__financeUser = { id, role: "cashier", mfa: "ok" };
+  globalThis.__financeWriteDb = {
+    rpc(name, args) {
+      calls.push({ name, args });
+      return {
+        abortSignal(signal) {
+          assert.ok(signal instanceof AbortSignal);
+          if (name === "finance_options") return Promise.resolve({ data: opts, error: null });
+          return Promise.resolve(writeResult);
+        },
+      };
+    },
+  };
+}
+
+test("walk_in_income cobra pase del día sin ficha, valida tarifa oficial y envía p_client=null", async () => {
+  setupWalkIn();
+  const res = await POST(
+    req({
+      kind: "walk_in_income",
+      requestId: id,
+      amount: 60,
+      currency: "NIO",
+      method: "efectivo_nio",
+      account: "caja_fuerte_nio",
+      concept: "Pase del día (visitante sin ficha)",
+      visitorName: "Carlos · prueba",
+      cashReceived: 100,
+      fx: 36.7,
+    }),
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { id });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].name, "finance_options");
+  assert.equal(calls[1].name, "finance_record_movement");
+  assert.deepEqual(calls[1].args, {
+    p_request: id,
+    p_kind: "service_income",
+    p_client: null,
+    p_amount: 60,
+    p_currency: "NIO",
+    p_method: "efectivo_nio",
+    p_account: "caja_fuerte_nio",
+    p_concept: "Pase del día (visitante sin ficha) — Carlos · prueba",
+    p_fx: 36.7,
+    p_category: null,
+    p_cash_received: 100,
+  });
+});
+
+test("walk_in_income rechaza importe alterado, efectivo menor o turno cerrado", async () => {
+  setupWalkIn();
+  const tampered = await POST(
+    req({
+      kind: "walk_in_income",
+      requestId: id,
+      amount: 50,
+      currency: "NIO",
+      method: "efectivo_nio",
+      account: "caja_fuerte_nio",
+      concept: "Pase del día",
+      fx: 36.7,
+    }),
+  );
+  assert.equal(tampered.status, 422);
+  assert.equal(calls.length, 1);
+
+  setupWalkIn();
+  const shortCash = await POST(
+    req({
+      kind: "walk_in_income",
+      requestId: id,
+      amount: 60,
+      currency: "NIO",
+      method: "efectivo_nio",
+      account: "caja_fuerte_nio",
+      concept: "Pase del día",
+      cashReceived: 50,
+      fx: 36.7,
+    }),
+  );
+  assert.equal(shortCash.status, 422);
+  assert.equal(calls.length, 0);
+
+  setupWalkIn(walkInOptions, { data: null, error: { message: "CASH_SHIFT_REQUIRED", code: "P0001" } });
+  const closed = await POST(
+    req({
+      kind: "walk_in_income",
+      requestId: id,
+      amount: 60,
+      currency: "NIO",
+      method: "efectivo_nio",
+      account: "caja_fuerte_nio",
+      concept: "Pase del día",
+      fx: 36.7,
+    }),
+  );
+  assert.equal(closed.status, 422);
+  const body = await closed.json();
+  assert.match(body.error, /iniciar tu turno de caja/i);
+});
+
