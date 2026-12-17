@@ -5,6 +5,11 @@ import { canManageFinance } from "@/lib/auth/current-user";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
+  notifyOwnerExpense,
+  notifyOwnerPayment,
+  notifyOwnerWalkInPass,
+} from "@/lib/alerts/dispatch";
+import {
   financeOptionsSchema,
   findWalkInDayPass,
   movementResultSchema,
@@ -107,23 +112,26 @@ function failure(error: { code?: string; message?: string }) {
 }
 async function context() {
   if (!isSupabaseConfigured)
-    return {
-      response: reply(
-        {
-          error: "Conectá Supabase; no se guardan movimientos de demostración.",
-        },
-        503,
-      ),
-      db: null,
-    };
-  if (!canManageFinance(await getCurrentUser()))
-    return { response: reply({ error: messages.AUTH }, 403), db: null };
+      return {
+        response: reply(
+          {
+            error: "Conectá Supabase; no se guardan movimientos de demostración.",
+          },
+          503,
+        ),
+        db: null,
+        user: null,
+      };
+  const user = await getCurrentUser();
+  if (!canManageFinance(user))
+    return { response: reply({ error: messages.AUTH }, 403), db: null, user: null };
   const db = await getSupabaseServerClient();
   return db
-    ? { db, response: null }
+    ? { db, response: null, user }
     : {
         db: null,
         response: reply({ error: "No se pudo confirmar la conexión." }, 503),
+        user: null,
       };
 }
 export async function GET(request: Request) {
@@ -255,16 +263,25 @@ export async function POST(request: Request) {
         })
         .abortSignal(AbortSignal.timeout(25000));
       if (error) return failure(error);
-      return z.string().uuid().safeParse(data).success
-        ? reply({ id: data })
-        : reply(
-            {
-              error:
-                "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
-              code: "FIN_RESPONSE_INVALID",
-            },
-            503,
-          );
+      if (!z.string().uuid().safeParse(data).success) {
+        return reply(
+          {
+            error:
+              "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
+            code: "FIN_RESPONSE_INVALID",
+          },
+          503,
+        );
+      }
+      await notifyOwnerWalkInPass({
+        amount: dayPass.amount,
+        currency: "NIO",
+        method: d.method,
+        concept: finalConcept,
+        visitorName: visitor ?? null,
+        actor: ctx.user,
+      });
+      return reply({ id: data });
     }
     const planId = d.kind === "service_income" ? d.planId : undefined;
     // Solo un cobro por servicio puede traer efectivo; un gasto nunca.
@@ -290,16 +307,32 @@ export async function POST(request: Request) {
         .abortSignal(AbortSignal.timeout(25000));
       if (error) return failure(error);
       const result = movementResultSchema.safeParse(data);
-      return result.success
-        ? reply(result.data)
-        : reply(
-            {
-              error:
-                "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
-              code: "FIN_RESPONSE_INVALID",
-            },
-            503,
-          );
+      if (!result.success) {
+        return reply(
+          {
+            error:
+              "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
+            code: "FIN_RESPONSE_INVALID",
+          },
+          503,
+        );
+      }
+      const itemsTotal = d.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
+      const receiptsTotal = result.data.receipts?.reduce((sum, r) => sum + r.amount, 0);
+      const grandTotal = receiptsTotal ?? d.amount + itemsTotal;
+      await notifyOwnerPayment({
+        heading: planId ? "Cobro combinado (plan + productos)" : "Cobro combinado",
+        amount: grandTotal,
+        currency: "NIO",
+        method: d.method,
+        concept: d.concept,
+        clientId: d.clientId,
+        extraLines: [
+          `Detalle: ${d.items.length} ${d.items.length === 1 ? "producto adicional" : "productos adicionales"}`,
+        ],
+        actor: ctx.user,
+      });
+      return reply(result.data);
     }
     if (d.kind === "service_income" && planId) {
       const { data, error } = await ctx.db
@@ -318,16 +351,26 @@ export async function POST(request: Request) {
         .abortSignal(AbortSignal.timeout(25000));
       if (error) return failure(error);
       const result = movementResultSchema.safeParse(data);
-      return result.success
-        ? reply(result.data)
-        : reply(
-            {
-              error:
-                "No se pudo confirmar la vigencia del plan. Revisá el historial y conservá el mismo intento.",
-              code: "FIN_RESPONSE_INVALID",
-            },
-            503,
-          );
+      if (!result.success) {
+        return reply(
+          {
+            error:
+              "No se pudo confirmar la vigencia del plan. Revisá el historial y conservá el mismo intento.",
+            code: "FIN_RESPONSE_INVALID",
+          },
+          503,
+        );
+      }
+      await notifyOwnerPayment({
+        heading: "Cobro de plan registrado",
+        amount: d.amount,
+        currency: "NIO",
+        method: d.method,
+        concept: d.concept,
+        clientId: d.clientId,
+        actor: ctx.user,
+      });
+      return reply(result.data);
     }
     const { data, error } = await ctx.db
       .rpc("finance_record_movement", {
@@ -345,16 +388,36 @@ export async function POST(request: Request) {
       })
       .abortSignal(AbortSignal.timeout(25000));
     if (error) return failure(error);
-    return z.string().uuid().safeParse(data).success
-      ? reply({ id: data })
-      : reply(
-          {
-            error:
-              "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
-            code: "FIN_RESPONSE_INVALID",
-          },
-          503,
-        );
+    if (!z.string().uuid().safeParse(data).success) {
+      return reply(
+        {
+          error:
+            "No se pudo confirmar la referencia. Revisá el historial y conservá el mismo intento.",
+          code: "FIN_RESPONSE_INVALID",
+        },
+        503,
+      );
+    }
+    if (d.kind === "expense") {
+      await notifyOwnerExpense({
+        amount: d.amount,
+        currency: "NIO",
+        method: d.method,
+        concept: d.concept,
+        category: d.category,
+        actor: ctx.user,
+      });
+    } else {
+      await notifyOwnerPayment({
+        amount: d.amount,
+        currency: "NIO",
+        method: d.method,
+        concept: d.concept,
+        clientId: d.clientId,
+        actor: ctx.user,
+      });
+    }
+    return reply({ id: data });
   } catch {
     return failure({});
   }

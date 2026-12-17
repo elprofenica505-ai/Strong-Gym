@@ -4,6 +4,10 @@ import { isFinanceRole } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import {
+  notifyOwnerExpense,
+  notifyOwnerProductSale,
+} from "@/lib/alerts/dispatch";
 import { financeOptionsSchema } from "@/lib/finance/movements";
 import {
   actionSchema,
@@ -38,19 +42,22 @@ async function context() {
         503,
       ),
       db: null,
+      user: null,
     };
   const user = await getCurrentUser();
   if (!user || !isFinanceRole(user.role))
     return {
       response: reply({ error: productFailureMessage("AUTH") }, 403),
       db: null,
+      user: null,
     };
   const db = await getSupabaseServerClient();
   return db
-    ? { db, response: null }
+    ? { db, response: null, user }
     : {
         db: null,
         response: reply({ error: "No se pudo confirmar la conexión." }, 503),
+        user: null,
       };
 }
 
@@ -190,6 +197,34 @@ export async function POST(request: Request) {
         { error: productFailureMessage(code), code: code ?? "UNKNOWN" },
         status,
       );
+    }
+    if (body.action === "sell") {
+      const res = data as { already?: boolean; total?: number; customer_name?: string | null } | null;
+      if (res && res.already === false) {
+        await notifyOwnerProductSale({
+          productId: body.sale.product,
+          qty: body.sale.qty,
+          totalNio: Number(res.total ?? 0),
+          method: body.sale.method,
+          clientId: body.sale.client,
+          customerName: res.customer_name ?? body.sale.customer ?? null,
+          actor: ctx.user,
+        });
+      }
+    } else if (body.action === "purchase") {
+      const res = data as { already?: boolean; total?: number } | null;
+      if (!res || res.already !== true) {
+        const total = Number(res?.total ?? body.purchase.qty * body.purchase.unit_cost);
+        await notifyOwnerExpense({
+          heading: "Compra de inventario",
+          amount: total,
+          currency: "NIO",
+          method: body.purchase.method,
+          concept: body.purchase.note?.trim() || `Compra × ${body.purchase.qty} u.`,
+          category: "exp_inventario",
+          actor: ctx.user,
+        });
+      }
     }
     return reply({ ok: true, result: data, profit: body.action === "save" ? profitOf(body.product.price, body.product.cost) : null });
   } catch {

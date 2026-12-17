@@ -115,31 +115,40 @@ export function VentasPanel({ labels }: { labels: VentasLabels }) {
   const confirmar = async (orden: Orden) => {
     setAccionId(orden.id);
     setError(null);
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      setError(labels.error);
+    let res: Response;
+    let body: { ok?: boolean; error?: string; code?: string } | null = null;
+    try {
+      res = await fetch("/api/admin/orders/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ orderId: orden.id }),
+      });
+      body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        code?: string;
+      } | null;
+    } catch {
       setAccionId(null);
+      setError(labels.error);
       return;
     }
-    const { error: err } = await supabase.rpc("embudo_confirmar_orden", {
-      p_order_id: orden.id,
-    });
     setAccionId(null);
-    if (err) {
-      if (err.message?.includes("CASH_SHIFT_REQUIRED")) {
+    if (!res.ok || !body?.ok) {
+      const msg = body?.error ?? "";
+      if (msg.includes("CASH_SHIFT_REQUIRED")) {
         setError("Primero tenés que iniciar tu turno de caja antes de confirmar esta venta.");
         cargar();
         return;
       }
-      if (err.message?.includes("CASH_SHIFT_OTHER_USER")) {
+      if (msg.includes("CASH_SHIFT_OTHER_USER")) {
         setError("Hay un turno abierto por otra persona. Debe cerrarse antes de confirmar ventas.");
         cargar();
         return;
       }
-      // Mostrar el error real de Supabase (code + message) para diagnosticar
-      // por qué no aplica la confirmación, en vez de un mensaje genérico.
-      console.error("[ventas] confirmar falló", orden.public_id, err);
-      setError(`${labels.error} — ${err.code ?? ""} ${err.message ?? ""}`.trim());
+      console.error("[ventas] confirmar falló", orden.public_id, body);
+      setError(`${labels.error} — ${body?.code ?? ""} ${msg}`.trim());
       cargar();
       return;
     }

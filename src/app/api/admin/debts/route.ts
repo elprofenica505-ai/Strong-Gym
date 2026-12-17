@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { debtDetailSchema,debtIntentSchema,debtReceiptSchema,matchesDebtReceipt } from "@/lib/finance/debts";
 import { sameOrigin } from "@/lib/security/same-origin";
+import { notifyOwnerDebtCharge, notifyOwnerPayment } from "@/lib/alerts/dispatch";
 export const dynamic='force-dynamic';
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const errors:Record<string,string>={
@@ -30,9 +31,10 @@ function failure(error:{message?:string;code?:string}) {
   return reply({error:'No se pudo confirmar la operación. Revisá el historial y reintentá con la misma referencia; no generés otro intento.',code:['PGRST202','42883','42P01'].includes(error.code??'')?'DEBT_SETUP_REQUIRED':'DEBT_UNCONFIRMED'},503);
 }
 async function context() {
-  if(!isSupabaseConfigured||!canManageFinance(await getCurrentUser())) return {response:reply({error:errors.AUTH},403)};
+  const user=isSupabaseConfigured?await getCurrentUser():null;
+  if(!canManageFinance(user)) return {response:reply({error:errors.AUTH},403)};
   const db=await getSupabaseServerClient();
-  return db?{db}:{response:reply({error:'No se confirmó la conexión.'},503)};
+  return db?{db,user}:{response:reply({error:'No se confirmó la conexión.'},503)};
 }
 export async function GET(request:Request) {
   try {
@@ -61,6 +63,27 @@ export async function POST(request:Request) {
     }).abortSignal(AbortSignal.timeout(25000));
     if(error)return failure(error);
     const result=debtReceiptSchema.safeParse(data);
-    return result.success&&matchesDebtReceipt(result.data,d)?reply(result.data):failure({});
+    if(!result.success||!matchesDebtReceipt(result.data,d)) return failure({});
+    if(d.kind==='payment') {
+      await notifyOwnerPayment({
+        heading:'Abono de deuda registrado',
+        amount:d.amount,
+        currency:d.currency,
+        method:d.method,
+        concept:d.concept,
+        clientId:d.clientId,
+        actor:ctx.user,
+      });
+    } else {
+      await notifyOwnerDebtCharge({
+        kind:d.kind,
+        amount:d.kind==='charge'?d.amount:null,
+        currency:d.kind==='charge'?d.currency:null,
+        concept:d.concept,
+        clientId:d.clientId,
+        actor:ctx.user,
+      });
+    }
+    return reply(result.data);
   }catch{return failure({});}
 }

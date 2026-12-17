@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { crmActionSchema } from "@/lib/crm/schemas";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/security/same-origin";
+import { notifyOwnerCheckIn, notifyOwnerPayment } from "@/lib/alerts/dispatch";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const reply = (data: unknown, status = 200) =>
@@ -118,7 +119,7 @@ async function context() {
         503,
       ),
     };
-  return { db };
+  return { db, user };
 }
 export async function GET(request: Request) {
   try {
@@ -289,9 +290,28 @@ export async function POST(request: Request) {
         break;
     }
     const { data, error } = await ctx.db.rpc(name, args);
-    return error
-      ? failure(error, d.action.toUpperCase().replaceAll("-", "_"))
-      : reply({ data });
+    if (error) return failure(error, d.action.toUpperCase().replaceAll("-", "_"));
+    if (d.action === "check-in") {
+      const checkIn = data as { already?: boolean } | null;
+      if (checkIn && checkIn.already === false) {
+        await notifyOwnerCheckIn({
+          clientId: d.id,
+          source: d.source,
+          actor: ctx.user,
+        });
+      }
+    } else if (d.action === "payment") {
+      await notifyOwnerPayment({
+        heading: d.planId ? "Cobro de plan registrado" : "Cobro registrado",
+        amount: d.amount,
+        currency: d.currency,
+        method: d.method,
+        concept: d.concept,
+        clientId: d.id,
+        actor: ctx.user,
+      });
+    }
+    return reply({ data });
   } catch {
     return reply(
       {

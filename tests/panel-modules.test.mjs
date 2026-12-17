@@ -30,18 +30,23 @@ test("superadmin tiene la misma estructura administrativa; trainer sigue separad
   assert.deepEqual(ids(visibleModules("superadmin")), ids(visibleModules("admin")));
   assert.equal(panelAccess("superadmin"), "all");
   assert.equal(ids(visibleModules("superadmin")).includes("entrenador"), false);
-  assert.deepEqual(ids(visibleModules("trainer")), ["entrenador"]);
-  assert.deepEqual(visibleModules("trainer")[0].children, []);
+  const trainer = visibleModules("trainer");
+  assert.deepEqual(ids(trainer), ["entrenador", "ayuda"]);
+  assert.deepEqual(trainer[0].children, []);
+  assert.deepEqual(trainer[1].children, []);
+  assert.equal(trainer[1].label, "Ayuda");
   assert.equal(panelAccess("trainer"), "trainer");
 });
 
-test("cajero encuentra atención, ventas, caja e inventario pero no administración", () => {
+test("cajero encuentra atención, ventas, caja, inventario y ayuda pero no administración", () => {
   const modules = visibleModules("cashier");
-  assert.deepEqual(ids(modules), ["inicio", "ventas", "caja", "clientes", "inventario", "clases", "finanzas"]);
+  assert.deepEqual(ids(modules), ["inicio", "ventas", "caja", "clientes", "inventario", "clases", "finanzas", "ayuda"]);
   assert.deepEqual(childIds(modules, "clientes"), ["buscar", "nuevo", "entrada", "progreso"]);
   assert.deepEqual(childIds(modules, "ventas"), ["presencial", "pase-rapido", "productos", "online", "prospectos", "mensajes", "arm"]);
   assert.deepEqual(childIds(modules, "finanzas"), ["cuentas", "gastos", "reportes"]);
   assert.deepEqual(childIds(modules, "caja"), ["turno", "movimientos", "contingencia"]);
+  assert.deepEqual(childIds(modules, "ayuda"), ["guia"]);
+  assert.equal(modules.find((module) => module.id === "ayuda")?.label, "Ayuda");
   assert.equal(modules.some((module) => module.id === "configuracion" || module.id === "equipo"), false);
   assert.equal(panelAccess("cashier"), "finance");
 });
@@ -80,14 +85,14 @@ test("barra inferior mantiene cuatro accesos diarios y Más para administración
 
   const cashier = visibleModules("cashier");
   assert.deepEqual(bottomNavTabs(cashier).map((module) => module.id), ["inicio", "ventas", "caja", "clientes"]);
-  assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["inventario", "clases", "finanzas"]);
+  assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["inventario", "clases", "finanzas", "ayuda"]);
   assert.deepEqual(bottomNavTabs(visibleModules("trainer")), []);
-  assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador"]);
+  assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador", "ayuda"]);
 });
 
 test("cajero filtra Finanzas y sus submódulos según los 7 permisos activos", () => {
   const allOff = visibleModules("cashier", false, CASHIER_PERMISSIONS_OFF);
-  assert.deepEqual(ids(allOff), ["inicio", "ventas", "caja", "clientes", "inventario", "clases"]);
+  assert.deepEqual(ids(allOff), ["inicio", "ventas", "caja", "clientes", "inventario", "clases", "ayuda"]);
   assert.equal(allOff.some((m) => m.id === "finanzas"), false);
   assert.deepEqual(bottomNavRest(allOff, "cashier"), []);
 

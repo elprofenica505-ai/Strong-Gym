@@ -166,9 +166,8 @@ export const PANEL_MODULES: PanelModule[] = [
     description: "Guía de uso y herramientas especiales de administración.",
     href: "/panel/ayuda",
     navGroup: "ayuda",
-    adminOnly: true,
     children: [
-      { id: "guia", label: "Guía de uso", href: "/panel/ayuda", adminOnly: true },
+      { id: "guia", label: "Guía de uso", href: "/panel/ayuda" },
       { id: "reportes-internos", label: "Reportes internos", href: "/panel/administracion/reportes-internos", adminOnly: true },
       { id: "herramientas", label: "Herramientas especiales", href: "/panel/herramientas", adminOnly: true },
       { id: "entrega", label: "Preparar entrega del sistema", href: "/panel/reset", adminOnly: true },
@@ -194,6 +193,21 @@ export function panelAccess(role: PanelRole, demo = false): PanelAccessLevel {
   return "none";
 }
 
+function formatCashierModule(module: PanelModule): PanelModule {
+  const children = module.children.filter((child) => !child.adminOnly);
+  if (module.id === "ayuda") {
+    return {
+      ...module,
+      label: "Ayuda",
+      description: "Manual de uso paso a paso para tu turno en caja.",
+      children: children.map((child) =>
+        child.id === "guia" ? { ...child, label: "Manual de caja" } : child,
+      ),
+    };
+  }
+  return { ...module, children };
+}
+
 function filterCashierModule(
   module: PanelModule,
   permissions: CashierPermissions,
@@ -213,10 +227,7 @@ function filterCashierModule(
     }
     return { ...module, children };
   }
-  return {
-    ...module,
-    children: module.children.filter((child) => !child.adminOnly),
-  };
+  return formatCashierModule(module);
 }
 
 /** Orden operativo para el rol Cajero: prioriza cobro, caja y atención al cliente. */
@@ -228,6 +239,7 @@ const CASHIER_MODULE_ORDER = [
   "inventario",
   "clases",
   "finanzas",
+  "ayuda",
 ] as const;
 
 function sortCashierModules(modules: PanelModule[]): PanelModule[] {
@@ -245,7 +257,17 @@ export function visibleModules(
 ): PanelModule[] {
   const access = panelAccess(role, demo);
   if (access === "none") return [];
-  if (access === "trainer") return PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] }));
+  if (access === "trainer") {
+    return [
+      ...PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] })),
+      ...PANEL_MODULES.filter((module) => module.id === "ayuda").map((module) => ({
+        ...module,
+        label: "Ayuda",
+        description: "Manual de uso paso a paso para entrenadores.",
+        children: [],
+      })),
+    ];
+  }
   const isAdmin = access === "all";
   if (!isAdmin && cashierPermissions) {
     return sortCashierModules(
@@ -254,16 +276,15 @@ export function visibleModules(
         .filter((module): module is PanelModule => module !== null),
     );
   }
-  const list = PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) => ({
-    ...module,
-    children: module.children.filter((child) => isAdmin || !child.adminOnly),
-  }));
+  const list = PANEL_MODULES.filter((module) => !module.trainerOnly && (isAdmin || !module.adminOnly)).map((module) =>
+    isAdmin ? { ...module, children: module.children } : formatCashierModule(module),
+  );
   return isAdmin ? list : sortCashierModules(list);
 }
 
 export const BOTTOM_NAV_IDS = ["inicio", "clientes", "ventas", "caja"] as const;
-/** En el rol cajero, clases e inventario siguen en el menú lateral y en Inicio para dejar limpia la barra inferior. */
-export const CASHIER_SECONDARY_NAV_IDS = ["clases", "inventario"] as const;
+/** En el rol cajero, clases, inventario y ayuda siguen en el menú lateral para dejar limpia la barra inferior. */
+export const CASHIER_SECONDARY_NAV_IDS = ["clases", "inventario", "ayuda"] as const;
 
 export function bottomNavTabs(modules: PanelModule[]): PanelModule[] {
   return modules.filter((module) => (BOTTOM_NAV_IDS as readonly string[]).includes(module.id));

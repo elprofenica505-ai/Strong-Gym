@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { CashierShiftGate } from "@/components/admin/cashier-shift-gate";
+import { OperationalAlertsBanner } from "@/components/admin/operational-alerts-banner";
 import { PanelNav } from "@/components/admin/panel-nav";
 import { PanelBottomNav } from "@/components/admin/panel-bottom-nav";
 import { ContingencyPendingBanner } from "@/components/contingency/pending-banner";
 import { isLocale } from "@/i18n/config";
 import { visibleModules } from "@/lib/admin/modules";
+import { canManageFinance } from "@/lib/auth/current-user";
 import {
   getCashSummary,
   getCashierPermissions,
@@ -16,7 +18,7 @@ import {
   getManaguaClockParts,
 } from "@/lib/finance/cashier-shift";
 import { readFinance } from "@/lib/finance/read-result";
-import { DEMO_MODE } from "@/lib/supabase/env";
+import { DEMO_MODE, isSupabaseConfigured } from "@/lib/supabase/env";
 
 /**
  * Cáscara común de los módulos de gestión. Muestra sólo los módulos que el
@@ -86,8 +88,13 @@ export default async function PanelLayout({
     : undefined;
   const modules = visibleModules(user?.role, DEMO_MODE, cashierPermissions);
   const canUseContingency = modules.some((module) => module.id === "caja");
+  // Solo Caja (con turno abierto, ya validado arriba) y Admin/Superadmin con 2FA.
+  // Excluye entrenadores, socios, demo y cajeros fuera de turno.
+  const canSeeOperationalAlerts =
+    !DEMO_MODE && isSupabaseConfigured && canManageFinance(user);
   return (
     <>
+      <OperationalAlertsBanner enabled={canSeeOperationalAlerts} />
       <PanelNav modules={modules} />
       <ContingencyPendingBanner enabled={canUseContingency} />
       <div className={isCashier ? "pb-28 print:pb-0 sm:pb-0" : "pb-24 print:pb-0 sm:pb-0"}>{children}</div>

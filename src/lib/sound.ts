@@ -9,6 +9,8 @@
  */
 
 let ctx: AudioContext | null = null;
+let lastAlertPlayedAt = 0;
+const ALERT_COOLDOWN_MS = 2_500;
 
 function getCtx(): AudioContext | null {
   try {
@@ -26,6 +28,11 @@ function getCtx(): AudioContext | null {
   } catch {
     return null;
   }
+}
+
+/** Reanuda el AudioContext tras un gesto del usuario para habilitar avisos. */
+export function unlockAudio(): void {
+  getCtx();
 }
 
 /** True si el usuario desactivó los sonidos. */
@@ -98,8 +105,11 @@ export function playOpen(): void {
  */
 export function playAlert(): void {
   if (soundMuted()) return;
+  const nowMs = Date.now();
+  if (nowMs - lastAlertPlayedAt < ALERT_COOLDOWN_MS) return;
   const c = getCtx();
   if (!c) return;
+  lastAlertPlayedAt = nowMs;
   const now = c.currentTime;
   const beep = (start: number) => {
     const o = c.createOscillator();

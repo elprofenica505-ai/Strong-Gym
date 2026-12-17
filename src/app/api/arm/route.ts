@@ -24,6 +24,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { responderArm } from "@/lib/arm/brain";
+import { notifyCajaArmChat } from "@/lib/alerts/dispatch";
 import {
   cargarAjustes,
   cargarConocimiento,
@@ -252,6 +253,13 @@ export async function POST(request: Request) {
     // Socio (hilo vinculado): el bot se calla, el equipo responde en la
     // bandeja. No capturamos ni respondemos datos de su ficha.
     if (hist.contacto.socio) {
+      await notifyCajaArmChat({
+        token,
+        isMember: true,
+        fullName: hist.contacto.full_name,
+        phone: hist.contacto.phone,
+        text,
+      });
       return NextResponse.json({
         reply:
           locale === "en"
@@ -284,6 +292,7 @@ export async function POST(request: Request) {
 
     // Captura progresiva → RPCs (el lead sólo nace con nombre + teléfono
     // válidos, dentro de `arm_vincular_contacto`).
+    let capturedLead = false;
     if (resultado.capture) {
       const nombreFinal =
         resultado.capture.full_name ?? hist.contacto.full_name;
@@ -294,6 +303,7 @@ export async function POST(request: Request) {
           p_full_name: nombreFinal,
           p_phone: telefonoFinal,
         });
+        capturedLead = true;
       } else {
         await db.rpc("arm_anotar_contacto", {
           p_token: token,
@@ -309,6 +319,14 @@ export async function POST(request: Request) {
     });
 
     const histTras = await historial(db, token);
+    await notifyCajaArmChat({
+      token,
+      isMember: false,
+      fullName: histTras?.contacto.full_name ?? hist.contacto.full_name,
+      phone: histTras?.contacto.phone ?? hist.contacto.phone,
+      text,
+      capturedLead,
+    });
     return NextResponse.json({
       reply: resultado.reply,
       contacto: {

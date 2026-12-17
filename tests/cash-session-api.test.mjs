@@ -55,6 +55,9 @@ const modules = {
     "../src/lib/finance/cash-session.ts",
     import.meta.url,
   ).href,
+  "@/lib/alerts/dispatch": dataUrl(
+    "export const notifyOwnerCashOpen=async()=>{};export const notifyOwnerCashClose=async()=>{};export const notifyOwnerCashApprove=async()=>{};",
+  ),
   zod: import.meta.resolve("zod"),
 };
 

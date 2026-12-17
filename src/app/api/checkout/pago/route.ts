@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, type RateRule } from "@/lib/security/rate-limit";
+import { notifyCajaOrderPaymentReported } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -67,10 +68,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: code }, { status: 400 });
   }
 
+  const reported = data as { public_id?: string; status?: string } | null;
+  await notifyCajaOrderPaymentReported({
+    publicId: reported?.public_id ?? parsed.data.public_id,
+    reference: parsed.data.reference,
+  });
+
   return NextResponse.json({
     data: {
-      public_id: (data as { public_id?: string })?.public_id,
-      status: (data as { status?: string })?.status,
+      public_id: reported?.public_id,
+      status: reported?.status,
     },
   });
 }

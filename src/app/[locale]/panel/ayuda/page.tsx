@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Database,
   FileSpreadsheet,
@@ -10,10 +12,24 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { ManualDeckViewer } from "@/components/manuals/manual-deck-viewer";
+import { isLocale } from "@/i18n/config";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
+import { getCurrentUser } from "@/lib/data/queries";
+import {
+  availableManualRoles,
+  getManualDeck,
+  PUBLISHED_MANUAL_ROLES,
+  type ManualRole,
+} from "@/lib/manuals";
+import { DEMO_MODE } from "@/lib/supabase/env";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Guía para cargar datos",
+    title: "Ayuda y manuales",
     robots: { index: false, follow: false },
   };
 }
@@ -210,20 +226,22 @@ values
   },
 ];
 
-export default function AyudaPage() {
+const IMPORT_TAB = "carga-datos";
+
+const ROLE_TAB_LABEL: Record<ManualRole, string> = {
+  caja: "Manual de caja",
+  cliente: "Manual de cliente",
+  entrenador: "Manual de entrenador",
+  administrador: "Manual de administrador",
+};
+
+function DataImportGuide() {
   return (
-    <div className="container-x min-w-0 space-y-6 py-6">
+    <div className="space-y-6">
       <div>
-        <Link
-          href="."
-          className="inline-flex items-center gap-2 text-[0.75rem] text-fog transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" />
-          Volver a herramientas
-        </Link>
-        <h1 className="display-xl mt-3 text-[1.75rem] sm:text-[2.25rem]">
-          Guía paso a paso
-        </h1>
+        <h2 className="display-lg text-[1.45rem] sm:text-[1.85rem]">
+          Guía para cargar datos
+        </h2>
         <p className="mt-2 max-w-2xl text-[0.875rem] leading-relaxed text-fog">
           Cómo cargar los datos reales del gimnasio cuando el dueño te los pase,
           y cómo limpiar los datos de ejemplo.
@@ -281,6 +299,124 @@ export default function AyudaPage() {
           </span>
         </p>
       </div>
+    </div>
+  );
+}
+
+export default async function AyudaPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ seccion?: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) redirect("/es");
+
+  const user = DEMO_MODE ? null : await getCurrentUser();
+  if (!DEMO_MODE) {
+    if (!user) redirect(`/${locale}/ingresar`);
+    if (!canAccessPanel(user)) redirect(`/${locale}/mi-cuenta`);
+  }
+
+  const isAdmin = DEMO_MODE || isAdminRole(user?.role);
+  const allowedRoles = availableManualRoles(user, PUBLISHED_MANUAL_ROLES, DEMO_MODE);
+
+  if (!isAdmin && allowedRoles.length === 0) {
+    if (user?.role === "trainer") redirect(`/${locale}/panel/entrenador`);
+    redirect(`/${locale}/panel`);
+  }
+
+  const { seccion } = await searchParams;
+  const requested = typeof seccion === "string" ? seccion.trim().toLowerCase() : "";
+  const defaultSection = allowedRoles[0] ?? IMPORT_TAB;
+  const activeSection =
+    requested === IMPORT_TAB && isAdmin
+      ? IMPORT_TAB
+      : (allowedRoles as string[]).includes(requested)
+        ? requested
+        : defaultSection;
+
+  const activeDeck =
+    activeSection === IMPORT_TAB
+      ? null
+      : getManualDeck(activeSection as ManualRole);
+
+  const isTrainer = !DEMO_MODE && user?.role === "trainer";
+  const backHref = isTrainer ? `/${locale}/panel/entrenador` : `/${locale}/panel`;
+  const backLabel = isTrainer ? "Volver a Mis clientes" : "Volver al panel";
+  const showTabs = isAdmin || allowedRoles.length > 1;
+
+  return (
+    <div className="container-x min-w-0 space-y-6 py-6 sm:py-8">
+      <header className="space-y-2">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-2 text-[0.75rem] text-fog transition-colors hover:text-ink"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          {backLabel}
+        </Link>
+        <h1 className="display-xl text-[1.75rem] sm:text-[2.25rem]">
+          {isAdmin ? "Ayuda y manuales" : (activeDeck?.shortTitle ?? "Manual de uso")}
+        </h1>
+        <p className="max-w-2xl text-[0.875rem] leading-relaxed text-fog">
+          {isAdmin
+            ? "Manuales operativos por rol con capturas reales y guía de carga inicial de datos."
+            : isTrainer
+              ? "Consultá los pasos para gestionar tus clientes asignados o descargá la presentación."
+              : "Consultá los pasos de tu turno en pantalla o descargá la presentación para tenerla a mano."}
+        </p>
+      </header>
+
+      {showTabs ? (
+        <nav aria-label="Secciones de ayuda" className="flex flex-wrap gap-2">
+          {allowedRoles.map((role) => {
+            const active = activeSection === role;
+            return (
+              <Link
+                key={role}
+                href={`/${locale}/panel/ayuda?seccion=${role}`}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-[0.8125rem] font-semibold transition-colors",
+                  active
+                    ? "border-brand bg-brand text-onbrand"
+                    : "border-line bg-card text-mist hover:border-brand/60 hover:text-ink",
+                )}
+              >
+                <BookOpen className="size-4" aria-hidden="true" />
+                {ROLE_TAB_LABEL[role]}
+              </Link>
+            );
+          })}
+          {isAdmin ? (
+            <Link
+              href={`/${locale}/panel/ayuda?seccion=${IMPORT_TAB}`}
+              aria-current={activeSection === IMPORT_TAB ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-[0.8125rem] font-semibold transition-colors",
+                activeSection === IMPORT_TAB
+                  ? "border-brand bg-brand text-onbrand"
+                  : "border-line bg-card text-mist hover:border-brand/60 hover:text-ink",
+              )}
+            >
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              Carga de datos
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+
+      {activeSection === IMPORT_TAB && isAdmin ? (
+        <DataImportGuide />
+      ) : activeDeck ? (
+        <ManualDeckViewer
+          key={activeDeck.role}
+          deck={activeDeck}
+          downloadHref={`/api/manuals/${activeDeck.role}`}
+        />
+      ) : null}
     </div>
   );
 }
