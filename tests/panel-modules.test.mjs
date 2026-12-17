@@ -30,8 +30,11 @@ test("superadmin tiene la misma estructura administrativa; trainer sigue separad
   assert.deepEqual(ids(visibleModules("superadmin")), ids(visibleModules("admin")));
   assert.equal(panelAccess("superadmin"), "all");
   assert.equal(ids(visibleModules("superadmin")).includes("entrenador"), false);
-  assert.deepEqual(ids(visibleModules("trainer")), ["entrenador"]);
-  assert.deepEqual(visibleModules("trainer")[0].children, []);
+  const trainer = visibleModules("trainer");
+  assert.deepEqual(ids(trainer), ["entrenador", "ayuda"]);
+  assert.deepEqual(trainer[0].children, []);
+  assert.deepEqual(trainer[1].children, []);
+  assert.equal(trainer[1].label, "Ayuda");
   assert.equal(panelAccess("trainer"), "trainer");
 });
 
@@ -84,7 +87,7 @@ test("barra inferior mantiene cuatro accesos diarios y Más para administración
   assert.deepEqual(bottomNavTabs(cashier).map((module) => module.id), ["inicio", "ventas", "caja", "clientes"]);
   assert.deepEqual(bottomNavRest(cashier).map((module) => module.id), ["inventario", "clases", "finanzas", "ayuda"]);
   assert.deepEqual(bottomNavTabs(visibleModules("trainer")), []);
-  assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador"]);
+  assert.deepEqual(bottomNavRest(visibleModules("trainer")).map((module) => module.id), ["entrenador", "ayuda"]);
 });
 
 test("cajero filtra Finanzas y sus submódulos según los 7 permisos activos", () => {

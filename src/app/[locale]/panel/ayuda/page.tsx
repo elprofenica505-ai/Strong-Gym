@@ -342,25 +342,30 @@ export default async function AyudaPage({
       ? null
       : getManualDeck(activeSection as ManualRole);
 
+  const isTrainer = !DEMO_MODE && user?.role === "trainer";
+  const backHref = isTrainer ? `/${locale}/panel/entrenador` : `/${locale}/panel`;
+  const backLabel = isTrainer ? "Volver a Mis clientes" : "Volver al panel";
   const showTabs = isAdmin || allowedRoles.length > 1;
 
   return (
     <div className="container-x min-w-0 space-y-6 py-6 sm:py-8">
       <header className="space-y-2">
         <Link
-          href={`/${locale}/panel`}
+          href={backHref}
           className="inline-flex items-center gap-2 text-[0.75rem] text-fog transition-colors hover:text-ink"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Volver al panel
+          {backLabel}
         </Link>
         <h1 className="display-xl text-[1.75rem] sm:text-[2.25rem]">
-          {isAdmin ? "Ayuda y manuales" : "Manual de uso"}
+          {isAdmin ? "Ayuda y manuales" : (activeDeck?.shortTitle ?? "Manual de uso")}
         </h1>
         <p className="max-w-2xl text-[0.875rem] leading-relaxed text-fog">
           {isAdmin
             ? "Manuales operativos por rol con capturas reales y guía de carga inicial de datos."
-            : "Consultá los pasos de tu turno en pantalla o descargá la presentación para tenerla a mano."}
+            : isTrainer
+              ? "Consultá los pasos para gestionar tus clientes asignados o descargá la presentación."
+              : "Consultá los pasos de tu turno en pantalla o descargá la presentación para tenerla a mano."}
         </p>
       </header>
 

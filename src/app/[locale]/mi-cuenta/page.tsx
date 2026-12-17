@@ -3,7 +3,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { ClientPass } from "@/components/crm/client-pass";
 import type { Metadata } from "next";
 import { AccountDashboard } from "@/components/account/account-dashboard";
-import { Activity, CalendarDays, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
+import { Activity, CalendarDays, CircleHelp, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getCurrentUser, getMyBookings, getPlans, getMyAssignedPlan } from "@/lib/data/queries";
@@ -135,6 +135,10 @@ export default async function AccountPage({
                 {label}
               </a>
             ))}
+            <Link href={`/${locale}/mi-cuenta/ayuda`} className="account-anchor-link">
+              <CircleHelp className="size-4" aria-hidden="true" />
+              {locale === "es" ? "Ayuda" : "Help"}
+            </Link>
           </div>
         </nav>
       ) : null}
@@ -181,6 +185,10 @@ export default async function AccountPage({
                 ? "Esta cuenta es para mayores de 18 años. Mientras tanto no tenés acceso al pase, las reservas, el progreso, la asistencia ni la calculadora. Si tenés dudas, acercate al gimnasio."
                 : "This account is for adults 18 and older. Until then, the pass, bookings, progress, attendance and calculator are unavailable. Please ask the gym if you have questions."}
             </p>
+            <ButtonLink href={`/${locale}/mi-cuenta/ayuda`} variant="outline" size="md" className="mt-5">
+              <CircleHelp className="size-4" aria-hidden="true" />
+              {locale === "es" ? "Ver manual de ayuda" : "View help guide"}
+            </ButtonLink>
           </div>
         </section>
       ) : (

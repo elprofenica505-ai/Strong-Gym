@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ChevronRight,
+  CircleHelp,
   Dumbbell,
   Home,
   LayoutDashboard,
@@ -111,7 +112,7 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
 
   const active: NavId | null = pathname.startsWith(`/${locale}/horarios`)
     ? "schedule"
-    : pathname.startsWith(`/${locale}/mi-cuenta`)
+    : pathname.startsWith(`/${locale}/mi-cuenta`) && !pathname.startsWith(`/${locale}/mi-cuenta/ayuda`)
       ? "account"
       : isHome
         ? sectionNav
@@ -274,6 +275,20 @@ export function SideNav({ open, onClose }: { open: boolean; onClose: () => void 
                 </Link>
               );
             })}
+            {!canAccessPanel(user) && user?.role === "member" ? (
+              <Link
+                href={`${localePrefix}/mi-cuenta/ayuda`}
+                onClick={onClose}
+                aria-current={pathname.startsWith(`${localePrefix}/mi-cuenta/ayuda`) ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium transition-colors",
+                  pathname.startsWith(`${localePrefix}/mi-cuenta/ayuda`) ? "bg-brand/10 text-brand-300" : "text-mist hover:bg-cloud hover:text-ink",
+                )}
+              >
+                <CircleHelp className="size-5 shrink-0" aria-hidden="true" />
+                {locale === "en" ? "Help" : "Ayuda"}
+              </Link>
+            ) : null}
             {canAccessPanel(user) ? (
               <Link href={`${localePrefix}/panel/clientes`} onClick={onClose} className="flex items-center gap-3 rounded-xl px-4 py-3 text-[0.9375rem] font-medium text-mist hover:bg-cloud hover:text-ink">
                 <Users className="size-5" aria-hidden="true" />Clientes y recepción

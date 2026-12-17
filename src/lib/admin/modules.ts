@@ -257,7 +257,17 @@ export function visibleModules(
 ): PanelModule[] {
   const access = panelAccess(role, demo);
   if (access === "none") return [];
-  if (access === "trainer") return PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] }));
+  if (access === "trainer") {
+    return [
+      ...PANEL_MODULES.filter((module) => module.trainerOnly).map((module) => ({ ...module, children: [] })),
+      ...PANEL_MODULES.filter((module) => module.id === "ayuda").map((module) => ({
+        ...module,
+        label: "Ayuda",
+        description: "Manual de uso paso a paso para entrenadores.",
+        children: [],
+      })),
+    ];
+  }
   const isAdmin = access === "all";
   if (!isAdmin && cashierPermissions) {
     return sortCashierModules(
