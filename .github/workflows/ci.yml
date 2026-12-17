@@ -1,11 +1,19 @@
 name: CI
 
-# Corre en cada push y en cada Pull Request:
-# si algo no compila, GitHub te avisa antes de publicar en Vercel.
+# Corre en Pull Requests (y de forma manual con workflow_dispatch).
+# Para ahorrar minutos en repositorio privado:
+#   - No se repite al hacer merge a `main` (el PR ya fue verificado; Vercel
+#     despliega por su cuenta). Si querés correrlo en `main`, usá Run workflow.
+#   - Cancela automáticamente corridas viejas si se sube otro commit al mismo PR.
+#   - Ignora cambios que sólo tocan documentación (`docs/**` y `**/*.md`).
+#   - Las pruebas pesadas de SQL viven en `.github/workflows/ci-sql.yml` y sólo
+#     se ejecutan cuando cambian archivos de base de datos o sus scripts.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/workflows/ci-sql.yml"
   workflow_dispatch:
     inputs:
       probar_alerta:
@@ -13,6 +21,13 @@ on:
         required: false
         default: false
         type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -65,108 +80,13 @@ jobs:
       - name: Verificar metadatos e imágenes para compartir
         run: npm run test:metadata
 
-  sql:
-    name: Base de datos
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.probar_alerta != true }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Descargar el código
-        uses: actions/checkout@v5
-
-      - name: Preparar Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Instalar dependencias
-        run: npm ci
-
-      - name: El SQL tiene que estar sincronizado con la web
-        run: node scripts/build-sql.mjs --check
-
-      - name: La plantilla INSTALAR-BASE.sql tiene que estar sincronizada
-        run: node scripts/build-install-sql.mjs --check
-
-      - name: Probar el SQL con PGlite (una conexión)
-        run: npm run test:sql
-
-      # Estas suites existían pero no corrían en CI y se fueron quedando
-      # atrás (una fecha fija venció sin que nadie lo notara). Deben correr
-      # siempre: si una prueba no se ejecuta, no protege nada.
-      - name: Probar el historial paginado de Caja (PGlite)
-        run: npm run test:finance:movements
-
-      # Anular un cobro tiene que dar de baja la vigencia: si esto se rompe,
-      # alguien entra gratis y nadie se entera.
-      - name: Probar que anular da de baja la vigencia (PGlite)
-        run: npm run test:planes:anulacion
-
-      - name: Probar el uso de cada plan y su historial de precios (PGlite)
-        run: npm run test:planes:uso
-
-      # Abrir, contar y cerrar la caja: si el arqueo se rompe, el dinero deja
-      # de cuadrar y nadie se entera hasta que falta en el bolsillo.
-      - name: Probar apertura, arqueo y cierre de caja (PGlite)
-        run: npm run test:caja:arqueo
-      - name: Turno obligatorio y aislamiento de caja (SQL)
-        run: npm run test:caja:turno
-
-      - name: Probar roles, entrenadores y cierre de caja (PGlite)
-        run: npm run test:roles
-
-      - name: Probar medidas, metas, rutinas y asistencia (PGlite)
-        run: npm run test:medidas
-
-      - name: Probar productos, nutrición y registro (PGlite)
-        run: npm run test:productos
-
-      - name: Probar biblioteca de ejercicios y «Mi rutina» (PGlite + JSX)
-        run: npm run test:ejercicios
-
-  finance-concurrency:
-    name: Concurrencia PostgreSQL
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.probar_alerta != true }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: strong_gym_test_concurrency
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Probar contención y recuperación formulario/API/SQL
-        run: npm run test:finance:concurrency
-        env:
-          # Credenciales públicas del contenedor desechable; nunca Supabase.
-          TEST_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/strong_gym_test_concurrency
-
   # --- ALERTA PROACTIVA ---
-  # Si CUALQUIERA de los jobs anteriores falla, se avisa al usuario por su
-  # canal (Slack/Discord/Telegram/generic) con el job, rama, autor y link.
-  # Se activa con el secret ALERT_WEBHOOK_URL (ver scripts/notify.mjs).
+  # Si el build falla, avisa por el canal configurado (ver scripts/notify.mjs).
   alerta:
     name: Alerta de fallo
     runs-on: ubuntu-latest
     if: ${{ failure() && !(github.event_name == 'workflow_dispatch' && inputs.probar_alerta == true) }}
-    needs: [build, sql, finance-concurrency]
+    needs: [build]
     steps:
       - uses: actions/checkout@v5
       - name: Notificar al usuario
@@ -174,7 +94,7 @@ jobs:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ALERT_JOB: ${{ format('Build={0}; Base={1}; Concurrencia={2}', needs.build.result, needs.sql.result, needs.finance-concurrency.result) }}
+          ALERT_JOB: ${{ format('Build={0}', needs.build.result) }}
         run: node scripts/notify.mjs
 
   # Prueba manual aislada: no ejecuta las suites ni simula un fallo del CI.
