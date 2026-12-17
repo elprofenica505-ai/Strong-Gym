@@ -1,0 +1,135 @@
+name: CI · Base de datos
+
+# Pruebas de migraciones SQL (PGlite) y concurrencia PostgreSQL.
+# Vive separado de `ci.yml` para que GitHub filtre por rutas (`paths`) sin
+# gastar un minuto extra en un job detector cuando el PR sólo cambia pantallas.
+#
+# NOTA: Si en el futuro activás protección de rama en `main`, marcá como check
+# obligatorio sólo `Tipos y build` (no estos jobs), porque en PRs sin cambios
+# SQL este workflow no se dispara.
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "!supabase/**/*.md"
+      - "scripts/build-sql.mjs"
+      - "scripts/build-install-sql.mjs"
+      - "scripts/helpers/**"
+      - "scripts/test-sql.mjs"
+      - "scripts/test-*-sql.mjs"
+      - "scripts/test-finance-concurrency.mjs"
+      # `scripts/build-sql.mjs --check` lee la grilla semanal desde aquí:
+      - "src/lib/data/demo-sessions.ts"
+      - "tests/fixtures/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci-sql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sql:
+    name: Base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: El SQL tiene que estar sincronizado con la web
+        run: node scripts/build-sql.mjs --check
+
+      - name: La plantilla INSTALAR-BASE.sql tiene que estar sincronizada
+        run: node scripts/build-install-sql.mjs --check
+
+      - name: Probar el SQL con PGlite (una conexión)
+        run: npm run test:sql
+
+      - name: Probar el historial paginado de Caja (PGlite)
+        run: npm run test:finance:movements
+
+      - name: Probar que anular da de baja la vigencia (PGlite)
+        run: npm run test:planes:anulacion
+
+      - name: Probar el uso de cada plan y su historial de precios (PGlite)
+        run: npm run test:planes:uso
+
+      - name: Probar apertura, arqueo y cierre de caja (PGlite)
+        run: npm run test:caja:arqueo
+
+      - name: Turno obligatorio y aislamiento de caja (SQL)
+        run: npm run test:caja:turno
+
+      - name: Probar roles, entrenadores y cierre de caja (PGlite)
+        run: npm run test:roles
+
+      - name: Probar medidas, metas, rutinas y asistencia (PGlite)
+        run: npm run test:medidas
+
+      - name: Probar productos, nutrición y registro (PGlite)
+        run: npm run test:productos
+
+      - name: Probar biblioteca de ejercicios y «Mi rutina» (PGlite + JSX)
+        run: npm run test:ejercicios
+
+  finance-concurrency:
+    name: Concurrencia PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: strong_gym_test_concurrency
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Probar contención y recuperación formulario/API/SQL
+        run: npm run test:finance:concurrency
+        env:
+          # Credenciales públicas del contenedor desechable; nunca Supabase.
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/strong_gym_test_concurrency
+
+  alerta:
+    name: Alerta de fallo
+    runs-on: ubuntu-latest
+    if: ${{ failure() }}
+    needs: [sql, finance-concurrency]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Notificar al usuario
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_CHANNEL: ${{ secrets.ALERT_CHANNEL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_JOB: ${{ format('Base={0}; Concurrencia={1}', needs.sql.result, needs.finance-concurrency.result) }}
+        run: node scripts/notify.mjs
