@@ -14,6 +14,9 @@ if (hasConnectionValues && resolveAppMode({
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    "/api/manuals/[role]": ["./docs/MANUAL-*.pptx"],
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },
