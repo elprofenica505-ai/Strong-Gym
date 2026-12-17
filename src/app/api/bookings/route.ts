@@ -7,6 +7,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, WRITE_RULES } from "@/lib/security/rate-limit";
 import { captureBusinessFailure } from "@/lib/monitoring/business-failure";
+import { notifyCajaBookingNew } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +111,12 @@ export async function POST(request: Request) {
     captureBusinessFailure("bookings", "create", "unconfirmed_result");
     return fail("UNCONFIRMED", 503);
   }
+  await notifyCajaBookingNew({
+    bookingId: data.id,
+    sessionId,
+    memberName: user.fullName || user.email || null,
+    memberPhone: user.phone ?? null,
+  });
   return NextResponse.json({ ok: true, booking: data }, {
     headers: { "Cache-Control": "private, no-store" },
   });

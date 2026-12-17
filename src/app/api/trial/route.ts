@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { clientIp, isHoneypotFilled } from "@/lib/antispam";
 import { checkRateLimit, rateLimitHeaders, WRITE_RULES } from "@/lib/security/rate-limit";
 import { sameOrigin } from "@/lib/security/same-origin";
+import { notifyCajaTrialLead } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -164,6 +165,14 @@ export async function POST(request: Request) {
     } catch {
       console.warn("[trial] No se pudo completar la invitación automática");
     }
+
+    await notifyCajaTrialLead({
+      leadId: typeof leadId === "string" ? leadId : null,
+      fullName: data.name,
+      phone: data.phone,
+      email: data.email,
+      interest: interestLabel[data.interest][data.locale],
+    });
 
     return NextResponse.json({ ok: true }, { headers: responseHeaders });
   } catch {

@@ -10,6 +10,11 @@ import {
 } from "@/lib/finance/cash-session";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, WRITE_RULES } from "@/lib/security/rate-limit";
+import {
+  notifyOwnerCashApprove,
+  notifyOwnerCashClose,
+  notifyOwnerCashOpen,
+} from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -143,6 +148,7 @@ export async function POST(request: Request) {
   // `finance_cash_approve` devuelve un informe de aprobación, no una sesión
   // completa. Se devuelve tal cual; la pantalla refresca el estado después.
   if (data.action === "approve") {
+    await notifyOwnerCashApprove({ sessionId: data.sessionId, actor: user });
     return reply({ ok: true, approval: result.data });
   }
 
@@ -156,6 +162,27 @@ export async function POST(request: Request) {
       },
       503,
     );
+  }
+  if (data.action === "open") {
+    await notifyOwnerCashOpen({
+      openedAt: session.openedAt,
+      openedByName: session.openedByName,
+      openingNio: session.openingNio,
+      notes: session.notes,
+      actor: user,
+    });
+  } else {
+    await notifyOwnerCashClose({
+      closedAt: session.closedAt,
+      closedByName: session.closedByName,
+      openedByName: session.openedByName,
+      openingNio: session.openingNio,
+      expectedNio: session.expectedNio,
+      countedNio: session.countedNio,
+      differenceNio: session.differenceNio,
+      closeNotes: session.closeNotes,
+      actor: user,
+    });
   }
   return reply({ ok: true, session });
 }

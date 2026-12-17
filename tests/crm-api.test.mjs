@@ -21,6 +21,9 @@ const modules = {
     "../src/lib/security/same-origin.ts",
     import.meta.url,
   ).href,
+  "@/lib/alerts/dispatch": dataUrl(
+    "export const notifyOwnerCheckIn=async()=>{};export const notifyOwnerPayment=async()=>{};",
+  ),
   "next/server": import.meta.resolve("next/server.js"),
   zod: import.meta.resolve("zod"),
 };

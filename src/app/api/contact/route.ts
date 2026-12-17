@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { clientIp, isHoneypotFilled } from "@/lib/antispam";
 import { checkRateLimit, rateLimitHeaders, WRITE_RULES } from "@/lib/security/rate-limit";
 import { sameOrigin } from "@/lib/security/same-origin";
+import { notifyCajaContactMessage } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,14 @@ export async function POST(request: Request) {
     if (error) {
       return NextResponse.json({ error: "UNKNOWN" }, { status: 500 });
     }
+
+    await notifyCajaContactMessage({
+      name: data.name,
+      phone: data.phone || null,
+      email: data.email,
+      subject: data.subject || "info",
+      message: data.message,
+    });
 
     return NextResponse.json({ ok: true });
   } catch {

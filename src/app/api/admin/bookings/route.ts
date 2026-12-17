@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
+import { notifyOwnerClassAttendance } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +126,13 @@ export async function POST(request: Request) {
       },
       500,
     );
+  }
+
+  if (result.data.changed && result.data.status === "attended") {
+    await notifyOwnerClassAttendance({
+      bookingId: result.data.id,
+      actor: user,
+    });
   }
 
   return reply({

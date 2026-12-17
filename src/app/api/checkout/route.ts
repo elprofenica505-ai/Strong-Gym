@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, type RateRule } from "@/lib/security/rate-limit";
 import { captureBusinessFailure } from "@/lib/monitoring/business-failure";
+import { notifyCajaOrderNew } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -111,11 +112,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: code }, { status: 400 });
   }
 
+  const created = data as {
+    public_id?: string;
+    total?: number;
+    plan_name?: string | null;
+    instrucciones?: string;
+  } | null;
+
+  await notifyCajaOrderNew({
+    publicId: created?.public_id ?? null,
+    fullName: parsed.data.full_name,
+    phone: parsed.data.phone,
+    totalNio: Number(created?.total ?? 0),
+    planName: created?.plan_name ?? null,
+    itemCount: parsed.data.items.reduce((sum, item) => sum + item.qty, 0),
+  });
+
   return NextResponse.json({
     data: {
-      public_id: (data as { public_id?: string })?.public_id,
-      total: Number((data as { total?: number })?.total ?? 0),
-      instrucciones: (data as { instrucciones?: string })?.instrucciones ?? null,
+      public_id: created?.public_id,
+      total: Number(created?.total ?? 0),
+      instrucciones: created?.instrucciones ?? null,
       estado: "pendiente",
     },
   });

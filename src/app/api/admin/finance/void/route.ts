@@ -10,6 +10,7 @@ import {
   voidRequestSchema,
   voidResultPath,
 } from "@/lib/finance/voids";
+import { notifyOwnerVoid } from "@/lib/alerts/dispatch";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -265,6 +266,18 @@ export async function POST(request: Request) {
     // la reversa, se responde con ella en vez de asustar con un fallo falso.
     const stored = await readStoredVoid(supabase, parsed.data.transactionId);
     if (stored) {
+      await notifyOwnerVoid({
+        amount: stored.amount,
+        currency: stored.currency,
+        originalConcept: stored.originalConcept || stored.concept,
+        reason: stored.reason,
+        accountName: stored.accountName,
+        accountBefore: stored.accountBefore,
+        accountAfter: stored.accountAfter,
+        actorName: stored.actorName || user.fullName || user.email || "Personal",
+        occurredAt: stored.occurredAt,
+        stockRestored: stored.stockRestored,
+      });
       if (asForm) return formRedirect();
       return reply({ ok: true, receipt: stored, recovered: true });
     }
@@ -285,6 +298,18 @@ export async function POST(request: Request) {
     // Mismo criterio: antes de decir que no hay comprobante, se mira la base.
     const stored = await readStoredVoid(supabase, parsed.data.transactionId);
     if (stored) {
+      await notifyOwnerVoid({
+        amount: stored.amount,
+        currency: stored.currency,
+        originalConcept: stored.originalConcept || stored.concept,
+        reason: stored.reason,
+        accountName: stored.accountName,
+        accountBefore: stored.accountBefore,
+        accountAfter: stored.accountAfter,
+        actorName: stored.actorName || user.fullName || user.email || "Personal",
+        occurredAt: stored.occurredAt,
+        stockRestored: stored.stockRestored,
+      });
       if (asForm) return formRedirect();
       return reply({ ok: true, receipt: stored, recovered: true });
     }
@@ -299,6 +324,19 @@ export async function POST(request: Request) {
       503,
     );
   }
+
+  await notifyOwnerVoid({
+    amount: receipt.amount,
+    currency: receipt.currency,
+    originalConcept: receipt.originalConcept || receipt.concept,
+    reason: receipt.reason,
+    accountName: receipt.accountName,
+    accountBefore: receipt.accountBefore,
+    accountAfter: receipt.accountAfter,
+    actorName: receipt.actorName || user.fullName || user.email || "Personal",
+    occurredAt: receipt.occurredAt,
+    stockRestored: receipt.stockRestored,
+  });
 
   if (asForm) return formRedirect();
   return reply({ ok: true, receipt });
