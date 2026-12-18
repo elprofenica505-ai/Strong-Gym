@@ -23,7 +23,7 @@ El sistema mantiene **tres canales completamente separados**:
 4. Crea estos **3 temas**:
    - **Pagos** (cobros, planes, productos, abonos, pedidos online confirmados, gastos)
    - **Entradas** (check-in QR/manual con conteo del día, pases del día, asistencia a clases)
-   - **Alertas** (apertura/cierre de caja con faltante o sobrante, aprobaciones, anulaciones y recordatorios de Caja sin revisar)
+   - **Alertas** (apertura/cierre de caja con faltante o sobrante, aprobaciones, anulaciones, recordatorios de Caja sin revisar, y avisos neutrales de entrenamiento personal en turno laboral: entrada o edición de ficha de un socio personalizado durante el turno de su entrenador)
 5. Agrega el bot nuevo como **administrador** del grupo (con permiso para enviar mensajes).
 6. Escribe un mensaje de prueba dentro de **cada uno** de los 3 temas (por ejemplo: `hola`).
 7. Abre en tu navegador (reemplazando `TU_TOKEN`):

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { isAdminRole } from "@/lib/auth/current-user";
 import { TrainerAccessManager } from "@/components/admin/trainer-access-manager";
+import { TrainerShiftControl } from "@/components/admin/trainer-shift-control";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { readData } from "@/lib/data/read-result";
 import {
@@ -12,6 +13,7 @@ import {
   getProfilesForRoles,
   getTrainerAccessAdmin,
 } from "@/lib/data/queries";
+import { getTrainerShiftControlAdmin } from "@/lib/trainers/shift-control-server";
 import { isLocale, type Locale } from "@/i18n/config";
 import { SectionHeading } from "@/components/ui/section";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -49,6 +51,8 @@ export default async function EntrenadoresAccesoPage({
       : [];
   const clientsResult = DEMO_MODE ? null : await readData(() => getAssignableClients());
   const clients = clientsResult && clientsResult.ok ? clientsResult.data : [];
+  const shiftControlResult = DEMO_MODE ? null : await readData(() => getTrainerShiftControlAdmin());
+  const shiftControl = shiftControlResult && shiftControlResult.ok ? shiftControlResult.data : null;
 
   return (
     <>
@@ -64,7 +68,7 @@ export default async function EntrenadoresAccesoPage({
           <SectionHeading
             eyebrow="Administración · Entrenadores"
             title="Entrenadores y accesos"
-            subtitle="Aprobá el acceso, confirmá el servicio contratado y definí el turno laboral. La rutina, las metas y las medidas tienen permisos independientes por socio."
+            subtitle="En piso, todos los entrenadores ven a los socios activos (solo lectura y toma de medidas, sin contacto ni dinero). Aquí activás a los socios personalizados y controlás los turnos."
           />
         </div>
       </section>
@@ -114,8 +118,24 @@ export default async function EntrenadoresAccesoPage({
                   clients={clients}
                   personalTraining={result.data.personalTraining}
                   trainerShifts={result.data.trainerShifts}
+                  clientPatterns={shiftControl?.clientPatterns30d}
+                  shiftSettings={shiftControl?.settings}
                 />
               </section>
+              {shiftControl ? (
+                <section aria-labelledby="control-turnos">
+                  <div className="mb-4">
+                    <h2 id="control-turnos" className="text-[1.0625rem] font-semibold text-ink">
+                      Control de turnos personalizados
+                    </h2>
+                    <p className="text-[0.875rem] leading-relaxed text-fog">
+                      El socio personalizado siempre puede entrar en cualquier horario. Aquí definís
+                      los cortes de mañana y tarde, excepciones puntuales y revisás el termómetro del mes.
+                    </p>
+                  </div>
+                  <TrainerShiftControl initial={shiftControl} trainers={trainers} />
+                </section>
+              ) : null}
             </div>
           ) : null}
         </div>

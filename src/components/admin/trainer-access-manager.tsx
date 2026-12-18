@@ -2,8 +2,17 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { UserCheck, UserPlus, Users } from "lucide-react";
+import { AlertCircle, UserCheck, UserPlus, Users } from "lucide-react";
 import type { PersonalTrainingAdminSetting, TrainerAccessRow, TrainerAccessStatus } from "@/lib/data/queries";
+import {
+  DEFAULT_TRAINER_SHIFT_SETTINGS,
+  formatShiftRange,
+  isShiftConflictLikely,
+  oppositeShift,
+  shiftLabel,
+  type ClientVisitPattern,
+  type TrainerShiftSettings,
+} from "@/lib/trainers/shift-control";
 
 const STATUS_LABEL: Record<TrainerAccessStatus, string> = {
   pending: "Pendiente",
@@ -50,6 +59,8 @@ export function TrainerAccessManager({
   clients,
   personalTraining,
   trainerShifts,
+  clientPatterns,
+  shiftSettings,
 }: {
   initialEnabled: boolean;
   initialRequests: TrainerAccessRow[];
@@ -57,7 +68,10 @@ export function TrainerAccessManager({
   clients: ClientOption[];
   personalTraining: PersonalTrainingAdminSetting[];
   trainerShifts: Array<{ trainerId: string; shift: "morning" | "evening" }>;
+  clientPatterns?: Record<string, ClientVisitPattern>;
+  shiftSettings?: TrainerShiftSettings;
 }) {
+  const effectiveSettings = shiftSettings ?? DEFAULT_TRAINER_SHIFT_SETTINGS;
   const router = useRouter();
   const [enabled, setEnabled] = useState(initialEnabled);
   const rows = initialRequests;
@@ -172,6 +186,13 @@ export function TrainerAccessManager({
   }
 
   const noTrainers = trainers.length === 0;
+  const selectedTrainerShift =
+    trainerId ? (trainerShifts ?? []).find((s) => s.trainerId === trainerId)?.shift ?? "morning" : "morning";
+  const assignConflict = clientId
+    ? isShiftConflictLikely(clientPatterns?.[clientId], selectedTrainerShift)
+    : null;
+  const selectedTrainerName = trainers.find((t) => t.id === trainerId)?.fullName ?? "este entrenador";
+  const selectedClientName = clients.find((c) => c.id === clientId)?.fullName ?? "Este cliente";
 
   return (
     <div className="flex flex-col gap-6">
@@ -198,7 +219,10 @@ export function TrainerAccessManager({
               <h2 id="asignar-titulo" className="text-[1rem] font-semibold text-ink">
                 Asignar cliente a entrenador
               </h2>
-              <p className="text-[0.8125rem] text-mist">El entrenador sólo ve a los clientes asignados.</p>
+              <p className="text-[0.8125rem] text-mist">
+                En piso el entrenador ya ve y mide a todos los socios activos. Asignalo aquí para
+                habilitarle entrenamiento personal (rutina personalizada y metas).
+              </p>
             </div>
           </div>
 
@@ -237,6 +261,24 @@ export function TrainerAccessManager({
                   ))}
                 </select>
               </label>
+              {assignConflict?.likely ? (
+                <p
+                  role="note"
+                  className="flex items-start gap-2 rounded-xl border border-brand/40 bg-brand/[0.07] px-3 py-2.5 text-[0.8125rem] text-mist"
+                >
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                  <span>
+                    <strong className="text-ink">Aviso de horario:</strong> en los últimos 30 días,{" "}
+                    {selectedClientName} entró{" "}
+                    <strong className="text-ink">
+                      {assignConflict.sameShift} de {assignConflict.total}
+                    </strong>{" "}
+                    veces en turno {shiftLabel(selectedTrainerShift)} (el mismo turno laboral de{" "}
+                    {selectedTrainerName}). Podés asignarlo igual, o elegir un entrenador de turno{" "}
+                    {shiftLabel(oppositeShift(selectedTrainerShift))}.
+                  </span>
+                </p>
+              ) : null}
               <button
                 type="submit"
                 disabled={busy === "assign" || !clientId || !trainerId}
@@ -322,15 +364,26 @@ export function TrainerAccessManager({
                     {t.approved.map((c) => {
                       const setting = personalTraining.find((s) => s.clientId === c.key);
                       const active = setting?.active ?? false;
+                      const cardConflict = isShiftConflictLikely(clientPatterns?.[c.key], t.shift);
+                      const personalShift = oppositeShift(t.shift);
                       return (
                         <li key={c.key} className="rounded-xl border border-line bg-cloud/60 p-3">
                           <p className="mb-2 text-sm font-semibold text-ink">{c.name}</p>
+                          {cardConflict.likely ? (
+                            <p className="mb-2.5 flex items-start gap-1.5 rounded-lg border border-brand/35 bg-brand/[0.06] px-2.5 py-2 text-[0.75rem] leading-snug text-mist">
+                              <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden />
+                              <span>
+                                Suele venir en turno {shiftLabel(t.shift)} ({cardConflict.sameShift}/
+                                {cardConflict.total} en 30 días), igual que el turno laboral de {t.fullName}.
+                              </span>
+                            </p>
+                          ) : null}
                           <div className="grid gap-2 text-xs text-mist">
                             {([
                               ["active", "Entrenamiento personal contratado y activo", active],
                               ["routine", "Puede asignar rutina personalizada", setting?.routine ?? false],
                               ["goal", "Puede gestionar metas", setting?.goal ?? false],
-                              ["measurements", "Puede registrar medidas", setting?.measurements ?? false],
+                              ["measurements", "Puede registrar medidas (en piso ya está incluido)", setting?.measurements ?? false],
                             ] as const).map(([field, labelText, checked]) => (
                               <label key={field} className="flex items-start gap-2">
                                 <input type="checkbox" checked={checked} disabled={busy === `personal-${c.key}` || (field !== "active" && !active)}
@@ -339,7 +392,10 @@ export function TrainerAccessManager({
                               </label>
                             ))}
                           </div>
-                          <p className="mt-2 text-[0.6875rem] text-fog">Sesiones personales: turno contrario al laboral del entrenador.</p>
+                          <p className="mt-2 text-[0.6875rem] text-fog">
+                            Sesiones personales: turno {shiftLabel(personalShift)} (
+                            {formatShiftRange(effectiveSettings, personalShift)}).
+                          </p>
                         </li>
                       );
                     })}

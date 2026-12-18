@@ -31,6 +31,9 @@ export interface RoutineRow {
 export interface ClientProgress {
   clientId: string;
   clientName: string;
+  planName?: string | null;
+  isMyPersonalized?: boolean;
+  isAssigned?: boolean;
   personalRoutine: RoutineRow | null;
   /** Altura guardada en la ficha (única fuente; ver 00052). Null si aún no se registró. */
   fichaHeightCm: number | null;
@@ -51,20 +54,42 @@ export async function getClientProgress(clientId: string): Promise<ClientProgres
     const supabase = await getSupabaseServerClient();
     if (!supabase) return null;
 
-    // Nombre: el personal de caja y administración lo lee de la ficha; el entrenador, de su lista asignada.
+    // Nombre: caja/admin lo leen de la ficha; entrenador, vía `trainer_floor_client` (sin PII).
     let clientName: string | null = null;
     let fichaHeightCm: number | null = null;
-    const ficha = await supabase.from("gym_clients").select("full_name, height_cm").eq("id", clientId).maybeSingle();
+    let planName: string | null = null;
+    let isMyPersonalized = false;
+    let isAssigned = false;
+    const ficha = await supabase
+      .from("gym_clients")
+      .select("full_name, height_cm, plans(name_es)")
+      .eq("id", clientId)
+      .maybeSingle();
     if (!ficha.error && ficha.data) {
       clientName = ficha.data.full_name as string;
       fichaHeightCm = num(ficha.data.height_cm);
+      const planRel = ficha.data.plans as { name_es?: string | null } | { name_es?: string | null }[] | null;
+      planName = (Array.isArray(planRel) ? planRel[0]?.name_es : planRel?.name_es) ?? null;
     }
     if (!clientName) {
-      const roster = await supabase.rpc("trainer_roster");
-      if (!roster.error) {
-        const row = ((roster.data ?? []) as Array<{ client_id: string; full_name: string | null }>)
-          .find(r => r.client_id === clientId);
-        clientName = row?.full_name ?? null;
+      const floor = await supabase.rpc("trainer_floor_client", { p_client: clientId });
+      if (!floor.error) {
+        const rows = (floor.data ?? []) as Array<{
+          client_id: string;
+          full_name: string | null;
+          plan_name: string | null;
+          height_cm: number | string | null;
+          is_my_personalized: boolean;
+          is_assigned: boolean;
+        }>;
+        const row = rows[0];
+        if (row) {
+          clientName = row.full_name ?? "Sin nombre";
+          fichaHeightCm = num(row.height_cm);
+          planName = row.plan_name ?? null;
+          isMyPersonalized = row.is_my_personalized === true;
+          isAssigned = row.is_assigned === true;
+        }
       }
     }
     if (!clientName) return null;
@@ -102,6 +127,9 @@ export async function getClientProgress(clientId: string): Promise<ClientProgres
     return {
       clientId,
       clientName,
+      planName,
+      isMyPersonalized,
+      isAssigned,
       personalRoutine: toRoutine(personalRoutineRow),
       fichaHeightCm,
       measurements,
@@ -124,12 +152,12 @@ export async function getClientProgress(clientId: string): Promise<ClientProgres
   });
 }
 
-/** Clientes del entrenador (sólo los asignados y aprobados, por la función trainer_roster). */
+/** Socios activos visibles para el entrenador en piso (sin contacto ni montos). */
 export async function getMyProgressRoster(): Promise<Array<{ clientId: string; fullName: string }>> {
   return checkedRead("PROGRESS_ROSTER", async () => {
     const supabase = await getSupabaseServerClient();
     if (!supabase) return [];
-    const { data, error } = await supabase.rpc("trainer_roster");
+    const { data, error } = await supabase.rpc("trainer_floor_roster");
     if (error) throw new DataReadError("PROGRESS_ROSTER", error.code);
     return ((data ?? []) as Array<{ client_id: string; full_name: string | null }>).map(r => ({
       clientId: r.client_id,
