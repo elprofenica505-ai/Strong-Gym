@@ -11,6 +11,7 @@ test("estado MFA: sólo aal2 abre al personal; todo lo demás queda bloqueado", 
   assert.equal(mfaStateFromLevels("admin", null), "unavailable");
   assert.equal(mfaStateFromLevels("admin", { currentLevel: "aal1", nextLevel: null }), "unavailable");
   assert.equal(mfaStateFromLevels("member", { currentLevel: "aal1", nextLevel: "aal1" }), "not_required");
+  assert.equal(mfaStateFromLevels("trainer", { currentLevel: "aal1", nextLevel: "aal1" }), "not_required");
   assert.equal(mfaStateFromLevels("owner", { currentLevel: "aal2", nextLevel: "aal2" }), "not_required");
 });
 

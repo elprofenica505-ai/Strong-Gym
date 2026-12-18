@@ -10,9 +10,9 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
   title: "Manual de operación · Entrenador",
   shortTitle: "Manual de entrenador",
   description:
-    "Guía práctica para iniciar sesión con verificación en dos pasos, revisar tus clientes asignados, solicitar acceso y dar seguimiento a su progreso.",
-  version: "1.0",
-  updatedAt: "2026-12-17",
+    "Guía práctica para iniciar sesión con tu cuenta, revisar tus clientes asignados, solicitar acceso y dar seguimiento a su progreso.",
+  version: "1.1",
+  updatedAt: "2026-12-18",
   pptxFilename: "MANUAL-ENTRENADOR.pptx",
   slides: [
     {
@@ -22,11 +22,11 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
       title: "Manual de operación",
       accent: "Entrenador",
       subtitle:
-        "Todo lo necesario para acompañar a tus clientes asignados: acceso seguro con código temporal, control de asistencia, filtros de seguimiento y fichas de progreso.",
+        "Todo lo necesario para acompañar a tus clientes asignados: acceso con correo y clave, control de asistencia, filtros de seguimiento y fichas de progreso.",
       meta: [
         { label: "Rol", value: "Entrenador" },
         { label: "Módulo", value: "Mis clientes" },
-        { label: "Seguridad", value: "MFA obligatorio" },
+        { label: "Seguridad", value: "Correo y clave" },
         { label: "Extensión", value: "8 diapositivas" },
       ],
       audience:
@@ -44,7 +44,7 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
           number: "01",
           title: "Acceso seguro",
           summary:
-            "Ingresá con tu correo, contraseña y el código de 6 dígitos de tu app autenticadora.",
+            "Ingresá directo en /es/ingresar con tu correo y contraseña asignados.",
           slides: "Diapositiva 3",
         },
         {
@@ -71,9 +71,9 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
       ],
       rules: [
         {
-          title: "Verificación en dos pasos obligatoria",
+          title: "Tu cuenta es personal",
           detail:
-            "Sin el código temporal (MFA) activo no se abre el panel de entrenadores. Nunca compartas tu cuenta.",
+            "Entrás solo con tu correo y contraseña (sin código temporal). Nunca compartas tu cuenta con otros.",
         },
         {
           title: "Privacidad protegida",
@@ -93,15 +93,15 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
       ],
     },
     {
-      id: "ent-mfa",
+      id: "ent-ingreso",
       kind: "screen",
       section: "01 · Acceso seguro",
       stepTag: "Paso 1",
-      title: "Verificación en dos pasos (MFA)",
-      lead: "Al entrar por primera vez o en una sesión nueva, el sistema te pide confirmar un código de tu app autenticadora.",
-      image: "/images/manual/entrenador/01-ingreso-mfa.jpg",
-      imageAlt: "Pantalla de verificación en dos pasos para cuentas del personal",
-      caption: "Al confirmar tu código se habilita el botón «Ir a Mis clientes».",
+      title: "Iniciar sesión en tu cuenta",
+      lead: "Accedé desde cualquier navegador o celular con tu correo y contraseña, sin app autenticadora adicional.",
+      image: "/images/manual/entrenador/01-ingreso.jpg",
+      imageAlt: "Pantalla de inicio de sesión de Strong Fitness Gym para entrenadores",
+      caption: "Ruta /es/ingresar · Acceso con correo y contraseña de Strong Gym.",
       imagePosition: "top",
       steps: [
         {
@@ -110,9 +110,9 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
             "Entrá en /es/ingresar con el correo y contraseña asignados por administración.",
         },
         {
-          title: "Ingresá el código de 6 dígitos",
+          title: "Usá tu clave de Strong Gym",
           detail:
-            "Abrí tu app autenticadora (por ejemplo Google Authenticator) y escribí el código vigente.",
+            "Es la contraseña de tu cuenta del gimnasio (mínimo 8 caracteres), no la de tu correo.",
         },
         {
           title: "Entrá a Mis clientes",
@@ -122,8 +122,8 @@ export const ENTRENADOR_MANUAL: ManualDeck = {
       ],
       callout: {
         tone: "info",
-        label: "¿Cambiaste de celular?",
-        text: "Si perdiste acceso a tu app autenticadora, pedile a administración que reinicie tu verificación en dos pasos.",
+        label: "¿Olvidaste tu clave?",
+        text: "Usá «¿Olvidaste tu contraseña?» en /es/ingresar para recibir un enlace de recuperación válido por 24 horas.",
       },
     },
     {

@@ -6,7 +6,7 @@ import { validNewPassword, NEW_PASSWORD_MAX } from "@/lib/auth/password-recovery
 import { safeAuthRedirect } from "@/lib/auth/redirects";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ type Mode = "login" | "register";
 
 export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string }) {
   const { dict, locale } = useDictionary();
-  const { signIn, signUp, authLoading, isDemo } = useApp();
+  const { signIn, signUp, resendConfirmation, authLoading, isDemo } = useApp();
   const router = useRouter();
   const turnstile = useTurnstile();
 
@@ -25,8 +25,36 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isLogin = mode === "login";
+
+  function resolveAuthMessage(key: string | undefined): string {
+    const authDict = dict.auth as Record<string, unknown>;
+    const candidate = key && Object.hasOwn(authDict, key) ? authDict[key] : undefined;
+    return typeof candidate === "string" ? candidate : dict.auth.genericError;
+  }
+
+  async function handleResend(targetEmail: string) {
+    if (!resendConfirmation || resending) return;
+    setResending(true);
+    setResendFeedback(null);
+    const result = await resendConfirmation(targetEmail);
+    setResending(false);
+    if (result.ok) {
+      setResendFeedback({
+        ok: true,
+        text: dict.auth.resendConfirmationSent.replace("{email}", targetEmail),
+      });
+    } else {
+      setResendFeedback({
+        ok: false,
+        text: resolveAuthMessage(result.error),
+      });
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +83,8 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
 
     setFieldErrors(errors);
     setError(null);
+    setUnconfirmedEmail(null);
+    setResendFeedback(null);
     if (Object.keys(errors).length > 0) return;
 
     // Captcha (SEG-08): verificar el token server-side antes de registrar/loguear.
@@ -79,8 +109,11 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
         });
 
     if (!result.ok) {
-      const message = (dict.auth as Record<string, unknown>)[result.error ?? "genericError"];
-      setError(typeof message === "string" ? message : dict.auth.genericError);
+      turnstile.reset();
+      setError(resolveAuthMessage(result.error));
+      if (result.error === "emailNotConfirmed") {
+        setUnconfirmedEmail(email);
+      }
       return;
     }
 
@@ -89,8 +122,13 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
       return;
     }
 
-    // Login/registro exitoso: al panel del cliente o a la página pedida.
+    // Login/registro exitoso: navegación completa para enviar las cookies de
+    // sesión recién escritas en la primera petición SSR (evita carreras en iOS/PWA).
     const target = safeAuthRedirect(redirectTo, locale) || `/${locale}/mi-cuenta`;
+    if (typeof window !== "undefined") {
+      window.location.assign(target);
+      return;
+    }
     router.replace(target);
     router.refresh();
   }
@@ -108,6 +146,30 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
         <p className="max-w-sm text-[0.875rem] leading-relaxed text-mist">
           {dict.auth.confirmEmailText.replace("{email}", confirmationEmail)}
         </p>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          disabled={resending}
+          onClick={() => void handleResend(confirmationEmail)}
+        >
+          {resending ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Mail className="size-4" aria-hidden="true" />
+          )}
+          {resending ? dict.auth.loading : dict.auth.resendConfirmation}
+        </Button>
+
+        {resendFeedback ? (
+          <p
+            role={resendFeedback.ok ? "status" : "alert"}
+            className={resendFeedback.ok ? "max-w-sm text-[0.8125rem] text-ink" : "max-w-sm text-[0.8125rem] text-alert"}
+          >
+            {resendFeedback.text}
+          </p>
+        ) : null}
 
         <Link
           href={`/${locale}/ingresar`}
@@ -134,12 +196,40 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
       className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 sm:p-7"
     >
       {error ? (
-        <div
-          className="flex items-start gap-2.5 rounded-xl border border-alert/40 bg-alert/10 px-4 py-3"
-          role="alert"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alert" aria-hidden="true" />
-          <p className="text-[0.8125rem] leading-snug text-alert">{error}</p>
+        <div className="flex flex-col gap-2">
+          <div
+            className="flex items-start gap-2.5 rounded-xl border border-alert/40 bg-alert/10 px-4 py-3"
+            role="alert"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alert" aria-hidden="true" />
+            <p className="text-[0.8125rem] leading-snug text-alert">{error}</p>
+          </div>
+          {unconfirmedEmail ? (
+            <div className="flex flex-col items-start gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={resending}
+                onClick={() => void handleResend(unconfirmedEmail)}
+              >
+                {resending ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Mail className="size-4" aria-hidden="true" />
+                )}
+                {resending ? dict.auth.loading : dict.auth.resendConfirmation}
+              </Button>
+              {resendFeedback ? (
+                <p
+                  role={resendFeedback.ok ? "status" : "alert"}
+                  className={resendFeedback.ok ? "text-[0.8125rem] text-ink" : "text-[0.8125rem] text-alert"}
+                >
+                  {resendFeedback.text}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -157,9 +247,13 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
       <Input
         name="email"
         type="email"
+        inputMode="email"
         label={dict.auth.email}
         placeholder={dict.contact.emailPlaceholder}
         autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         required
         error={fieldErrors.email}
       />
@@ -213,11 +307,15 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
           name="password"
           type={showPassword ? "text" : "password"}
           label={dict.auth.password}
-          hint={isLogin ? undefined : dict.auth.passwordHint}
+          hint={isLogin ? dict.auth.passwordLoginHint : dict.auth.passwordHint}
           autoComplete={isLogin ? "current-password" : "new-password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           maxLength={isLogin ? undefined : NEW_PASSWORD_MAX}
           required
           error={fieldErrors.password}
+          className="pr-11"
         />
 
         <button
@@ -241,6 +339,9 @@ export function AuthForm({ mode, redirectTo }: { mode: Mode; redirectTo?: string
           type={showPassword ? "text" : "password"}
           label={dict.auth.confirmPassword}
           autoComplete="new-password"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           required
           error={fieldErrors.confirmPassword}
         />

@@ -24,6 +24,14 @@ import {
   safePanelTargetPath,
   type OperationalAlertKind,
 } from "./types";
+import {
+  classifyMomentShift,
+  getManaguaDateParts,
+  rowToShiftSettings,
+  shiftLabel,
+  type OverlapEventKind,
+  type WorkShift,
+} from "../trainers/shift-control";
 
 const MAX_DISPATCH_MS = 4_000;
 const REPLAY_FRESHNESS_MS = 120_000;
@@ -406,25 +414,42 @@ export async function notifyOwnerCheckIn(input: {
   source: "manual" | "qr";
   actor?: { fullName?: string | null; email?: string | null } | null;
 }): Promise<void> {
-  if (!isOwnerTelegramConfigured()) return;
+  const telegramReady = isOwnerTelegramConfigured();
+  const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  if (!telegramReady && !hasServiceRole) return;
   await runSafe("owner:check_in", async () => {
     const admin = await getAdminClient();
     const [client, count] = await Promise.all([
       lookupClientSummary(admin, input.clientId),
-      countTodayCheckIns(admin),
+      telegramReady ? countTodayCheckIns(admin) : Promise.resolve(null),
     ]);
-    const countTag = count !== null ? ` (#${count} hoy)` : "";
-    const method = input.source === "qr" ? "QR" : "Manual";
-    const planLine = client?.planName
-      ? `Plan: ${escapeTelegramHtml(client.planName)} (sin cobro en esta entrada)`
-      : "Plan: Sin plan asignado (revisar en caja)";
-    await sendOwnerTelegram("entradas", [
-      `🟢 <b>Entrada registrada${countTag}</b>`,
-      `Socio: <b>${escapeTelegramHtml(client?.label ?? "Cliente con ficha")}</b>`,
-      planLine,
-      `Método: ${method} · ${formatManaguaClock()}`,
-      `Registró: ${escapeTelegramHtml(actorName(input.actor))}`,
-    ]);
+    const tasks: Array<Promise<unknown>> = [];
+    if (telegramReady) {
+      const countTag = count !== null ? ` (#${count} hoy)` : "";
+      const method = input.source === "qr" ? "QR" : "Manual";
+      const planLine = client?.planName
+        ? `Plan: ${escapeTelegramHtml(client.planName)} (sin cobro en esta entrada)`
+        : "Plan: Sin plan asignado (revisar en caja)";
+      tasks.push(
+        sendOwnerTelegram("entradas", [
+          `🟢 <b>Entrada registrada${countTag}</b>`,
+          `Socio: <b>${escapeTelegramHtml(client?.label ?? "Cliente con ficha")}</b>`,
+          planLine,
+          `Método: ${method} · ${formatManaguaClock()}`,
+          `Registró: ${escapeTelegramHtml(actorName(input.actor))}`,
+        ]),
+      );
+    }
+    if (admin) {
+      tasks.push(
+        recordPersonalTrainingCheckInOverlap(
+          admin,
+          input.clientId,
+          client?.label ?? null,
+        ),
+      );
+    }
+    await Promise.all(tasks);
   });
 }
 
@@ -709,6 +734,239 @@ export async function notifyOwnerVoid(input: {
       `Cuenta: ${escapeTelegramHtml(input.accountName)} (${escapeTelegramHtml(moneyLabel(input.accountBefore, input.currency))} → ${escapeTelegramHtml(moneyLabel(input.accountAfter, input.currency))})`,
       stockSummary ? escapeTelegramHtml(clipLine(stockSummary, 160)) : null,
       `Realizó: <b>${escapeTelegramHtml(clipLine(input.actorName, 80))}</b> · ${formatManaguaClock()}`,
+    ]);
+  });
+}
+
+/* ============================================================================
+ *  CONTROL DE TURNOS DE ENTRENAMIENTO PERSONAL (silencioso en Caja)
+ * ============================================================================ */
+
+async function loadShiftSettingsAdmin(admin: SupabaseClient) {
+  const { data } = await admin
+    .from("trainer_shift_settings")
+    .select("morning_start, morning_end, evening_start, evening_end, apply_saturdays")
+    .eq("id", 1)
+    .maybeSingle();
+  return rowToShiftSettings(data as Record<string, unknown> | null);
+}
+
+async function hasTrainerExceptionOnDay(
+  admin: SupabaseClient,
+  trainerId: string,
+  localDay: string,
+): Promise<boolean> {
+  const { data } = await admin
+    .from("trainer_shift_exceptions")
+    .select("id")
+    .eq("trainer_id", trainerId)
+    .eq("exception_date", localDay)
+    .maybeSingle();
+  return Boolean(data?.id);
+}
+
+async function countMonthlyOverlaps(
+  admin: SupabaseClient,
+  trainerId: string,
+  clientId: string,
+  monthStart: string,
+  kind?: OverlapEventKind,
+): Promise<number | null> {
+  let query = admin
+    .from("personal_training_overlap_events")
+    .select("id", { count: "exact", head: true })
+    .eq("trainer_id", trainerId)
+    .eq("client_id", clientId)
+    .gte("local_day", monthStart);
+  if (kind) {
+    query = query.eq("event_kind", kind);
+  }
+  const { count, error } = await query;
+  return !error && typeof count === "number" ? count : null;
+}
+
+async function recordPersonalTrainingCheckInOverlap(
+  admin: SupabaseClient,
+  clientId: string,
+  clientLabelHint: string | null,
+): Promise<void> {
+  const now = new Date();
+  const [ptRes, settings] = await Promise.all([
+    admin
+      .from("client_personal_training")
+      .select("trainer_id, service_active, trainer:profiles!trainer_id(full_name)")
+      .eq("client_id", clientId)
+      .eq("service_active", true)
+      .maybeSingle(),
+    loadShiftSettingsAdmin(admin),
+  ]);
+  const pt = ptRes.data as
+    | { trainer_id?: string; trainer?: { full_name?: string | null } | { full_name?: string | null }[] | null }
+    | null;
+  if (!pt?.trainer_id) return;
+
+  const detected = classifyMomentShift(now, settings);
+  if (!detected) return;
+
+  const { localDay, localTime } = getManaguaDateParts(now);
+  const trainerId = pt.trainer_id;
+
+  const [accessRes, shiftRes, isExcepted] = await Promise.all([
+    admin
+      .from("trainer_client_access")
+      .select("id")
+      .eq("trainer_id", trainerId)
+      .eq("client_id", clientId)
+      .eq("status", "approved")
+      .maybeSingle(),
+    admin
+      .from("trainer_work_shifts")
+      .select("usual_shift")
+      .eq("trainer_id", trainerId)
+      .maybeSingle(),
+    hasTrainerExceptionOnDay(admin, trainerId, localDay),
+  ]);
+  if (!accessRes.data?.id || isExcepted) return;
+
+  const trainerShift: WorkShift = shiftRes.data?.usual_shift === "evening" ? "evening" : "morning";
+  if (trainerShift !== detected) return;
+
+  const { error: insertErr } = await admin
+    .from("personal_training_overlap_events")
+    .insert({
+      event_kind: "check_in",
+      trainer_id: trainerId,
+      client_id: clientId,
+      local_day: localDay,
+      local_time: localTime,
+      trainer_shift: trainerShift,
+      detected_shift: detected,
+      detail: "Entrada en acceso general",
+    });
+
+  // 23505 = ya se registró esta coincidencia hoy (evita duplicar avisos).
+  if (insertErr) {
+    if (insertErr.code !== "23505") {
+      console.warn("[alerts/shift-overlap] no se pudo guardar check-in", {
+        code: insertErr.code,
+      });
+    }
+    return;
+  }
+
+  if (!isOwnerTelegramConfigured()) return;
+
+  const monthStart = `${localDay.slice(0, 7)}-01`;
+  const [monthlyCount, clientSummary] = await Promise.all([
+    countMonthlyOverlaps(admin, trainerId, clientId, monthStart, "check_in"),
+    clientLabelHint ? Promise.resolve({ label: clientLabelHint }) : lookupClientSummary(admin, clientId),
+  ]);
+  const trainerRel = pt.trainer;
+  const trainerName = clipLine(
+    (Array.isArray(trainerRel) ? trainerRel[0]?.full_name : trainerRel?.full_name) || "Entrenador",
+    70,
+  );
+  const clientName = clipLine(clientSummary?.label || "Socio personalizado", 70);
+  const countLine =
+    monthlyCount !== null
+      ? `Entrada permitida en acceso general. (${monthlyCount}.ª coincidencia este mes)`
+      : "Entrada permitida en acceso general.";
+
+  await sendOwnerTelegram("alertas", [
+    `ℹ️ <b>Coincidencia de turno · ${escapeTelegramHtml(formatManaguaClock(now))}</b>`,
+    `<b>${escapeTelegramHtml(clientName)}</b> (personalizado de <b>${escapeTelegramHtml(trainerName)}</b>) entró durante el turno laboral de ${escapeTelegramHtml(trainerName)} (${shiftLabel(trainerShift)}).`,
+    countLine,
+  ]);
+}
+
+const EDIT_ACTION_META: Record<
+  "routine" | "goal" | "measurement",
+  { kind: OverlapEventKind; verb: string }
+> = {
+  routine: { kind: "edit_routine", verb: "editó la rutina personalizada de" },
+  goal: { kind: "edit_goal", verb: "actualizó la meta de" },
+  measurement: { kind: "edit_measurement", verb: "registró medidas de" },
+};
+
+/**
+ * Opción B: permite que el entrenador guarde la ficha de un socio personalizado,
+ * pero si lo hace dentro de su propio turno laboral (sin excepción), deja registro
+ * y envía un aviso neutral al tema `Alertas` del dueño.
+ */
+export async function notifyOwnerPersonalTrainingEdit(input: {
+  trainerId: string;
+  trainerName: string;
+  clientId: string;
+  action: "routine" | "goal" | "measurement";
+  detail?: string;
+}): Promise<void> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return;
+  await runSafe("owner:pt_edit_overlap", async () => {
+    const admin = await getAdminClient();
+    if (!admin) return;
+    const now = new Date();
+    const [ptRes, settings] = await Promise.all([
+      admin
+        .from("client_personal_training")
+        .select("trainer_id, service_active")
+        .eq("client_id", input.clientId)
+        .eq("trainer_id", input.trainerId)
+        .eq("service_active", true)
+        .maybeSingle(),
+      loadShiftSettingsAdmin(admin),
+    ]);
+    if (!ptRes.data?.trainer_id) return;
+
+    const detected = classifyMomentShift(now, settings);
+    if (!detected) return;
+
+    const { localDay, localTime } = getManaguaDateParts(now);
+    const [shiftRes, isExcepted] = await Promise.all([
+      admin
+        .from("trainer_work_shifts")
+        .select("usual_shift")
+        .eq("trainer_id", input.trainerId)
+        .maybeSingle(),
+      hasTrainerExceptionOnDay(admin, input.trainerId, localDay),
+    ]);
+    if (isExcepted) return;
+
+    const trainerShift: WorkShift = shiftRes.data?.usual_shift === "evening" ? "evening" : "morning";
+    if (trainerShift !== detected) return;
+
+    const meta = EDIT_ACTION_META[input.action];
+    const cleanDetail = input.detail ? clipLine(input.detail, 120) : "";
+
+    const { error: insertErr } = await admin
+      .from("personal_training_overlap_events")
+      .insert({
+        event_kind: meta.kind,
+        trainer_id: input.trainerId,
+        client_id: input.clientId,
+        local_day: localDay,
+        local_time: localTime,
+        trainer_shift: trainerShift,
+        detected_shift: detected,
+        detail: cleanDetail,
+      });
+    if (insertErr) {
+      console.warn("[alerts/shift-overlap] no se pudo guardar edición", {
+        code: insertErr.code,
+      });
+      return;
+    }
+
+    if (!isOwnerTelegramConfigured()) return;
+
+    const clientSummary = await lookupClientSummary(admin, input.clientId);
+    const trainerName = clipLine(input.trainerName || "Entrenador", 70);
+    const clientName = clipLine(clientSummary?.label || "Socio personalizado", 70);
+
+    await sendOwnerTelegram("alertas", [
+      `ℹ️ <b>Edición en turno laboral · ${escapeTelegramHtml(formatManaguaClock(now))}</b>`,
+      `<b>${escapeTelegramHtml(trainerName)}</b> ${meta.verb} <b>${escapeTelegramHtml(clientName)}</b> durante su turno laboral (${shiftLabel(trainerShift)}).`,
+      cleanDetail ? `Detalle: ${escapeTelegramHtml(cleanDetail)}` : null,
+      "Cambio guardado (el servicio personal corresponde al turno contrario).",
     ]);
   });
 }

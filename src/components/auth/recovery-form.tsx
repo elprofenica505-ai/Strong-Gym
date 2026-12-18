@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { useDictionary } from "@/components/providers/dictionary-provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -22,6 +23,7 @@ export function RecoveryForm({ mode, expectedUserId, email, invalidLink = false 
   const [done, setDone] = useState(false);
   const [warning, setWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,11 +75,57 @@ export function RecoveryForm({ mode, expectedUserId, email, invalidLink = false 
       {invalidLink ? <p role="alert">{copy.invalidLink}</p> : null}
       {error ? <p role="alert" className="text-alert">{error}</p> : null}
       {mode === "request" ? (
-        <Input name="email" type="email" label={dict.auth.email} autoComplete="email" required maxLength={254} disabled={busy} />
+        <Input
+          name="email"
+          type="email"
+          inputMode="email"
+          label={dict.auth.email}
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          maxLength={254}
+          disabled={busy}
+        />
       ) : (<>
         <p className="break-words text-sm text-fog">{copy.account}: {email}</p>
-        <Input name="password" type="password" label={copy.newPassword} hint={copy.passwordRule} autoComplete="new-password" required maxLength={NEW_PASSWORD_MAX} disabled={busy} />
-        <Input name="confirmPassword" type="password" label={dict.auth.confirmPassword} autoComplete="new-password" required maxLength={NEW_PASSWORD_MAX} disabled={busy} />
+        <div className="relative">
+          <Input
+            name="password"
+            type={showPassword ? "text" : "password"}
+            label={copy.newPassword}
+            hint={copy.passwordRule}
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            maxLength={NEW_PASSWORD_MAX}
+            disabled={busy}
+            className="pr-11"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            className="absolute top-9.5 right-3.5 text-fog transition-colors hover:text-ink"
+          >
+            {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        </div>
+        <Input
+          name="confirmPassword"
+          type={showPassword ? "text" : "password"}
+          label={dict.auth.confirmPassword}
+          autoComplete="new-password"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          maxLength={NEW_PASSWORD_MAX}
+          disabled={busy}
+        />
         <p className="text-sm text-fog">{copy.sessionNotice}</p>
       </>)}
       <Button type="submit" loading={busy}>{busy ? dict.auth.loading : mode === "request" ? copy.send : copy.save}</Button>

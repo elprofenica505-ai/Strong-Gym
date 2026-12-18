@@ -106,6 +106,9 @@ interface AppContextValue {
     birthDate: string;
     legalAccepted: boolean;
   }) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
+  resendConfirmation: (
+    email: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   updateProfile: (data: {
     fullName?: string;
@@ -417,7 +420,11 @@ export function AppProvider({
         if (error) {
           const emailFailure = authEmailFailure(error);
           if (emailFailure !== "error") return { ok: false, error: emailFailure };
+          const code = (error as { code?: unknown }).code;
           const message = error.message.toLowerCase();
+          if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
+            return { ok: false, error: "emailNotConfirmed" };
+          }
           if (message.includes("invalid") || message.includes("credentials")) {
             return { ok: false, error: "invalidCredentials" };
           }
@@ -491,6 +498,40 @@ export function AppProvider({
     [isDemo, router],
   );
 
+  const resendConfirmation = useCallback<AppContextValue["resendConfirmation"]>(
+    async (email) => {
+      try {
+        if (isDemo) return { ok: false, error: "genericError" };
+        const clean = email.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+          return { ok: false, error: "genericError" };
+        }
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return { ok: false, error: "genericError" };
+
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email: clean,
+          options: {
+            emailRedirectTo:
+              typeof window !== "undefined"
+                ? authCallbackUrl(window.location.origin, window.location.pathname.split("/")[1], "signup")
+                : undefined,
+          },
+        });
+        if (error) {
+          const emailFailure = authEmailFailure(error);
+          if (emailFailure !== "error") return { ok: false, error: emailFailure };
+          return { ok: false, error: "genericError" };
+        }
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "genericError" };
+      }
+    },
+    [isDemo],
+  );
+
   const signOut = useCallback(async () => {
     if (isDemo) { setBookings([]); return; }
 
@@ -510,8 +551,8 @@ export function AppProvider({
     }
   }, [isDemo, initialUser, router, toast, invalidateRequests]);
 
-  /* Cierre por inactividad: administración y caja, 15 minutos sin actividad.
-     Entrenador y clientes no se cierran solos. Demo no aplica. */
+  /* Cierre por inactividad delegado a `inactivityLimitMs` (actualmente `null`
+     para todos los roles: el cierre es manual). Demo no aplica. */
   const inactivityLimit = isDemo ? null : inactivityLimitMs(user?.role);
   const lastActivityRef = useRef<number>(0);
   useEffect(() => {
@@ -588,6 +629,7 @@ export function AppProvider({
       cancelBySessionId,
       signIn,
       signUp,
+      resendConfirmation,
       signOut,
       updateProfile,
       toast,
@@ -610,6 +652,7 @@ export function AppProvider({
       cancelBySessionId,
       signIn,
       signUp,
+      resendConfirmation,
       signOut,
       updateProfile,
       toast,

@@ -505,7 +505,8 @@ const en = {
     name: "Full name",
     email: "Email",
     password: "Password",
-    passwordHint: "Between 12 and 128 characters",
+    passwordHint: "Between 8 and 128 characters. Create a password just for Strong Gym (not your email password).",
+    passwordLoginHint: "The password you created for Strong Gym (not your email password).",
     confirmPassword: "Repeat the password",
     login: "Log in",
     register: "Sign up",
@@ -518,10 +519,17 @@ const en = {
     resetSent: "If the account exists, you will receive email instructions.",
     confirmEmailTitle: "Check your inbox",
     confirmEmailText:
-      "We sent a confirmation link to {email}. Open it to activate your account and then log in.",
+      "We sent a confirmation link to {email}. Open it from Gmail or any browser to activate your account (check Spam or Promotions too).",
+    emailVerifiedNotice:
+      "Done! Your email is confirmed. Log in below with your email and the password you created for Strong Gym.",
+    emailNotConfirmed:
+      "Your email still needs to be confirmed. Check your inbox (or Spam) and tap the confirmation link.",
+    resendConfirmation: "Resend confirmation email",
+    resendConfirmationSent:
+      "We sent a new confirmation link to {email}. Check Spam or Promotions too.",
     invalidCredentials: "Wrong email or password.",
     emailInUse: "An account with that email already exists. Try logging in.",
-    weakPassword: "Use a unique password between 12 and 128 characters.",
+    weakPassword: "Use a password between 8 and 128 characters.",
     passwordMismatch: "The passwords do not match.",
     rateLimited: "A request limit was reached. Wait before trying again; no automatic retries will be sent.",
     deliveryUnavailable: "The email service needs attention. Contact the administrator to complete the request.",
@@ -535,14 +543,14 @@ const en = {
     acceptTerms: "I have read and accept the Terms and conditions",
     readDocument: "Read text",
     legalRequired: "You must accept the privacy policy and the terms to create your account.",
-    passwordMin: "Between 12 and 128 characters",
+    passwordMin: "Between 8 and 128 characters",
     demoNotice:
       "Read-only local demo. Login, registration and operations are disabled.",
   },
 
   recovery: {
     "title": "Recover password",
-    "subtitle": "Request an access recovery link. Open it in this same browser and device.",
+    "subtitle": "Request an access recovery link. We will send it by email (check Spam or Promotions too).",
     "updateTitle": "New password",
     "updateSubtitle": "Use a unique password that you do not use on other sites.",
     "send": "Send link",
@@ -551,16 +559,16 @@ const en = {
     "changed": "Password updated. Sign in again using your new password.",
     "failed": "We could not complete the request. Wait a few minutes and try again.",
     "unconfirmed": "We could not confirm the change. It may have been applied if the response was lost. Try signing in with the new password or request another link; we do not retry automatically.",
-    "invalidLink": "The link is invalid, expired, already used or missing a session. Request a new link and open it in the same browser where you requested it.",
+    "invalidLink": "The link is invalid, expired or already used. Request a new link and check Spam too.",
     "requestNew": "Request another link",
     "newPassword": "New password",
-    "passwordRule": "Between 12 and 128 characters; both passwords must match. Spaces are not trimmed automatically.",
+    "passwordRule": "Between 8 and 128 characters; both passwords must match. Spaces are not trimmed automatically.",
     "account": "Verified account",
     "sessionNotice": "After the change we will try to sign out all your sessions. Already-issued access tokens may remain valid until expiry.",
     "logoutFailed": "Your password was changed, but we could not confirm session sign-out. Sign out from the menu and do not submit this form again.",
     "mfaRequired": "Your account requires MFA verification before changing the password. No change was attempted and your second factor was not disabled.",
     "forgot": "Forgot your password?",
-    "callbackFailed": "We could not verify the sign-in link. It may have expired or belong to another browser. Request a new one."
+    "callbackFailed": "We could not open the link automatically (it may have expired, already been used or opened in another browser). If you already confirmed your email, log in below; otherwise try logging in to resend the email."
 },
 
   account: {

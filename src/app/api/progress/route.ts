@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isStaffRole, isAdminRole } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { parseGoalForm, parseMeasurementForm, parseRoutineExercises, DAY_KEYS } from "@/lib/progress/forms";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { checkRateLimit, rateLimited, WRITE_RULES } from "@/lib/security/rate-limit";
+import { notifyOwnerPersonalTrainingEdit } from "@/lib/alerts/dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request))
     return NextResponse.json({ error: "ORIGIN" }, { status: 403, headers });
   const user = await getCurrentUser();
-  if (!user || !isStaffRole(user.role) || user.mfa !== "ok") {
+  if (!user || !canAccessPanel(user)) {
     return NextResponse.json({ error: "AUTH", message: messages.AUTH[0] }, { status: 403, headers });
   }
 
@@ -147,6 +148,18 @@ export async function POST(request: Request) {
     }
     console.error(`[progress ${rpc.name}] falló`, { code: error.code });
     return NextResponse.json({ error: "UNKNOWN", message: "No se pudo guardar. No se modificó ningún dato." }, { status: 500, headers });
+  }
+  if (
+    user.role === "trainer" &&
+    (body.action === "routine" || body.action === "goal" || body.action === "measurement")
+  ) {
+    await notifyOwnerPersonalTrainingEdit({
+      trainerId: user.id,
+      trainerName: user.fullName || user.email || "Entrenador",
+      clientId: body.clientId,
+      action: body.action,
+      detail: body.action === "routine" ? body.name : undefined,
+    });
   }
   return NextResponse.json({ ok: true }, { headers });
 }

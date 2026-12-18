@@ -79,12 +79,13 @@ function context(user, { cashierPermissions = defaultCashierPermissions, summary
       export const getDailyCash = async () => [];
       export const getMonthlyPnl = async () => [];
       export const getRecentTransactions = async () => (${JSON.stringify(recentTransactions)});
-      export const getTrainerAccessAdmin = async () => ({ enabled: false, requests: [] });
+      export const getTrainerAccessAdmin = async () => ({ enabled: false, requests: [], personalTraining: [], trainerShifts: [] });
       export const getProfilesForRoles = async () => [];
       export const getRoleChanges = async () => [];
       export const getStaffMembers = async () => [];
       export const getStaffAudit = async () => [];
       export const getAssignableClients = async () => [];`,
+    "@/lib/trainers/shift-control-server": `export const getTrainerShiftControlAdmin = async () => ({ settings: { morningStart: "06:00", morningEnd: "13:00", eveningStart: "13:00", eveningEnd: "21:00", applySaturdays: false }, exceptions: [], events: [], thermometer: [], floorActivity: [], clientPatterns30d: {}, monthLabel: "diciembre 2026", todayLocal: "2026-12-17" });`,
     "@/components/providers/app-provider": `export const useApp = () => ({ user: ${JSON.stringify(user)}, cashierPermissions: ${JSON.stringify(user?.role === "cashier" ? cashierPermissions : null)}, isDemo: false, hydrated: true, signOut() {}, toast() {} });`,
   };
 }

@@ -14,7 +14,7 @@ import { getClientAttendance } from "@/lib/data/attendance-queries";
 import { getMyAgeStatus } from "@/lib/data/age-queries";
 import { AttendanceTable } from "@/components/attendance/attendance-table";
 import { MfaSetup } from "@/components/auth/mfa-setup";
-import { isStaffRole } from "@/lib/auth/current-user";
+import { isStaffRole, requiresMfaRole } from "@/lib/auth/current-user";
 import { ButtonLink } from "@/components/ui/button";
 import Link from "next/link";
 
@@ -143,7 +143,7 @@ export default async function AccountPage({
         </nav>
       ) : null}
 
-      {user && isStaffRole(user.role) && user.mfa !== "ok" && (
+      {user && requiresMfaRole(user.role) && user.mfa !== "ok" && (
         <section className="container-x pt-8">
           <MfaSetup locale={locale} role={user.role ?? ""} initialState={user.mfa} />
         </section>

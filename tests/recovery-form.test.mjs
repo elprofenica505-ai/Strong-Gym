@@ -94,19 +94,25 @@ for(const failed of [false,true])test(`cambio confirmado: formulario retirado, c
 const {AuthForm}=await createLoader({
   'next/link':`import React from ${JSON.stringify(import.meta.resolve('react'))};export default function Link(props){return React.createElement('a',props);}`,
   'next/navigation':'export const useRouter=()=>({refresh(){},replace(){}});',
-  '@/components/providers/app-provider':'export const useApp=()=>({isDemo:false,authLoading:false,signIn:globalThis.__loginBoundary,signUp:globalThis.__loginBoundary});',
+  '@/components/providers/app-provider':'export const useApp=()=>({isDemo:false,authLoading:false,signIn:globalThis.__loginBoundary,signUp:globalThis.__loginBoundary,resendConfirmation:globalThis.__resendBoundary});',
   '@/components/providers/dictionary-provider':'export const useDictionary=()=>({dict:globalThis.__recoveryDictionary,locale:"es"});',
 })('components/auth/auth-form.tsx');
 for(const mode of ['login','register'])test(`${mode}: contraseña antigua corta sólo se acepta para intentar login`,async()=>{
   let calls=0;globalThis.__loginBoundary=async()=>{calls++;return {ok:false,error:'invalidCredentials'};};
   try {
     await withForm({mode},async(doc,event)=>{
-      doc.querySelector('[name=email]').value='example@test.invalid';
-      doc.querySelector('[name=password]').value='old123';
+      const emailInput=doc.querySelector('[name=email]');
+      const passInput=doc.querySelector('[name=password]');
+      assert.equal(emailInput.getAttribute('autocapitalize'),'none');
+      assert.equal(emailInput.getAttribute('autocorrect'),'off');
+      assert.equal(passInput.getAttribute('autocapitalize'),'none');
+      assert.equal(passInput.getAttribute('autocorrect'),'off');
+      emailInput.value='example@test.invalid';
+      passInput.value='old123';
       if(mode==='register') {doc.querySelector('[name=fullName]').value='EXAMPLE';doc.querySelector('[name=confirmPassword]').value='old123';doc.querySelector('[name=birthDate]').value='1990-03-10';doc.querySelector('[name=acceptPrivacy]').checked=true;doc.querySelector('[name=acceptTerms]').checked=true;}
       await act(async()=>doc.querySelector('form').dispatchEvent(event()));
       assert.equal(calls,mode==='login'?1:0);
-      assert.match(doc.querySelector('[role=alert]').textContent,mode==='login'?/incorrectos/:/12 y 128/);
+      assert.match(doc.querySelector('[role=alert]').textContent,mode==='login'?/incorrectos/:/8 y 128/);
     },AuthForm);
   } finally {delete globalThis.__loginBoundary;}
 });
@@ -135,4 +141,23 @@ test('error desconocido de acceso siempre muestra texto genérico, no objetos ni
       assert.equal(doc.querySelector('[role=alert]').textContent,es.auth.genericError);
     },AuthForm);
   } finally {delete globalThis.__loginBoundary;}
+});
+
+test('correo sin confirmar muestra aviso claro y permite reenviar confirmación',async()=>{
+  const resent=[];
+  globalThis.__loginBoundary=async()=>({ok:false,error:'emailNotConfirmed'});
+  globalThis.__resendBoundary=async email=>{resent.push(email);return {ok:true};};
+  try {
+    await withForm({mode:'login'},async(doc,event)=>{
+      doc.querySelector('[name=email]').value='pendiente@test.invalid';
+      doc.querySelector('[name=password]').value='clave1234';
+      await act(async()=>doc.querySelector('form').dispatchEvent(event()));
+      assert.equal(doc.querySelector('[role=alert]').textContent,es.auth.emailNotConfirmed);
+      const resendBtn=[...doc.querySelectorAll('button')].find(b=>b.textContent.includes('Reenviar'));
+      assert.ok(resendBtn);
+      await act(async()=>{resendBtn.click();});
+      assert.deepEqual(resent,['pendiente@test.invalid']);
+      assert.match(doc.querySelector('[role=status]').textContent,/nuevo enlace/);
+    },AuthForm);
+  } finally {delete globalThis.__loginBoundary;delete globalThis.__resendBoundary;}
 });

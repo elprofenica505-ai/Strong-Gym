@@ -75,6 +75,18 @@ test('demo de sólo lectura: no restaura sesiones ni almacena contraseñas; limp
       await act(async()=>{result=await ctx.signIn('example@test.invalid','EXAMPLE_NEW_PASSWORD');});
       assert.equal(result.ok,false);assert.equal(result.error,key);assert.equal(ctx.user,null);
     }
+    const resendCalls=[];
+    globalThis.__authBoundary={auth:{
+      signInWithPassword:async()=>({data:null,error:{code:'email_not_confirmed',message:'Email not confirmed'}}),
+      resend:async payload=>{resendCalls.push(payload);return {error:null};},
+    }};
+    await act(async()=>{result=await ctx.signIn('example@test.invalid','EXAMPLE_NEW_PASSWORD');});
+    assert.deepEqual(result,{ok:false,error:'emailNotConfirmed'});
+    await act(async()=>{result=await ctx.resendConfirmation(' example@test.invalid ');});
+    assert.deepEqual(result,{ok:true});
+    assert.equal(resendCalls.length,1);
+    assert.equal(resendCalls[0].type,'signup');
+    assert.equal(resendCalls[0].email,'example@test.invalid');
   } finally {
     await act(async()=>root.unmount());dom.window.close();
     globalThis.window=previous.window;globalThis.document=previous.document;globalThis.IS_REACT_ACT_ENVIRONMENT=previous.act;

@@ -12,8 +12,8 @@ export const CLIENTE_MANUAL: ManualDeck = {
   shortTitle: "Manual de cliente",
   description:
     "Guía paso a paso para crear tu cuenta, usar tu carnet QR, revisar tu plan, reservar clases, explorar ejercicios, seguir tu progreso y comprar en la tienda.",
-  version: "1.0",
-  updatedAt: "2026-12-17",
+  version: "1.1",
+  updatedAt: "2026-12-18",
   pptxFilename: "MANUAL-CLIENTE.pptx",
   slides: [
     {
@@ -113,18 +113,18 @@ export const CLIENTE_MANUAL: ManualDeck = {
         {
           title: "Elegí una contraseña segura",
           detail:
-            "Combiná letras y números que solo vos conozcás. Si alguna vez la olvidás, usá «¿Olvidaste tu contraseña?».",
+            "Mínimo 8 caracteres, propia para Strong Gym (no la de tu correo). Si la olvidás, pedí recuperación.",
         },
         {
           title: "Entrá desde /es/ingresar",
           detail:
-            "A diferencia del personal, tu cuenta de cliente no exige código de app autenticadora para entrar.",
+            "Confirmá tu correo desde Gmail o cualquier navegador (revisá Spam). No necesitás app autenticadora.",
         },
       ],
       callout: {
         tone: "info",
-        label: "¿Recibiste una invitación?",
-        text: "Si pediste una clase de prueba o recepción te envió enlace por correo, abrilo para activar tu contraseña.",
+        label: "¿No te llegó el correo?",
+        text: "Los enlaces de confirmación y recuperación duran 24 h. Si no llegó, tocá «Reenviar correo de confirmación».",
       },
     },
     {

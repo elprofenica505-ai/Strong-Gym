@@ -7,7 +7,9 @@ test("cobros y gastos: sólo caja y administración con MFA verificado", () => {
   assert.equal(canManageFinance({ role: "cashier", mfa: "ok" }), true);
 });
 
-test("el entrenador entra al panel pero no a movimientos ni deudas", () => {
+test("el entrenador entra al panel sin MFA pero no a movimientos ni deudas", () => {
+  assert.equal(canAccessPanel({ role: "trainer", mfa: "not_required" }), true);
+  assert.equal(canManageFinance({ role: "trainer", mfa: "not_required" }), false);
   assert.equal(canAccessPanel({ role: "trainer", mfa: "ok" }), true);
   assert.equal(canManageFinance({ role: "trainer", mfa: "ok" }), false);
 });

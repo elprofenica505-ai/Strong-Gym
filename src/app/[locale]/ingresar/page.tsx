@@ -27,9 +27,9 @@ export default async function LoginPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ redirect?: string; error?: string }>;
+  searchParams: Promise<{ redirect?: string; error?: string; verified?: string }>;
 }) {
-  const [{ locale: rawLocale }, { redirect: redirectTo, error }] = await Promise.all([
+  const [{ locale: rawLocale }, { redirect: redirectTo, error, verified }] = await Promise.all([
     params,
     searchParams,
   ]);
@@ -49,7 +49,22 @@ export default async function LoginPage({
       subtitle={dict.auth.loginSubtitle}
       bullets={dict.plans.included}
     >
-      {error === "link" ? <p role="alert" className="mb-4 text-alert">{dict.recovery.callbackFailed}</p> : null}
+      {verified === "1" ? (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-brand/35 bg-brand/[0.08] px-4 py-3 text-[0.8125rem] leading-snug text-ink"
+        >
+          {dict.auth.emailVerifiedNotice}
+        </p>
+      ) : null}
+      {error === "link" ? (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-alert/40 bg-alert/10 px-4 py-3 text-[0.8125rem] leading-snug text-alert"
+        >
+          {dict.recovery.callbackFailed}
+        </p>
+      ) : null}
       <AuthForm mode="login" redirectTo={safeRedirect} />
     </AuthShell>
   );

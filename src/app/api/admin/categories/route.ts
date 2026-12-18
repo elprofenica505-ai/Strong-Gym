@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminRole, isStaffRole } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security/same-origin";
@@ -92,7 +92,7 @@ function failure(error: { code?: string; message?: string }) {
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
-  const staff = !!user && isStaffRole(user.role) && user.mfa === "ok";
+  const staff = canAccessPanel(user);
   const admin = !!user && isAdminRole(user.role) && user.mfa === "ok";
   const client = new URL(request.url).searchParams.get("client");
   const supabase = await getSupabaseServerClient();

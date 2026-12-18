@@ -508,7 +508,8 @@ const es = {
     name: "Nombre y apellido",
     email: "Email",
     password: "Contraseña",
-    passwordHint: "Entre 12 y 128 caracteres",
+    passwordHint: "Entre 8 y 128 caracteres. Creá una clave propia para Strong Gym (no uses la de tu correo).",
+    passwordLoginHint: "Es la contraseña que creaste para Strong Gym (no la de tu correo).",
     confirmPassword: "Repetí la contraseña",
     login: "Ingresar",
     register: "Crear cuenta",
@@ -521,15 +522,22 @@ const es = {
     resetSent: "Si existe esa cuenta, recibirás instrucciones por correo.",
     confirmEmailTitle: "Revisá tu correo",
     confirmEmailText:
-      "Te enviamos un link de confirmación a {email}. Abrilo para activar tu cuenta y después ingresá.",
+      "Te enviamos un link de confirmación a {email}. Abrilo desde Gmail o cualquier navegador para activar tu cuenta (revisá también Spam o Promociones).",
+    emailVerifiedNotice:
+      "¡Listo! Tu correo ya quedó confirmado. Ingresá abajo con tu email y la contraseña que creaste para Strong Gym.",
+    emailNotConfirmed:
+      "Todavía falta confirmar tu correo. Revisá tu bandeja de entrada (o Spam) y tocá «Confirmar mi correo».",
+    resendConfirmation: "Reenviar correo de confirmación",
+    resendConfirmationSent:
+      "Te enviamos un nuevo enlace a {email}. Revisá también Spam o Promociones.",
     invalidCredentials: "Email o contraseña incorrectos.",
     emailInUse: "Ya existe una cuenta con ese email. Probá ingresar.",
-    weakPassword: "Usá una contraseña única de entre 12 y 128 caracteres.",
+    weakPassword: "Usá una contraseña de entre 8 y 128 caracteres.",
     passwordMismatch: "Las contraseñas no coinciden.",
     rateLimited: "Se alcanzó un límite de solicitudes. Esperá antes de intentar de nuevo; no se enviarán reintentos automáticos.",
     deliveryUnavailable: "El servicio de correo requiere revisión. Contactá al administrador para completar la solicitud.",
     genericError: "No pudimos completar la operación. Intentá de nuevo.",
-    captchaInvalid: "La verificación de seguridad no se completó. Resolvió el captcha e intentá de nuevo.",
+    captchaInvalid: "La verificación de seguridad no se completó. Resolvé el captcha e intentá de nuevo.",
     requiredField: "Complete este campo",
     birthDate: "Fecha de nacimiento",
     birthDateHint: "La usamos para confirmar que sos mayor de 18 años. Si sos menor, podés crear la cuenta, pero no tendrás acceso a la calculadora ni al panel de cliente.",
@@ -538,14 +546,14 @@ const es = {
     acceptTerms: "He leído y acepto los Términos y condiciones",
     readDocument: "Ver texto",
     legalRequired: "Debés aceptar la política de privacidad y los términos para crear tu cuenta.",
-    passwordMin: "Entre 12 y 128 caracteres",
+    passwordMin: "Entre 8 y 128 caracteres",
     demoNotice:
       "Demo local de sólo lectura. Ingreso, registro y operaciones deshabilitados.",
   },
 
   recovery: {
     "title": "Recuperar contraseña",
-    "subtitle": "Solicitá un enlace para recuperar el acceso. Abrilo en este mismo navegador y dispositivo.",
+    "subtitle": "Solicitá un enlace para recuperar el acceso. Te lo enviaremos por correo (revisá también Spam o Promociones).",
     "updateTitle": "Nueva contraseña",
     "updateSubtitle": "Usá una contraseña única que no utilicés en otros sitios.",
     "send": "Enviar enlace",
@@ -554,16 +562,16 @@ const es = {
     "changed": "Contraseña actualizada. Volvé a ingresar con la nueva contraseña.",
     "failed": "No pudimos completar la solicitud. Esperá unos minutos e intentá de nuevo.",
     "unconfirmed": "No pudimos confirmar el cambio. Puede haberse aplicado si se perdió la respuesta. Probá ingresar con la nueva contraseña o solicitá otro enlace; no repetimos el cambio automáticamente.",
-    "invalidLink": "El enlace no es válido, venció, ya se utilizó o falta la sesión. Solicitá uno nuevo y abrilo en el mismo navegador donde lo pediste.",
+    "invalidLink": "El enlace no es válido, venció o ya se utilizó. Solicitá uno nuevo y revisá también Spam.",
     "requestNew": "Solicitar otro enlace",
     "newPassword": "Nueva contraseña",
-    "passwordRule": "Entre 12 y 128 caracteres; ambas contraseñas deben coincidir. No se eliminan espacios automáticamente.",
+    "passwordRule": "Entre 8 y 128 caracteres; ambas contraseñas deben coincidir. No se eliminan espacios automáticamente.",
     "account": "Cuenta verificada",
     "sessionNotice": "Después del cambio intentaremos cerrar todas tus sesiones. Los accesos ya emitidos pueden seguir válidos hasta su vencimiento.",
     "logoutFailed": "La contraseña sí cambió, pero no pudimos confirmar el cierre de sesiones. Cerrá la sesión desde el menú y no vuelvas a enviar este formulario.",
     "mfaRequired": "Tu cuenta requiere verificación MFA antes de cambiar la contraseña. No se intentó modificarla ni se desactivó tu segundo factor.",
     "forgot": "¿Olvidaste tu contraseña?",
-    "callbackFailed": "No pudimos verificar el enlace de acceso. Puede haber vencido o pertenecer a otro navegador. Solicitá uno nuevo."
+    "callbackFailed": "No pudimos abrir el enlace automáticamente (puede haber vencido, ya haberse usado o abierto en otro navegador). Si ya confirmaste tu correo, ingresá abajo con tu email y contraseña; si no, intentá ingresar para pedir un nuevo correo."
 },
 
   account: {

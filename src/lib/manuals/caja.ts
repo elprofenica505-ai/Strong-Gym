@@ -13,8 +13,8 @@ export const CAJA_MANUAL: ManualDeck = {
   shortTitle: "Manual de caja",
   description:
     "Guía paso a paso para iniciar sesión, abrir turno, cobrar planes, registrar entradas, vender productos, usar la libreta sin conexión y cerrar caja.",
-  version: "1.0",
-  updatedAt: "2026-12-17",
+  version: "1.1",
+  updatedAt: "2026-12-18",
   pptxFilename: "MANUAL-CAJA.pptx",
   slides: [
     {
@@ -75,7 +75,7 @@ export const CAJA_MANUAL: ManualDeck = {
         {
           title: "Tu sesión es personal",
           detail:
-            "Nunca compartas contraseña, código ni turno abierto. La sesión de caja se bloquea tras 15 minutos sin actividad.",
+            "Nunca compartas contraseña, código ni turno abierto. Cerrá tu sesión manualmente al retirarte del equipo.",
         },
         {
           title: "Un solo turno activo",
@@ -117,9 +117,9 @@ export const CAJA_MANUAL: ManualDeck = {
             "Abrí tu app autenticadora en el celular e ingresá el código vigente para activar el acceso al panel.",
         },
         {
-          title: "Atención a la inactividad",
+          title: "Cerrá sesión al salir",
           detail:
-            "Si te alejás del mostrador durante 15 minutos seguidos, la sesión se cierra por seguridad; tu turno permanece abierto hasta que lo cerrés manualmente.",
+            "La sesión no se cierra sola por inactividad. Al dejar el mostrador o terminar tu turno, cerrá sesión manualmente desde el menú lateral.",
         },
       ],
       callout: {
@@ -620,7 +620,7 @@ export const CAJA_MANUAL: ManualDeck = {
         { label: "Gimnasio quincenal", value: "C$340", note: "15 días · requiere ficha" },
         { label: "Gimnasio mensual", value: "C$650", note: "1 mes · requiere ficha" },
         { label: "Boxeo", value: "C$734", note: "Vigencia separada de gimnasio" },
-        { label: "Cierre por inactividad", value: "15 min", note: "Protección automática" },
+        { label: "Cierre de sesión", value: "Manual", note: "Al terminar tu turno" },
       ],
       faqHeading: "Qué hacer si…",
       faqs: [

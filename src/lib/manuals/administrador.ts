@@ -12,8 +12,8 @@ export const ADMINISTRADOR_MANUAL: ManualDeck = {
   shortTitle: "Manual de administrador",
   description:
     "Guía completa para supervisar el gimnasio, revisar finanzas, aprobar cierres de caja, configurar roles y permisos, gestionar tarifas, disciplinas, entrenadores y operación.",
-  version: "1.0",
-  updatedAt: "2026-12-17",
+  version: "1.1",
+  updatedAt: "2026-12-18",
   pptxFilename: "MANUAL-ADMINISTRADOR.pptx",
   slides: [
     {
@@ -509,13 +509,13 @@ export const ADMINISTRADOR_MANUAL: ManualDeck = {
       subtitle: "Resumen de roles del sistema y respuestas rápidas para dirección.",
       refHeading: "Qué ve cada rol",
       refFootnote:
-        "Todos los roles del personal (cajero, entrenador y administrador) exigen verificación en dos pasos (MFA).",
+        "Administración y caja exigen verificación en dos pasos (MFA). Entrenadores entran con correo y clave.",
       rows: [
         { label: "Administrador", value: "Control total", note: "Finanzas, equipo, tarifas y 4 manuales" },
         { label: "Cajero", value: "Turno aislado", note: "Cobros, clientes y solo manual de Caja" },
         { label: "Entrenador", value: "Mis clientes", note: "Asistencia/progreso y solo manual Entrenador" },
         { label: "Cliente", value: "Mi cuenta", note: "Carnet, clases y solo manual de Cliente" },
-        { label: "Inactividad en caja", value: "15 min", note: "Cierra sesión; el turno sigue hasta cerrarlo" },
+        { label: "Cierre de sesión", value: "Manual", note: "Sin cierre automático; cerrá al terminar" },
         { label: "Turnos simultáneos", value: "1 máximo", note: "Evita mezclar efectivo entre cajeros" },
       ],
       faqHeading: "Preguntas frecuentes",

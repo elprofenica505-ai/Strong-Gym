@@ -4,7 +4,9 @@ import { TrainerClientsPanel } from "@/components/admin/trainer-clients-panel";
 import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { SectionHeading } from "@/components/ui/section";
 import { readData } from "@/lib/data/read-result";
-import { getCurrentUser, getTrainerRequestEnabled, getTrainerRoster } from "@/lib/data/queries";
+import { getCurrentUser, getTrainerRequestEnabled } from "@/lib/data/queries";
+import { getTrainerFloorRoster } from "@/lib/trainers/shift-control-server";
+import { getManaguaDateParts } from "@/lib/trainers/shift-control";
 import { isLocale, type Locale } from "@/i18n/config";
 import { DEMO_MODE } from "@/lib/supabase/env";
 
@@ -15,7 +17,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return { title: "Mis clientes", robots: { index: false, follow: false } };
+  return { title: "Panel del entrenador", robots: { index: false, follow: false } };
 }
 
 export default async function EntrenadorPage({
@@ -27,12 +29,17 @@ export default async function EntrenadorPage({
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "es";
   const user = await getCurrentUser();
 
-  if (!DEMO_MODE && (user?.role !== "trainer" || user?.mfa !== "ok")) {
+  if (!DEMO_MODE && user?.role !== "trainer") {
     redirect(`/${locale}/panel`);
   }
 
-  const roster = DEMO_MODE ? null : await readData(() => getTrainerRoster());
-  const enabled = DEMO_MODE ? null : await readData(() => getTrainerRequestEnabled());
+  const [floor, enabled] = DEMO_MODE
+    ? [null, null]
+    : await Promise.all([
+        readData(() => getTrainerFloorRoster()),
+        readData(() => getTrainerRequestEnabled()),
+      ]);
+  const todayLocal = getManaguaDateParts().localDay;
 
   return (
     <>
@@ -41,7 +48,7 @@ export default async function EntrenadorPage({
           <SectionHeading
             eyebrow="Módulo · Entrenador"
             title="Panel del entrenador"
-            subtitle="Organizá el seguimiento de tus clientes, revisá su asistencia y abrí sus fichas de progreso."
+            subtitle="Acompañá a todos los socios activos en piso (revisión y toma de medidas) y gestioná aparte a tus socios personalizados."
           />
         </div>
       </section>
@@ -49,19 +56,20 @@ export default async function EntrenadorPage({
         <div className="container-x">
           {DEMO_MODE ? (
             <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-[0.8125rem] text-mist">
-              Modo demo: los clientes asignados requieren Supabase conectado.
+              Modo demo: la lista de socios del entrenador requiere Supabase conectado.
             </p>
-          ) : roster && !roster.ok ? (
-            <DataUnavailable locale={locale} code={roster.code} />
-          ) : roster && roster.ok && enabled && enabled.ok ? (
+          ) : floor && !floor.ok ? (
+            <DataUnavailable locale={locale} code={floor.code} />
+          ) : enabled && !enabled.ok ? (
+            <DataUnavailable locale={locale} code={enabled.code} />
+          ) : floor && floor.ok && enabled && enabled.ok ? (
             <TrainerClientsPanel
-              initialRoster={roster.data}
+              initialFloor={floor.data}
+              todayLocal={todayLocal}
               searchEnabled={enabled.data}
               locale={locale}
             />
-          ) : (
-            <DataUnavailable locale={locale} code="TRAINER_ROSTER" />
-          )}
+          ) : null}
         </div>
       </section>
     </>
