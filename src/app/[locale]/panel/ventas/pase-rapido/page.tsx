@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Ticket } from "lucide-react";
 import { isLocale } from "@/i18n/config";
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { DEMO_MODE } from "@/lib/supabase/env";
 import { WalkInPassForm } from "@/components/admin/walk-in-pass-form";
@@ -29,7 +29,7 @@ export default async function PaseRapidoPage({
   const { locale } = await params;
   if (!isLocale(locale)) redirect("/es");
   const user = await getCurrentUser();
-  if (!DEMO_MODE && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
+  if (!DEMO_MODE && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

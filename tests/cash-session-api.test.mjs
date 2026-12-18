@@ -122,12 +122,12 @@ const post = (body) =>
     }),
   );
 
-test("sin sesión, socio, entrenador o caja sin segundo factor no leen ni escriben", async () => {
+test("sin sesión, socio, entrenador o admin sin segundo factor no leen ni escriben", async () => {
   for (const [user, status] of [
     [null, 403],
     [{ id: "socio", role: "member", mfa: "not_required" }, 403],
-    [{ id: "profe", role: "trainer", mfa: "ok" }, 403],
-    [{ id: "caja", role: "cashier", mfa: "verify" }, 403],
+    [{ id: "profe", role: "trainer", mfa: "not_required" }, 403],
+    [{ id: "admin", role: "admin", mfa: "verify" }, 403],
   ]) {
     reset({ user });
     const read = await GET();

@@ -58,14 +58,18 @@ function pageOverrides(user) {
   };
 }
 
-test("control de acceso a manuales cierra por defecto y exige MFA a admin y caja", () => {
+test("control de acceso a manuales cierra por defecto y exige MFA solo a admin", () => {
   assert.equal(canReadManual(null, "caja"), false);
   assert.equal(canReadManual(undefined, "cliente"), false);
   assert.equal(canReadManual({ role: "staff", mfa: "ok" }, "caja"), false);
 
   assert.equal(canReadManual({ role: "admin", mfa: "required" }, "administrador"), false);
-  assert.equal(canReadManual({ role: "cashier", mfa: "required" }, "caja"), false);
-  // Entrenador no requiere MFA (4-A), pero queda aislado estrictamente a su manual.
+  assert.equal(canReadManual({ role: "superadmin", mfa: "required" }, "administrador"), false);
+  // Caja y entrenador no requieren MFA, pero quedan aislados estrictamente a su manual.
+  assert.equal(canReadManual({ role: "cashier", mfa: "not_required" }, "caja"), true);
+  assert.equal(canReadManual({ role: "cashier", mfa: "unavailable" }, "caja"), true);
+  assert.equal(canReadManual({ role: "cashier", mfa: "not_required" }, "cliente"), false);
+  assert.equal(canReadManual({ role: "cashier", mfa: "not_required" }, "administrador"), false);
   assert.equal(canReadManual({ role: "trainer", mfa: "not_required" }, "entrenador"), true);
   assert.equal(canReadManual({ role: "trainer", mfa: "unavailable" }, "entrenador"), true);
   assert.equal(canReadManual({ role: "trainer", mfa: "not_required" }, "caja"), false);

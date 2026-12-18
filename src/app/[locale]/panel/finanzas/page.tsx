@@ -5,7 +5,7 @@ import { readFinance } from "@/lib/finance/read-result";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { visibleModules } from "@/lib/admin/modules";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -45,9 +45,8 @@ export default async function FinanzasPage({
   const demo = DEMO_MODE;
   const user = await getCurrentUser();
 
-  // Sólo personal financiero con MFA verificado (AAL2): los movimientos
-  // financieros exigen aal2, así que sin MFA se redirige a completarlo.
-  if (!demo && (!user || !isFinanceRole(user?.role) || user.mfa !== "ok")) {
+  // Caja (sin MFA) y administración con MFA verificado (AAL2).
+  if (!demo && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

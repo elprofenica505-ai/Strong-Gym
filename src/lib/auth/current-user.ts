@@ -20,10 +20,10 @@ export function isStaffRole(role: unknown): boolean {
   return role === "admin" || role === "superadmin" || role === "cashier" || role === "trainer";
 }
 
-/** Roles que requieren verificación en dos pasos (MFA / AAL2): administración y caja.
- * Entrenadores y clientes ingresan con correo y contraseña sin código autenticador. */
+/** Roles que requieren verificación en dos pasos (MFA / AAL2): sólo administración.
+ * Caja, entrenadores y clientes ingresan con correo y contraseña sin código autenticador. */
 export function requiresMfaRole(role: unknown): boolean {
-  return role === "admin" || role === "superadmin" || role === "cashier";
+  return role === "admin" || role === "superadmin";
 }
 
 /** Caja, administración y superadministración: cobros, abonos, gastos, cuentas y datos de contacto. */
@@ -102,8 +102,9 @@ export interface AuthUser {
 }
 
 /** Misma regla para el guard del servidor y la navegación del cliente.
- * Personal sólo entra con MFA verificado (AAL2); cualquier otro estado bloquea. */
-/** Cobros, abonos y gastos: sólo caja o administración con MFA verificado.
+ * Administración sólo entra con MFA verificado (AAL2); caja y entrenador entran
+ * con correo y contraseña (sus roles no requieren MFA). */
+/** Cobros, abonos y gastos: caja (sin MFA) o administración con MFA verificado.
  * El entrenador tiene acceso al panel, pero no a movimientos ni deudas. */
 export function canManageFinance(
   user: { role: unknown; mfa?: unknown } | null | undefined,

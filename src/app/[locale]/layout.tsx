@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { getSiteUrl, siteConfig } from "@/config/site";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, locales, type Locale } from "@/i18n/config";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { getCashierPermissions, getCurrentUser } from "@/lib/data/queries";
 import { CASHIER_PERMISSIONS_OFF } from "@/lib/finance/cashier-permissions";
 import { getPublicDisciplineState } from "@/lib/data/public-discipline-state";
@@ -139,7 +140,7 @@ export default async function LocaleLayout({
   const user = await getCurrentUser();
   const initialCashierPermissions =
     !DEMO_MODE && user?.role === "cashier"
-      ? user.mfa === "ok"
+      ? canManageFinance(user)
         ? await getCashierPermissions().catch(() => CASHIER_PERMISSIONS_OFF)
         : CASHIER_PERMISSIONS_OFF
       : null;

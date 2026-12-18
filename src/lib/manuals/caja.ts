@@ -46,7 +46,7 @@ export const CAJA_MANUAL: ManualDeck = {
           number: "01",
           title: "Llegada y apertura",
           summary:
-            "Ingresá con tu cuenta y código de 6 dígitos, contá el fondo de efectivo y abrí tu turno.",
+            "Ingresá con tu correo y contraseña, contá el fondo de efectivo y abrí tu turno.",
           slides: "Diapositivas 3 a 6",
         },
         {
@@ -75,7 +75,7 @@ export const CAJA_MANUAL: ManualDeck = {
         {
           title: "Tu sesión es personal",
           detail:
-            "Nunca compartas contraseña, código ni turno abierto. Cerrá tu sesión manualmente al retirarte del equipo.",
+            "Nunca compartas tu contraseña ni tu turno abierto. Cerrá tu sesión manualmente al retirarte del equipo.",
         },
         {
           title: "Un solo turno activo",
@@ -99,11 +99,11 @@ export const CAJA_MANUAL: ManualDeck = {
       kind: "screen",
       section: "01 · Llegada y apertura",
       stepTag: "Paso 1",
-      title: "Iniciar sesión y verificación",
-      lead: "Entrá al sistema desde el navegador con tu correo asignado, contraseña y verificación en dos pasos.",
+      title: "Iniciar sesión",
+      lead: "Entrá al sistema desde el navegador con tu correo asignado y tu contraseña, sin app autenticadora adicional.",
       image: "/images/manual/caja/02-ingreso.jpg",
       imageAlt: "Pantalla de inicio de sesión de Strong Fitness Gym",
-      caption: "Ruta /es/ingresar · Acceso protegido con contraseña y código temporal.",
+      caption: "Ruta /es/ingresar · Acceso directo con correo y contraseña.",
       imagePosition: "center",
       steps: [
         {
@@ -112,9 +112,9 @@ export const CAJA_MANUAL: ManualDeck = {
             "Usá únicamente la cuenta que administración creó con tu nombre. Evitá guardar tu contraseña en computadoras compartidas.",
         },
         {
-          title: "Confirmá el código de 6 dígitos",
+          title: "Entrá directo a tu panel",
           detail:
-            "Abrí tu app autenticadora en el celular e ingresá el código vigente para activar el acceso al panel.",
+            "Al iniciar sesión no necesitás código de 6 dígitos. Si es tu primer ingreso, abrí primero el enlace de confirmación en tu correo.",
         },
         {
           title: "Cerrá sesión al salir",
@@ -125,7 +125,7 @@ export const CAJA_MANUAL: ManualDeck = {
       callout: {
         tone: "info",
         label: "Primera vez",
-        text: "Si cambiaste de teléfono o no tenés tu código de verificación, pedile a administración que reinicie tu acceso.",
+        text: "Si olvidaste tu contraseña, usá «¿Olvidaste tu contraseña?» en la pantalla de ingreso o pedile apoyo a administración.",
       },
     },
     {

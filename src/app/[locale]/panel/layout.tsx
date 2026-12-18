@@ -22,10 +22,10 @@ import { DEMO_MODE, isSupabaseConfigured } from "@/lib/supabase/env";
 
 /**
  * Cáscara común de los módulos de gestión. Muestra sólo los módulos que el
- * rol puede usar. Para el rol Cajero con 2FA verificado exige tener su propio
- * turno abierto antes de mostrar cualquier pantalla de cobro o panel; si no
- * tiene turno abierto, muestra la pantalla de bienvenida neón con reloj e
- * inicio de turno directo. Administración y superadmin nunca se ven afectados.
+ * rol puede usar. Para el rol Cajero exige tener su propio turno abierto antes
+ * de mostrar cualquier pantalla de cobro o panel; si no tiene turno abierto,
+ * muestra la pantalla de bienvenida neón con reloj e inicio de turno directo.
+ * Administración y superadmin nunca se ven afectados.
  */
 export default async function PanelLayout({
   children,
@@ -39,7 +39,7 @@ export default async function PanelLayout({
   const user = await getCurrentUser();
   const isCashier = !DEMO_MODE && user?.role === "cashier";
 
-  if (isCashier && user.mfa === "ok") {
+  if (isCashier && canManageFinance(user)) {
     const summaryResult = await readFinance(() => getCashSummary());
     const initialClock = getManaguaClockParts(new Date(), locale);
 
@@ -82,7 +82,7 @@ export default async function PanelLayout({
   }
 
   const cashierPermissions = isCashier
-    ? user.mfa === "ok"
+    ? canManageFinance(user)
       ? await getCashierPermissions().catch(() => CASHIER_PERMISSIONS_OFF)
       : CASHIER_PERMISSIONS_OFF
     : undefined;

@@ -15,7 +15,7 @@ const ALL_MANUAL_ROLES: readonly ManualRole[] = [
 /**
  * Control de acceso estricto (fail-closed) para leer o descargar un manual.
  * - `admin` y `superadmin` con MFA verificado pueden consultar todos los manuales.
- * - `cashier` con MFA verificado solo accede a `caja`.
+ * - `cashier` autenticado (sin requisito MFA) solo accede a `caja`.
  * - `trainer` autenticado (sin requisito MFA) solo accede a `entrenador`.
  * - `member` autenticado (sin requisito MFA de panel) solo accede a `cliente`.
  * - En `demo` se habilitan los manuales de demostración disponibles.
@@ -31,7 +31,7 @@ export function canReadManual(
     return user.mfa === "ok";
   }
   if (user.role === "cashier") {
-    return user.mfa === "ok" && role === "caja";
+    return role === "caja";
   }
   if (user.role === "trainer") {
     return role === "entrenador";

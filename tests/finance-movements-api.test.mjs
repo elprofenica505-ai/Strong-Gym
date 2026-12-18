@@ -104,12 +104,12 @@ function reset(overrides = {}) {
 const call = (query = "") =>
   GET(new Request(`https://gym.example/api/admin/finance/movements?${query}`));
 
-test("sin sesión, cliente y entrenador no leen el historial", async () => {
+test("sin sesión, cliente, entrenador y admin sin MFA no leen el historial", async () => {
   for (const [user, status] of [
     [null, 403],
     [{ id: "socio", role: "member", mfa: "not_required" }, 403],
-    [{ id: "profe", role: "trainer", mfa: "ok" }, 403],
-    [{ id: "caja", role: "cashier", mfa: "verify" }, 403],
+    [{ id: "profe", role: "trainer", mfa: "not_required" }, 403],
+    [{ id: "admin", role: "admin", mfa: "verify" }, 403],
   ]) {
     reset({ user });
     const response = await call();

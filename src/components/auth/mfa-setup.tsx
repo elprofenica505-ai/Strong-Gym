@@ -32,7 +32,7 @@ const copy = {
   es: {
     title: "Verificación en dos pasos",
     intro:
-      "Las cuentas del personal necesitan un código de tu app de autenticación además de la contraseña. Sin este paso no se puede entrar al panel.",
+      "Las cuentas de administración necesitan un código de tu app de autenticación además de la contraseña. Sin este paso no se puede entrar al panel.",
     loading: "Revisando tu verificación…",
     enrollSteps: [
       "Abrí una app de autenticación en tu celular (Google Authenticator, Microsoft Authenticator o similar).",
@@ -53,7 +53,7 @@ const copy = {
   en: {
     title: "Two-step verification",
     intro:
-      "Staff accounts need a code from your authenticator app in addition to the password. Without this step the panel cannot be opened.",
+      "Administrator accounts need a code from your authenticator app in addition to the password. Without this step the panel cannot be opened.",
     loading: "Checking your verification…",
     enrollSteps: [
       "Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or similar).",

@@ -152,8 +152,9 @@ await assert.rejects(
   /permission denied|AUTH/i,
 );
 await assert.rejects(state(member, "aal2"), /AUTH/);
-await assert.rejects(state(cashier, "aal1"), /AUTH/);
-await assert.rejects(open(crypto.randomUUID(), 0, 0, "", cashier, "aal1"), /AUTH/);
+await assert.rejects(state(admin, "aal1"), /AUTH/);
+await assert.rejects(open(crypto.randomUUID(), 0, 0, "", admin, "aal1"), /AUTH/);
+ok("caja en aal1 puede leer el estado de caja (sin MFA, 00126)", (await state(cashier, "aal1")).open === null);
 await assert.rejects(close(crypto.randomUUID(), crypto.randomUUID(), 0, 0, "", member), /AUTH/);
 
 // Las funciones internas no se pueden llamar desde la sesión.

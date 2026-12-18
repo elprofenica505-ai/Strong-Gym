@@ -4,12 +4,14 @@ import { mfaStateFromLevels, isTotpCode } from "../src/lib/auth/current-user.ts"
 import { createLoader } from "./helpers/react-loader.mjs";
 const { readMfaState, startTotpEnrollment, verifiedTotpFactorId, verifyTotpCode } = await createLoader({})("lib/auth/mfa-actions.ts");
 
-test("estado MFA: sólo aal2 abre al personal; todo lo demás queda bloqueado", () => {
+test("estado MFA: sólo aal2 abre a administración; caja, entrenador y cliente no requieren MFA", () => {
   assert.equal(mfaStateFromLevels("admin", { currentLevel: "aal2", nextLevel: "aal2" }), "ok");
-  assert.equal(mfaStateFromLevels("cashier", { currentLevel: "aal1", nextLevel: "aal2" }), "verify");
+  assert.equal(mfaStateFromLevels("superadmin", { currentLevel: "aal1", nextLevel: "aal2" }), "verify");
   assert.equal(mfaStateFromLevels("admin", { currentLevel: "aal1", nextLevel: "aal1" }), "enroll");
   assert.equal(mfaStateFromLevels("admin", null), "unavailable");
   assert.equal(mfaStateFromLevels("admin", { currentLevel: "aal1", nextLevel: null }), "unavailable");
+  assert.equal(mfaStateFromLevels("cashier", { currentLevel: "aal1", nextLevel: "aal2" }), "not_required");
+  assert.equal(mfaStateFromLevels("cashier", { currentLevel: "aal1", nextLevel: "aal1" }), "not_required");
   assert.equal(mfaStateFromLevels("member", { currentLevel: "aal1", nextLevel: "aal1" }), "not_required");
   assert.equal(mfaStateFromLevels("trainer", { currentLevel: "aal1", nextLevel: "aal1" }), "not_required");
   assert.equal(mfaStateFromLevels("owner", { currentLevel: "aal2", nextLevel: "aal2" }), "not_required");
