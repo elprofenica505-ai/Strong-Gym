@@ -14,7 +14,8 @@ test('redirect de rol sigue interno; callback usa locale y destino fijo',()=>{
   assert.equal(url.origin,'https://strong.example');assert.equal(url.pathname,'/api/auth/callback');assert.equal(url.searchParams.get('locale'),'en');
 });
 test('contraseña nueva conserva espacios y acota longitud',()=>{
-  for(const password of ['','short',' '.repeat(12),'x'.repeat(129)])assert.equal(validNewPassword(password),false);
+  for(const password of ['','short','1234567',' '.repeat(8),' '.repeat(12),'x'.repeat(129)])assert.equal(validNewPassword(password),false);
+  assert.equal(validNewPassword('12345678'),true);
   assert.equal(validNewPassword('  example-pass  '),true);
   assert.equal(validNewPassword('x'.repeat(128)),true);
 });
@@ -101,13 +102,13 @@ test('callback sin configuración responde503 sin SDK',async()=>{
 for(const query of [
   '?token_hash=short&type=invite',
   '?token_hash=1234567890abcdef&type=magiclink',
-  '?token_hash=1234567890abcdef&type=recovery',
+  '?token_hash=1234567890abcdef&type=email_change',
   '?token_hash=1234567890abcdef',
   '?token_hash=1234567890abcdef&token_hash=abcdef1234567890&type=invite',
   '?token_hash=1234567890abcdef!bad&type=invite',
   '?code=x&flow=recovery&token_hash=1234567890abcdef&type=invite',
   '?error=access_denied&token_hash=1234567890abcdef&type=invite',
-])test(`callback invite inválido no consulta SDK (${query})`,async()=>{
+])test(`callback OTP inválido no consulta SDK (${query})`,async()=>{
   const calls=[];
   globalThis.__callbackClient={auth:{
     exchangeCodeForSession:async()=>{calls.push('exchange');return {data:{session:null},error:null};},
@@ -136,6 +137,37 @@ for(const failure of ['otp','verify','identity','throw'])test(`callback invite $
   }};
   const response=await GET(new Request('https://strong.example/api/auth/callback?token_hash=pkce_1234567890abcdef&type=invite'));
   assert.equal(response.headers.get('location'),'/es/recuperar?error=link');
+});
+
+for(const [type,expected] of [['signup','/en/mi-cuenta'],['email','/en/mi-cuenta'],['recovery','/en/recuperar/actualizar']]) {
+  test(`callback token_hash ${type} funciona sin cookie PKCE (cualquier navegador)`,async()=>{
+    const calls=[];
+    const token='pkce_abcdef1234567890abcdef1234567890';
+    globalThis.__callbackClient={auth:{
+      verifyOtp:async params=>{calls.push(['otp',params]);return {data:{session:{user:{id:'u-1'}},user:{id:'u-1'}},error:null};},
+      getUser:async()=>{calls.push('verify');return {data:{user:{id:'u-1'}},error:null};},
+    }};
+    const response=await GET(new Request(`https://untrusted.example/api/auth/callback?token_hash=${token}&type=${type}&locale=en&next=https://evil.example`));
+    assert.equal(response.status,303);
+    assert.equal(response.headers.get('location'),expected);
+    assert.deepEqual(calls,[['otp',{token_hash:token,type}],'verify']);
+  });
+}
+
+test('callback signup verificado sin sesión redirige a ingresar?verified=1 y error a ingresar?error=link',async()=>{
+  const token='pkce_abcdef1234567890abcdef1234567890';
+  globalThis.__callbackClient={auth:{
+    verifyOtp:async()=>({data:{session:null,user:{id:'u-1'}},error:null}),
+    getUser:async()=>({data:{user:null},error:null}),
+  }};
+  const okRes=await GET(new Request(`https://strong.example/api/auth/callback?token_hash=${token}&type=signup`));
+  assert.equal(okRes.headers.get('location'),'/es/ingresar?verified=1');
+  globalThis.__callbackClient={auth:{
+    verifyOtp:async()=>({data:{session:null,user:null},error:{message:'expired'}}),
+    getUser:async()=>({data:{user:null},error:null}),
+  }};
+  const errRes=await GET(new Request(`https://strong.example/api/auth/callback?token_hash=${token}&type=signup`));
+  assert.equal(errRes.headers.get('location'),'/es/ingresar?error=link');
 });
 
 test('callback con SDK/SSR reales intercambia PKCE, escribe cookies y rechaza replay sin verificador',async()=>{

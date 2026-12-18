@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request))
     return NextResponse.json({ error: "ORIGIN" }, { status: 403, headers });
   const user = await getCurrentUser();
-  if (!user || user.role !== "trainer" || user.mfa !== "ok") {
+  if (!user || user.role !== "trainer") {
     return NextResponse.json({ error: "AUTH", message: messages.AUTH[0] }, { status: 403, headers });
   }
 

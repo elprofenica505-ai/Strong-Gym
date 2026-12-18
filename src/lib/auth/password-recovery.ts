@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { authEmailFailure } from "./email-errors";
 import { authCallbackUrl } from "./redirects";
 
-export const NEW_PASSWORD_MIN = 12;
+export const NEW_PASSWORD_MIN = 8;
 export const NEW_PASSWORD_MAX = 128;
 export function validNewPassword(password: string): boolean {
   return password.length >= NEW_PASSWORD_MIN && password.length <= NEW_PASSWORD_MAX && password.trim().length > 0;

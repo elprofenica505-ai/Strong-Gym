@@ -108,3 +108,12 @@ test("clientes (member) no requieren MFA para su propia cuenta", async () => {
   assert.equal(user.mfa, "not_required");
   assert.equal(canAccessPanel(user), false);
 });
+
+test("entrenadores (trainer) acceden al panel sin MFA (aal1), mientras caja/admin siguen bloqueados", async () => {
+  const trainer = await resolveCurrentUser(client({ role: "trainer", levels: { currentLevel: "aal1", nextLevel: "aal1" } }));
+  assert.equal(trainer.mfa, "not_required");
+  assert.equal(canAccessPanel(trainer), true);
+  const trainerWithOldFactor = await resolveCurrentUser(client({ role: "trainer", levels: { currentLevel: "aal1", nextLevel: "aal2" } }));
+  assert.equal(trainerWithOldFactor.mfa, "not_required");
+  assert.equal(canAccessPanel(trainerWithOldFactor), true);
+});

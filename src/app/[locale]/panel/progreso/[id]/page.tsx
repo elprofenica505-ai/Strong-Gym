@@ -15,12 +15,14 @@ import { CLIENT_CATEGORY_LABEL } from "@/lib/clients/category";
 import type { AttendanceData } from "@/lib/attendance/summary";
 import { isLocale, type Locale } from "@/i18n/config";
 import { DEMO_MODE } from "@/lib/supabase/env";
-import { isStaffRole, isAdminRole } from "@/lib/auth/current-user";
+import { canAccessPanel, isAdminRole } from "@/lib/auth/current-user";
 import { BackLink } from "@/components/ui/back-link";
 import { groupRoutineByDay, formatRest, formatSeries } from "@/lib/progress/routine-view";
 import {
   addMonths, BMI_LABEL, bmi, bmiCategory, goalProgress, goalStartWeight, healthyWeightRange, managuaToday, GOAL_TYPES,
 } from "@/lib/progress/rules";
+import { getPersonalTrainingShiftNotice } from "@/lib/trainers/shift-control-server";
+import { formatShiftRange, shiftLabel, type TrainerShiftNotice } from "@/lib/trainers/shift-control";
 
 type ProgressSearchParams = { vista?: string | string[] };
 
@@ -58,22 +60,30 @@ export default async function ProgresoClientePage({
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "es";
   const user = await getCurrentUser();
 
-  if (!DEMO_MODE && (!user || !isStaffRole(user.role) || user.mfa !== "ok")) {
+  if (!DEMO_MODE && !canAccessPanel(user)) {
     redirect(`/${locale}/panel`);
   }
-  const canCreateNutritionPlan = DEMO_MODE ? false : isAdminRole(user?.role) || user?.role === "trainer";
+  const isTrainer = user?.role === "trainer";
 
   const result = DEMO_MODE || !/^[0-9a-f-]{36}$/i.test(id) ? null : await readData(() => getClientProgress(id));
   const data: ClientProgress | null = result && result.ok ? result.data : null;
-  let trainerSettings: { routine?: boolean; goal?: boolean; measurements?: boolean; personal_shift?: string | null } = {};
-  if (!DEMO_MODE && data && user?.role === "trainer") {
+  const isMyPersonalized = isTrainer && data?.isMyPersonalized === true;
+  let trainerSettings: { active?: boolean; routine?: boolean; goal?: boolean; measurements?: boolean; personal_shift?: string | null } = {};
+  let shiftNotice: TrainerShiftNotice | null = null;
+  if (!DEMO_MODE && data && isMyPersonalized) {
     const db = await getSupabaseServerClient();
-    const { data: settings } = db ? await db.rpc("personal_training_status", { p_client: id }) : { data: null };
+    const [{ data: settings }, notice] = await Promise.all([
+      db ? db.rpc("personal_training_status", { p_client: id }) : Promise.resolve({ data: null }),
+      getPersonalTrainingShiftNotice(id),
+    ]);
     trainerSettings = (settings ?? {}) as typeof trainerSettings;
+    shiftNotice = notice;
   }
-  const canManageRoutine = !DEMO_MODE && (isAdminRole(user?.role) || (user?.role === "trainer" && trainerSettings.routine === true));
-  const canManageGoal = !DEMO_MODE && (isAdminRole(user?.role) || (user?.role === "trainer" && trainerSettings.goal === true));
-  const canRecord = !DEMO_MODE && (isAdminRole(user?.role) || user?.role === "cashier" || (user?.role === "trainer" && trainerSettings.measurements === true));
+  const canCreateNutritionPlan = DEMO_MODE ? false : isAdminRole(user?.role) || isMyPersonalized;
+  const canManageRoutine = !DEMO_MODE && (isAdminRole(user?.role) || (isMyPersonalized && trainerSettings.routine === true));
+  const canManageGoal = !DEMO_MODE && (isAdminRole(user?.role) || (isMyPersonalized && trainerSettings.goal === true));
+  // En piso (00124), cualquier entrenador con 2FA puede registrar nuevas medidas de cualquier socio activo.
+  const canRecord = !DEMO_MODE && (isAdminRole(user?.role) || user?.role === "cashier" || isTrainer);
   const personalShiftLabel = trainerSettings.personal_shift === "morning" ? "matutino" : trainerSettings.personal_shift === "evening" ? "vespertino" : null;
   const attResult = DEMO_MODE || !/^[0-9a-f-]{36}$/i.test(id) ? null : await readData(() => getClientAttendance(id));
   const attendance = attResult && attResult.ok ? attResult.data : null;
@@ -112,7 +122,10 @@ export default async function ProgresoClientePage({
       <section className="py-8 sm:py-10">
         <div className="container-x grid gap-6">
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <BackLink href={`/${locale}/panel/clientes`} hint="Clientes" />
+            <BackLink
+              href={isTrainer ? `/${locale}/panel/entrenador` : `/${locale}/panel/clientes`}
+              hint={isTrainer ? "Panel del entrenador" : "Clientes"}
+            />
             {attendanceOnly && data && (
               <a href={`/${locale}/panel/progreso/${id}`} className="text-sm text-brand-300 underline">
                 Ver progreso y medidas
@@ -142,8 +155,21 @@ export default async function ProgresoClientePage({
               )
             ) : (
               <>
-                {category && <p className="rounded-xl border border-line bg-card px-4 py-3 text-[0.9rem] text-ink">Categoría: <strong>{category}</strong></p>}
-                <ProgressView data={data} today={today} canRecord={canRecord} canManageGoal={canManageGoal} canManageRoutine={canManageRoutine} isTrainer={user?.role === "trainer"} personalShiftLabel={personalShiftLabel} isAdmin={isAdminRole(user?.role)} attendance={attendance} attendanceFailed={!!(attResult && !attResult.ok)} />
+                {(category || data.planName) && (
+                  <div className="flex flex-wrap gap-2">
+                    {data.planName && (
+                      <p className="rounded-xl border border-line bg-card px-4 py-2.5 text-[0.9rem] text-ink">
+                        Plan: <strong>{data.planName}</strong>
+                      </p>
+                    )}
+                    {category && (
+                      <p className="rounded-xl border border-line bg-card px-4 py-2.5 text-[0.9rem] text-ink">
+                        Categoría: <strong>{category}</strong>
+                      </p>
+                    )}
+                  </div>
+                )}
+                <ProgressView data={data} today={today} canRecord={canRecord} canManageGoal={canManageGoal} canManageRoutine={canManageRoutine} isTrainer={isTrainer} isMyPersonalized={isMyPersonalized} personalShiftLabel={personalShiftLabel} shiftNotice={shiftNotice} isAdmin={isAdminRole(user?.role)} attendance={attendance} attendanceFailed={!!(attResult && !attResult.ok)} />
                 {canCreateNutritionPlan && (<section className="grid gap-3"><h2 className="text-xl font-bold text-ink">Plan nutricional y rutina</h2><NutritionCalculator mode="staff" clientId={data.clientId} isAdmin={isAdminRole(user?.role)} /></section>)}
               </>
             )
@@ -155,8 +181,8 @@ export default async function ProgresoClientePage({
 }
 
 function ProgressView({
-  data, today, canRecord, canManageGoal, canManageRoutine, isTrainer, personalShiftLabel, isAdmin, attendance, attendanceFailed,
-}: { data: ClientProgress; today: string; canRecord: boolean; canManageGoal: boolean; canManageRoutine: boolean; isTrainer: boolean; personalShiftLabel: string | null; isAdmin: boolean; attendance: AttendanceData | null; attendanceFailed: boolean }) {
+  data, today, canRecord, canManageGoal, canManageRoutine, isTrainer, isMyPersonalized, personalShiftLabel, shiftNotice, isAdmin, attendance, attendanceFailed,
+}: { data: ClientProgress; today: string; canRecord: boolean; canManageGoal: boolean; canManageRoutine: boolean; isTrainer: boolean; isMyPersonalized: boolean; personalShiftLabel: string | null; shiftNotice: TrainerShiftNotice | null; isAdmin: boolean; attendance: AttendanceData | null; attendanceFailed: boolean }) {
   const last = data.measurements[0];
   const withHeight = data.measurements.find((m) => m.heightCm !== null);
   const height = data.fichaHeightCm ?? withHeight?.heightCm ?? null;
@@ -185,10 +211,25 @@ function ProgressView({
     <>
       {isAdmin && <HeightCorrectionForm clientId={data.clientId} currentHeight={height} />}
       {isTrainer && (
-        <p className="rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-sm text-mist">
-          {personalShiftLabel
-            ? `Servicio personal autorizado en turno ${personalShiftLabel}, opuesto a tu horario laboral habitual.`
-            : "El entrenamiento personal y sus permisos aún no están habilitados por administración."}
+        <p
+          role={shiftNotice?.inWorkShiftNow ? "note" : undefined}
+          className={
+            shiftNotice?.inWorkShiftNow
+              ? "rounded-xl border border-brand/50 bg-brand/[0.09] px-4 py-3 text-sm text-ink"
+              : "rounded-xl border border-brand/30 bg-brand/[0.06] px-4 py-3 text-sm text-mist"
+          }
+        >
+          {!isMyPersonalized
+            ? "Socio de piso (acceso general). Podés revisar su plan, asistencia, meta y rutina estándar, y registrar nuevas medidas."
+            : shiftNotice?.inWorkShiftNow
+              ? `Estás en tu horario laboral ${shiftLabel(shiftNotice.usualShift)} (${formatShiftRange(shiftNotice, shiftNotice.usualShift)}). El servicio personal corresponde al turno ${shiftLabel(shiftNotice.personalShift)}. Si guardás rutina, metas o medidas ahora, quedará registrado y se avisará a administración.`
+              : shiftNotice?.hasExceptionToday
+                ? `Hoy tenés excepción de turno registrada. El servicio personal habitual corresponde al turno ${shiftLabel(shiftNotice.personalShift)} (${formatShiftRange(shiftNotice, shiftNotice.personalShift)}).`
+                : personalShiftLabel
+                  ? shiftNotice
+                    ? `Servicio personal autorizado en turno ${personalShiftLabel} (${formatShiftRange(shiftNotice, shiftNotice.personalShift)}), opuesto a tu horario laboral habitual.`
+                    : `Servicio personal autorizado en turno ${personalShiftLabel}, opuesto a tu horario laboral habitual.`
+                  : "Servicio personal activo con los permisos habilitados por administración."}
         </p>
       )}
       {(canRecord || canManageGoal || canManageRoutine) && (

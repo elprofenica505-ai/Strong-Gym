@@ -15,9 +15,15 @@ export interface AalLevels {
   nextLevel?: unknown;
 }
 
-/** Personal del gimnasio: superadministrador, administrador, caja o entrenador. Todos requieren MFA (aal2). */
+/** Personal del gimnasio: superadministrador, administrador, caja o entrenador. */
 export function isStaffRole(role: unknown): boolean {
   return role === "admin" || role === "superadmin" || role === "cashier" || role === "trainer";
+}
+
+/** Roles que requieren verificación en dos pasos (MFA / AAL2): administración y caja.
+ * Entrenadores y clientes ingresan con correo y contraseña sin código autenticador. */
+export function requiresMfaRole(role: unknown): boolean {
+  return role === "admin" || role === "superadmin" || role === "cashier";
 }
 
 /** Caja, administración y superadministración: cobros, abonos, gastos, cuentas y datos de contacto. */
@@ -61,7 +67,7 @@ export function mfaStateFromLevels(
   role: unknown,
   levels: AalLevels | null | undefined,
 ): MfaState {
-  if (!isStaffRole(role)) return "not_required";
+  if (!requiresMfaRole(role)) return "not_required";
   if (!levels || typeof levels !== "object" || Array.isArray(levels)) {
     return "unavailable";
   }
@@ -108,7 +114,7 @@ export function canManageFinance(
 export function canAccessPanel(
   user: { role: unknown; mfa?: unknown } | null | undefined,
 ): boolean {
-  return isStaffRole(user?.role) && user?.mfa === "ok";
+  return isStaffRole(user?.role) && (!requiresMfaRole(user?.role) || user?.mfa === "ok");
 }
 
 /** Sólo usa la identidad verificada y public.profiles; nunca roles del JWT/metadata/email. */
@@ -147,7 +153,7 @@ export async function resolveCurrentUser(supabase: SupabaseClient): Promise<Auth
       return result;
     }
 
-    const mfa = isStaffRole(profile.role)
+    const mfa = requiresMfaRole(profile.role)
       ? await readSessionMfa(supabase, profile.role)
       : "not_required";
 

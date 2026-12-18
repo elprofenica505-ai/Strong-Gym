@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/data/queries";
 import { getMyProgressRoster } from "@/lib/data/progress-queries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { DEMO_MODE } from "@/lib/supabase/env";
-import { isStaffRole } from "@/lib/auth/current-user";
+import { canAccessPanel } from "@/lib/auth/current-user";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -21,7 +21,7 @@ export default async function ProgresoIndexPage({ params }: { params: Promise<{ 
   const { locale: rawLocale } = await params;
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "es";
   const user = await getCurrentUser();
-  if (!DEMO_MODE && (!user || !isStaffRole(user.role) || user.mfa !== "ok")) redirect(`/${locale}/panel`);
+  if (!DEMO_MODE && !canAccessPanel(user)) redirect(`/${locale}/panel`);
 
   const isTrainer = user?.role === "trainer";
   const roster = !DEMO_MODE && isTrainer ? await readData(() => getMyProgressRoster()) : null;
