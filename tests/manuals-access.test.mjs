@@ -58,7 +58,7 @@ function pageOverrides(user) {
   };
 }
 
-test("control de acceso a manuales cierra por defecto y exige MFA al personal", () => {
+test("control de acceso a manuales cierra por defecto y exige MFA a admin y caja", () => {
   assert.equal(canReadManual(null, "caja"), false);
   assert.equal(canReadManual(undefined, "cliente"), false);
   assert.equal(canReadManual({ role: "staff", mfa: "ok" }, "caja"), false);
