@@ -1609,7 +1609,8 @@ body::after {
   .strong-print-sheet thead {
     display: table-header-group;
   }
-  .strong-print-sheet tr {
+  .strong-print-sheet tr,
+  .strong-print-sheet .print-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;
   }
