@@ -259,13 +259,13 @@ test("runAlertsEscalation envía resumen agrupado, respeta bloqueo optimista y r
   assert.ok(db2.updates.some((u) => u.rollback && u.patch.escalation_count === 0));
 });
 
-test("/api/panel/alerts bloquea anónimo, socio, entrenador y cajero sin 2FA", async () => {
+test("/api/panel/alerts bloquea anónimo, socio, entrenador y admin sin 2FA", async () => {
   for (const user of [
     null,
     { id: "u1", role: "member", mfa: "not_required" },
     { id: "u2", role: "trainer", mfa: "ok" },
-    { id: "u3", role: "cashier", mfa: "verify" },
     { id: "u4", role: "admin", mfa: "enroll" },
+    { id: "u5", role: "superadmin", mfa: "verify" },
   ]) {
     globalThis.__alertsUser = user;
     const res = await panelAlerts.GET(new Request("https://gym.test/api/panel/alerts"));

@@ -1,4 +1,4 @@
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { FinanceUnavailable } from "@/components/admin/finance-unavailable";
 import { readFinance } from "@/lib/finance/read-result";
 import type { Metadata } from "next";
@@ -56,10 +56,8 @@ export default async function CajaPage({
   const isDemo = DEMO_MODE;
   const user = await getCurrentUser();
 
-  // Sólo staff/admin con MFA verificado (AAL2): las operaciones financieras
-  // exigen aal2, así que sin MFA no se entra (evita paneles que se ven pero no
-  // responden).
-  if (!isDemo && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
+  // Caja (sin MFA) y administración con MFA verificado (AAL2).
+  if (!isDemo && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

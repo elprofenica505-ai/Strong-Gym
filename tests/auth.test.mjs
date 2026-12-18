@@ -95,11 +95,11 @@ test("superadmin sin MFA verificado (aal1) no entra al panel", async () => {
   assert.equal(canAccessPanel(user), false);
 });
 
-test("nivel de sesión ilegible o desconocido bloquea al personal", async () => {
-  const unreadable = await resolveCurrentUser(client({ role: "cashier", aalError: { message: "x" } }));
+test("nivel de sesión ilegible o desconocido bloquea a administración", async () => {
+  const unreadable = await resolveCurrentUser(client({ role: "admin", aalError: { message: "x" } }));
   assert.equal(unreadable.mfa, "unavailable");
   assert.equal(canAccessPanel(unreadable), false);
-  const unknown = await resolveCurrentUser(client({ role: "cashier", levels: { currentLevel: "aal3", nextLevel: null } }));
+  const unknown = await resolveCurrentUser(client({ role: "superadmin", levels: { currentLevel: "aal3", nextLevel: null } }));
   assert.equal(canAccessPanel(unknown), false);
 });
 
@@ -109,11 +109,13 @@ test("clientes (member) no requieren MFA para su propia cuenta", async () => {
   assert.equal(canAccessPanel(user), false);
 });
 
-test("entrenadores (trainer) acceden al panel sin MFA (aal1), mientras caja/admin siguen bloqueados", async () => {
-  const trainer = await resolveCurrentUser(client({ role: "trainer", levels: { currentLevel: "aal1", nextLevel: "aal1" } }));
-  assert.equal(trainer.mfa, "not_required");
-  assert.equal(canAccessPanel(trainer), true);
-  const trainerWithOldFactor = await resolveCurrentUser(client({ role: "trainer", levels: { currentLevel: "aal1", nextLevel: "aal2" } }));
-  assert.equal(trainerWithOldFactor.mfa, "not_required");
-  assert.equal(canAccessPanel(trainerWithOldFactor), true);
+test("caja (cashier) y entrenadores (trainer) acceden al panel sin MFA (aal1), mientras admin sigue bloqueado", async () => {
+  for (const role of ["cashier", "trainer"]) {
+    const user = await resolveCurrentUser(client({ role, levels: { currentLevel: "aal1", nextLevel: "aal1" } }));
+    assert.equal(user.mfa, "not_required");
+    assert.equal(canAccessPanel(user), true);
+    const withOldFactor = await resolveCurrentUser(client({ role, levels: { currentLevel: "aal1", nextLevel: "aal2" } }));
+    assert.equal(withOldFactor.mfa, "not_required");
+    assert.equal(canAccessPanel(withOldFactor), true);
+  }
 });

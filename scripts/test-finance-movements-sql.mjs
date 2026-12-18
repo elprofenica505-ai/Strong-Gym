@@ -203,12 +203,13 @@ ok("sin sesión, la función no se puede ejecutar", true);
 
 for (const [actor, aal, label] of [
   [member, "aal2", "socio con segundo factor"],
-  [cashier, "aal1", "caja sin segundo factor"],
   [admin, "aal1", "administración sin segundo factor"],
 ]) {
   await assert.rejects(page({}, actor, aal), /AUTH/, label);
   ok(`${label} no lee el historial`, true);
 }
+const cashierAal1 = await page({}, cashier, "aal1");
+ok("caja sin segundo factor (00126) lee el historial permitido", Array.isArray(cashierAal1.rows));
 
 // --- 2. Paginación y total ---
 const first = await page();

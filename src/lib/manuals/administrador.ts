@@ -509,7 +509,7 @@ export const ADMINISTRADOR_MANUAL: ManualDeck = {
       subtitle: "Resumen de roles del sistema y respuestas rápidas para dirección.",
       refHeading: "Qué ve cada rol",
       refFootnote:
-        "Administración y caja exigen verificación en dos pasos (MFA). Entrenadores entran con correo y clave.",
+        "Solo administración exige verificación en dos pasos (MFA). Caja y entrenadores entran con correo y contraseña.",
       rows: [
         { label: "Administrador", value: "Control total", note: "Finanzas, equipo, tarifas y 4 manuales" },
         { label: "Cajero", value: "Turno aislado", note: "Cobros, clientes y solo manual de Caja" },

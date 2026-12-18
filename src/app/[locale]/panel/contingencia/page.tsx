@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { isLocale } from "@/i18n/config";
 import { getCurrentUser, getPlans } from "@/lib/data/queries";
 import { formatMoney } from "@/lib/finance/format-money";
@@ -26,7 +26,7 @@ export default async function ContingenciaPage({
   const isDemo = DEMO_MODE;
   const user = await getCurrentUser();
 
-  if (!isDemo && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
+  if (!isDemo && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
 

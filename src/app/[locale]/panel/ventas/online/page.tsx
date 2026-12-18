@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
@@ -19,7 +19,7 @@ export default async function PedidosOnlinePage({ params }: { params: Promise<{ 
   const { locale } = await params;
   if (!isLocale(locale)) redirect("/es");
   const user = await getCurrentUser();
-  if (!DEMO_MODE && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
+  if (!DEMO_MODE && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
   const dict = getDictionary(locale);

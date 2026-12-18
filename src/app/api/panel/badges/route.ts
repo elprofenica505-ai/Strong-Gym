@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminRole, isFinanceRole, isStaffRole } from "@/lib/auth/current-user";
+import { canManageFinance, isAdminRole, isStaffRole } from "@/lib/auth/current-user";
 import {
   getAccountsReceivable,
   getCashierPermissions,
@@ -23,13 +23,12 @@ export async function GET() {
     return NextResponse.json({ error: "AUTH" }, { status: 403, headers });
   }
 
-  const admin = isAdminRole(user.role);
-  const finance = isFinanceRole(user.role);
+  const admin = isAdminRole(user.role) && user.mfa === "ok";
+  const finance = canManageFinance(user);
 
   const canViewReceivables =
     admin ||
     (finance &&
-      user.mfa === "ok" &&
       (await getCashierPermissions()
         .then((permissions) => permissions.receivables)
         .catch(() => false)));

@@ -144,11 +144,11 @@ test("API: caja con MFA guarda y devuelve el estado confirmado por la RPC", asyn
   ]);
 });
 
-test("API: entrenador, cliente y caja sin MFA quedan fuera antes de la RPC", async () => {
+test("API: entrenador, cliente y admin sin MFA quedan fuera antes de la RPC", async () => {
   for (const user of [
-    { id: "u1", role: "trainer", mfa: "ok" },
+    { id: "u1", role: "trainer", mfa: "not_required" },
     { id: "u2", role: "member", mfa: "not_required" },
-    { id: "u3", role: "cashier", mfa: "verify" },
+    { id: "u3", role: "admin", mfa: "verify" },
   ]) {
     const calls = setup({ user, result: rpcResult });
     const response = await POST(request());

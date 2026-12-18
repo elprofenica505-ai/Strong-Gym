@@ -374,3 +374,25 @@ for (const locale of ["es", "en"]) {
     await assert.rejects(Page({ params: Promise.resolve({ locale }) }), new RegExp(`REDIRECT:/${locale}/panel`));
   });
 }
+
+test("cashier sin MFA (not_required) exige turno abierto y entra a /panel/ventas; admin sin MFA sigue redirigido", async () => {
+  const cashierClosed = loader(context(
+    { ...baseUser, fullName: "Caja Prueba", role: "cashier", mfa: "not_required" },
+    { cashierPermissions: allOffCashierPermissions, summary: { openRegister: null } },
+  ));
+  const { default: Layout } = await cashierClosed("app/[locale]/panel/layout.tsx");
+  const gated = renderToStaticMarkup(await Layout({
+    params: Promise.resolve({ locale: "es" }),
+    children: createElement("div", null, "CONTENIDO_PRIVADO"),
+  }));
+  assert.ok(gated.includes("Iniciar turno"));
+  assert.ok(!gated.includes("CONTENIDO_PRIVADO"));
+
+  const { default: Ventas } = await cashierClosed("app/[locale]/panel/ventas/page.tsx");
+  const ventasHtml = renderToStaticMarkup(await Ventas({ params: Promise.resolve({ locale: "es" }) }));
+  assert.ok(ventasHtml.includes("¿Qué tipo de venta vas a atender?"));
+
+  const adminNoMfa = loader(context({ ...baseUser, role: "admin", mfa: "verify" }));
+  const { default: VentasAdmin } = await adminNoMfa("app/[locale]/panel/ventas/page.tsx");
+  await assert.rejects(VentasAdmin({ params: Promise.resolve({ locale: "es" }) }), /REDIRECT:\/es\/mi-cuenta/);
+});

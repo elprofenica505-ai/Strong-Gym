@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isFinanceRole } from "@/lib/auth/current-user";
+import { canManageFinance } from "@/lib/auth/current-user";
 import { getCurrentUser } from "@/lib/data/queries";
 import { isLocale } from "@/i18n/config";
 import { DEMO_MODE } from "@/lib/supabase/env";
@@ -18,7 +18,7 @@ export default async function VentaProductosPage({ params }: { params: Promise<{
   const { locale } = await params;
   if (!isLocale(locale)) redirect("/es");
   const user = await getCurrentUser();
-  if (!DEMO_MODE && (!user || !isFinanceRole(user.role) || user.mfa !== "ok")) {
+  if (!DEMO_MODE && !canManageFinance(user)) {
     redirect(`/${locale}/mi-cuenta`);
   }
 
