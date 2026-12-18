@@ -91,12 +91,12 @@ export default async function ReportesPage({
       </section>
 
       <section className="space-y-4" aria-labelledby="reportes-exportar">
-        <h2 id="reportes-exportar" className="display-xl text-[1.375rem]">Exportar con filtros</h2>
+        <h2 id="reportes-exportar" className="display-xl text-[1.375rem]">Exportar e imprimir con filtros</h2>
         <p className="text-sm text-fog">
-          Elegí el rango, el tipo, el método, la cuenta o el cliente. El archivo incluye todos los movimientos que cumplan esos filtros.
+          Usá un período rápido o elegí las fechas, el tipo, el método, la cuenta o el cliente. Podés abrir la hoja ejecutiva lista para imprimir / guardar PDF, o descargar el archivo Excel o CSV.
         </p>
         {detail.ok ? (
-          <ReportExportForm maps={detail.data.maps} today={managuaDay(new Date())} />
+          <ReportExportForm locale={locale} maps={detail.data.maps} today={managuaDay(new Date())} />
         ) : (
           <FinanceUnavailable locale={locale} code={detail.code} message={detail.message} />
         )}
