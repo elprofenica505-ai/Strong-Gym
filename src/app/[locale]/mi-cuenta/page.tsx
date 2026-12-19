@@ -3,7 +3,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { ClientPass } from "@/components/crm/client-pass";
 import type { Metadata } from "next";
 import { AccountDashboard } from "@/components/account/account-dashboard";
-import { Activity, CalendarDays, CircleHelp, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, CircleHelp, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getCurrentUser, getMyBookings, getPlans, getMyAssignedPlan } from "@/lib/data/queries";
@@ -89,12 +89,54 @@ export default async function AccountPage({
     user && !isStaffRole(user.role) && ageStatus !== "minor" && !ageError,
   );
   const accountSections = [
-    { id: "carnet", label: locale === "es" ? "Carnet" : "Member pass", Icon: IdCard },
-    { id: "plan-actual", label: locale === "es" ? "Mi plan" : "My plan", Icon: Activity },
-    { id: "reservas", label: locale === "es" ? "Clases" : "Classes", Icon: CalendarDays },
-    { id: "entrenamiento", label: locale === "es" ? "Entrenamiento" : "Training", Icon: Dumbbell },
-    { id: "progreso", label: locale === "es" ? "Progreso" : "Progress", Icon: Target },
-    { id: "nutricion", label: locale === "es" ? "Nutrición" : "Nutrition", Icon: Utensils },
+    {
+      href: "#carnet",
+      label: locale === "es" ? "Carnet digital" : "Digital pass",
+      description: locale === "es" ? "Mostrá tu acceso en recepción" : "Show your pass at reception",
+      Icon: IdCard,
+    },
+    {
+      href: "#plan-actual",
+      label: locale === "es" ? "Mi plan" : "My plan",
+      description: locale === "es" ? "Vigencia y beneficios" : "Validity and benefits",
+      Icon: Activity,
+    },
+    {
+      href: "#reservas",
+      label: locale === "es" ? "Clases" : "Classes",
+      description: locale === "es" ? "Reservá y revisá tus clases" : "Book and review classes",
+      Icon: CalendarDays,
+    },
+    {
+      href: `/${locale}/mi-cuenta/ejercicios/rutina`,
+      label: locale === "es" ? "Mi entrenamiento" : "My training",
+      description: locale === "es" ? "Rutinas, sesiones e historial" : "Routines, sessions and history",
+      Icon: Dumbbell,
+    },
+    {
+      href: "#progreso",
+      label: locale === "es" ? "Mi progreso" : "My progress",
+      description: locale === "es" ? "Medidas y objetivos" : "Measurements and goals",
+      Icon: Target,
+    },
+    {
+      href: "#asistencia",
+      label: locale === "es" ? "Asistencia" : "Attendance",
+      description: locale === "es" ? "Revisá tus visitas al gimnasio" : "Review your gym visits",
+      Icon: CalendarDays,
+    },
+    {
+      href: "#nutricion",
+      label: locale === "es" ? "Nutrición" : "Nutrition",
+      description: locale === "es" ? "Tu orientación nutricional" : "Your nutrition guidance",
+      Icon: Utensils,
+    },
+    {
+      href: `/${locale}/mi-cuenta/ayuda`,
+      label: locale === "es" ? "Ayuda" : "Help",
+      description: locale === "es" ? "Guías para usar tu cuenta" : "Guides for your account",
+      Icon: CircleHelp,
+    },
   ];
 
   return (
@@ -127,18 +169,25 @@ export default async function AccountPage({
       </section>
 
       {showClientNavigation ? (
-        <nav className="container-x account-anchor-nav" aria-label={locale === "es" ? "Secciones de Mi cuenta" : "My account sections"}>
-          <div className="account-anchor-track">
-            {accountSections.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} className="account-anchor-link">
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </a>
+        <nav className="container-x account-menu-nav" aria-label={locale === "es" ? "Menú principal de Mi cuenta" : "Main My account menu"}>
+          <div className="account-menu-heading">
+            <div>
+              <p className="account-section-kicker">{locale === "es" ? "ACCESOS RÁPIDOS" : "QUICK ACCESS"}</p>
+              <h2 className="account-menu-title">{locale === "es" ? "¿Qué necesitás hoy?" : "What do you need today?"}</h2>
+            </div>
+            <p className="account-menu-hint">{locale === "es" ? "Tocá una tarjeta para entrar" : "Tap a card to open it"}</p>
+          </div>
+          <div className="account-menu-grid">
+            {accountSections.map(({ href, label, description, Icon }) => (
+              <Link key={href} href={href} className="account-menu-card">
+                <span className="account-menu-icon"><Icon aria-hidden="true" /></span>
+                <span className="account-menu-copy">
+                  <span className="account-menu-label">{label}</span>
+                  <span className="account-menu-description">{description}</span>
+                </span>
+                <ArrowUpRight className="account-menu-arrow" aria-hidden="true" />
+              </Link>
             ))}
-            <Link href={`/${locale}/mi-cuenta/ayuda`} className="account-anchor-link">
-              <CircleHelp className="size-4" aria-hidden="true" />
-              {locale === "es" ? "Ayuda" : "Help"}
-            </Link>
           </div>
         </nav>
       ) : null}
