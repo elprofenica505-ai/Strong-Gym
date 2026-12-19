@@ -1001,17 +1001,32 @@ export function MovementForm({
                 value={cashText}
                 onChange={(event) => setCashText(event.target.value)}
               />
-              <span
-                className={
-                  cashTooLow ? "mt-1 block text-xs text-alert" : "mt-1 block text-xs text-fog"
-                }
-              >
-                {cashTooLow
-                  ? `No alcanza: el total de este cobro es ${formatMoney(checkoutTotal, selectedCurrency)}.`
-                  : changePreview !== null
-                    ? `Vuelto a entregar: ${formatMoney(changePreview, selectedCurrency)}.`
-                    : "Dejalo vacío si pagó con transferencia, tarjeta o si no hace falta registrar el vuelto."}
-              </span>
+              {cashTooLow ? (
+                <span
+                  role="alert"
+                  aria-live="assertive"
+                  className="mt-2 block rounded-xl border border-brand/50 bg-brand/10 p-3 text-sm font-bold text-brand-300"
+                >
+                  No alcanza. El total de este cobro es {formatMoney(checkoutTotal, selectedCurrency)}.
+                </span>
+              ) : changePreview !== null ? (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 block rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 text-emerald-300"
+                >
+                  <span className="block text-xs font-bold tracking-wider uppercase">
+                    Vuelto a entregar
+                  </span>
+                  <strong className="mt-0.5 block text-2xl font-black leading-tight sm:text-3xl">
+                    {formatMoney(changePreview, selectedCurrency)}
+                  </strong>
+                </span>
+              ) : (
+                <span className="mt-1 block text-sm text-fog">
+                  Dejalo vacío si pagó con transferencia, tarjeta o si no hace falta registrar el vuelto.
+                </span>
+              )}
             </label>
           )}
           <div className="min-w-0 text-sm text-fog">

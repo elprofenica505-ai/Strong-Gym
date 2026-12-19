@@ -59,7 +59,7 @@ export const CLIENTE_MANUAL: ManualDeck = {
           number: "03",
           title: "Entrenamiento y avance",
           summary:
-            "Explorá ejercicios, guardá tu rutina personal, revisá tus medidas, asistencia y nutrición.",
+            "Seguí la rutina asignada, registrá tus entrenamientos y revisá tu historial, medidas, asistencia y nutrición.",
           slides: "Diapositivas 8 a 10",
         },
         {
@@ -268,11 +268,11 @@ export const CLIENTE_MANUAL: ManualDeck = {
       kind: "screen",
       section: "03 · Entrenamiento y avance",
       stepTag: "Paso 6",
-      title: "Biblioteca de ejercicios y rutina",
-      lead: "Aprendé cómo ejecutar cada ejercicio correctamente y armá tu lista personal de favoritos.",
+      title: "Biblioteca y mi entrenamiento",
+      lead: "Consultá tu rutina por días, registrá lo que hiciste y aprendé la técnica de cada ejercicio.",
       image: "/images/manual/cliente/06-ejercicios.jpg",
       imageAlt: "Biblioteca interactiva de ejercicios con filtros por músculo y equipo",
-      caption: "Ruta /es/mi-cuenta/ejercicios · Filtrá por zona del cuerpo, dificultad o equipo.",
+      caption: "Biblioteca /es/mi-cuenta/ejercicios · Rutinas y seguimiento /es/mi-cuenta/ejercicios/rutina.",
       imagePosition: "top",
       steps: [
         {
@@ -286,9 +286,14 @@ export const CLIENTE_MANUAL: ManualDeck = {
             "Tocá cualquier tarjeta para ver pasos de ejecución, músculos trabajados y consejos de técnica.",
         },
         {
-          title: "Guardá en tu rutina personal",
+          title: "Guardá tus ejercicios favoritos",
           detail:
-            "Agregá tus favoritos con series, repeticiones y descanso para consultarlos desde Mi rutina.",
+            "Agregá ejercicios con series, repeticiones y descanso a tu lista personal. Se mantiene separada de la rutina oficial asignada por tu entrenador.",
+        },
+        {
+          title: "Registrá cada entrenamiento",
+          detail:
+            "En Mi entrenamiento elegí el día que vas a hacer, marcá las series realizadas y guardá repeticiones, peso y duración. Luego podés revisar tu historial y la constancia de los últimos 7 días; el registro no cambia la rutina que te asignaron.",
         },
       ],
       callout: {
@@ -411,7 +416,8 @@ export const CLIENTE_MANUAL: ManualDeck = {
       rows: [
         { label: "Mi cuenta", value: "/mi-cuenta", note: "Carnet, plan, progreso y nutrición" },
         { label: "Horarios y clases", value: "/horarios", note: "Ver cupos y reservar" },
-        { label: "Ejercicios", value: "/mi-cuenta/ejercicios", note: "Biblioteca y rutina personal" },
+        { label: "Mi entrenamiento", value: "/mi-cuenta/ejercicios/rutina", note: "Rutina por días, registrar sesiones e historial" },
+        { label: "Biblioteca", value: "/mi-cuenta/ejercicios", note: "Buscar ejercicios y guardar favoritos" },
         { label: "Tienda en línea", value: "/tienda", note: "Catálogo y pedidos" },
         { label: "Este manual", value: "/mi-cuenta/ayuda", note: "Ver en línea o descargar .pptx" },
         { label: "Recuperar clave", value: "/recuperar", note: "Restablecer contraseña por correo" },

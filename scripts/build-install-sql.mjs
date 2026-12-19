@@ -238,7 +238,7 @@ function construir() {
 --  La casa entera, sin los muebles.
 --
 --  QUÉ INCLUYE (todo lo que hace funcionar la aplicación)
---    · las 45 tablas: socios, clases, reservas, caja, finanzas,
+--    · las 46 tablas: socios, clases, reservas, caja, finanzas,
 --      progreso, rutinas, nutrición, productos, mensajes…
 --    · las reglas de seguridad (RLS): cada rol ve sólo lo suyo
 --    · las funciones y disparadores: cobrar, reservar, cerrar caja,

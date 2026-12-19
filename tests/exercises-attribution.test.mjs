@@ -75,11 +75,16 @@ function loaderFor({ routine = [] } = {}) {
     "next/navigation": "export function redirect(p){throw new Error('REDIRECT:'+p);}",
     "next/link": `import React from ${JSON.stringify(import.meta.resolve("react"))};export default function Link({href,children,...rest}){return React.createElement('a',{href:typeof href==='string'?href:'#',...rest},children);}`,
     "@/lib/data/queries": "export const getCurrentUser=async()=>({id:'u1',role:'client',mfa:'ok'});",
+    "@/lib/data/read-result": "export const readData=async(fn)=>{try{return {ok:true,data:await fn()}}catch{return {ok:false,code:'TEST'}}};",
+    "@/lib/data/progress-queries": "export const getMyProgress=async()=>null;",
+    "@/lib/data/age-queries": "export const getMyAgeStatus=async()=> 'adult';",
+    "@/lib/progress/routine-view": "export const groupRoutineByDay=()=>[];",
     "@/lib/exercises/queries": `
       export async function getExerciseCatalog(){return {total:1,limit:24,offset:0,rows:[${json(CARD)}]};}
       export async function getExerciseFacets(){return ${json(FACETS)};}
       export async function getExerciseDetail(){return ${json(DETAIL)};}
       export async function getMyRoutine(){return {items:${json(routine)},canSave:true};}
+      export async function getMemberWorkoutHistory(){return {sessions:[],totalSessions:0,sessionsLast7Days:0};}
       export class DataReadError extends Error {}
       export const saveRoutineItem=async()=>({ok:true});
       export const removeRoutineItem=async()=>({ok:true});
