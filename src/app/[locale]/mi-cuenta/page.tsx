@@ -217,7 +217,7 @@ export default async function AccountPage({
                   : "Follow the routine assigned by your trainer, log each session, and review weights, reps and history. You can also explore exercises and save favorites."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="account-feature-actions">
               <Link href={`/${locale}/mi-cuenta/ejercicios/rutina`} className="account-feature-action">
                 {locale === "es" ? "Ir a mi entrenamiento" : "Go to my training"}
                 <span aria-hidden="true">↗</span>
