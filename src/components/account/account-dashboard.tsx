@@ -294,6 +294,29 @@ export function AccountDashboard({
         ))}
       </section>
 
+      {resolvedUpcoming[0] ? (
+        <section className="account-next-session account-card-hover" aria-label={locale === "es" ? "Tu próxima clase reservada" : "Your next booked class"}>
+          <span className="account-next-date" aria-hidden="true">
+            <CalendarCheck />
+          </span>
+          <div className="account-next-copy">
+            <p className="account-section-kicker">{locale === "es" ? "TU PRÓXIMA CLASE" : "YOUR NEXT CLASS"}</p>
+            <h3 className="account-next-title">
+              {locale === "es" ? resolvedUpcoming[0].session.gymClass.name_es : resolvedUpcoming[0].session.gymClass.name_en}
+            </h3>
+            <p className="account-next-detail">
+              <span>{formatLongDate(new Date(resolvedUpcoming[0].session.starts_at), locale)}</span>
+              <span>{formatTime(new Date(resolvedUpcoming[0].session.starts_at), locale)}</span>
+              <span>{resolvedUpcoming[0].session.room}</span>
+              {resolvedUpcoming[0].session.coach ? <span>{dict.schedule.with} {resolvedUpcoming[0].session.coach.name}</span> : null}
+            </p>
+          </div>
+          <ButtonLink href="#reservas" variant="outline" size="sm" className="account-next-cta">
+            {locale === "es" ? "Ver agenda" : "View schedule"}
+          </ButtonLink>
+        </section>
+      ) : null}
+
       {/* --- Plan actual --- */}
       <section id="plan-actual" className="account-plan-card account-card-hover flex flex-col gap-3 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>

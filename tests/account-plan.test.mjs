@@ -65,6 +65,8 @@ test("Mi cuenta SSR pasa la lectura canónica y su identidad al panel; fallo de 
     assert.ok(html.includes("¿Qué necesitás hoy?"), "el menú debe invitar a elegir una función");
     assert.ok(html.includes('class="account-menu-grid"'), "las opciones deben verse como tarjetas, no texto corrido");
     assert.ok(html.includes('href="#carnet"'), "el carnet debe tener un acceso directo clicable");
+    assert.ok(html.includes('class="account-hero-actions"'), "el encabezado debe ofrecer acciones inmediatas");
+    assert.ok(html.includes('class="account-mobile-dock"'), "el socio debe tener navegación fija y accesible en celular");
     assert.ok(html.includes('href="/es/mi-cuenta/ejercicios/rutina"'), "el entrenamiento debe abrir su módulo desde el menú");
     if (!error) assert.deepEqual(globalThis.__passedPlan.data, {linked:true,plan:null});
   }

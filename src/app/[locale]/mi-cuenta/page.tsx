@@ -3,7 +3,7 @@ import { DataUnavailable } from "@/components/ui/data-unavailable";
 import { ClientPass } from "@/components/crm/client-pass";
 import type { Metadata } from "next";
 import { AccountDashboard } from "@/components/account/account-dashboard";
-import { Activity, ArrowUpRight, CalendarDays, CircleHelp, Dumbbell, IdCard, Sparkles, Target, Utensils } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, CircleHelp, Dumbbell, Home, IdCard, Sparkles, Target, Utensils } from "lucide-react";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getCurrentUser, getMyBookings, getPlans, getMyAssignedPlan } from "@/lib/data/queries";
@@ -157,6 +157,19 @@ export default async function AccountPage({
               <span className="account-status-dot" aria-hidden="true" />
               {locale === "es" ? "CLASES · PROGRESO · BIENESTAR" : "CLASSES · PROGRESS · WELLNESS"}
             </div>
+            {showClientNavigation ? (
+              <div className="account-hero-actions">
+                <Link href="#carnet" className="account-hero-primary">
+                  <IdCard aria-hidden="true" />
+                  {locale === "es" ? "Abrir mi carnet" : "Open my pass"}
+                  <ArrowUpRight aria-hidden="true" />
+                </Link>
+                <Link href={`/${locale}/mi-cuenta/ejercicios/rutina`} className="account-hero-secondary">
+                  <Dumbbell aria-hidden="true" />
+                  {locale === "es" ? "Ir a entrenar" : "Start training"}
+                </Link>
+              </div>
+            ) : null}
           </div>
           <div className="account-hero-art" aria-hidden="true">
             <div className="account-orbit account-orbit--one" />
@@ -328,6 +341,27 @@ export default async function AccountPage({
           ) : null}
         </div>
       )}
+
+      {showClientNavigation ? (
+        <nav className="account-mobile-dock" aria-label={locale === "es" ? "Accesos del socio" : "Member shortcuts"}>
+          <Link href="#mi-resumen" className="account-mobile-dock-link">
+            <Home aria-hidden="true" />
+            <span>{locale === "es" ? "Inicio" : "Home"}</span>
+          </Link>
+          <Link href="#carnet" className="account-mobile-dock-link">
+            <IdCard aria-hidden="true" />
+            <span>{locale === "es" ? "Carnet" : "Pass"}</span>
+          </Link>
+          <Link href="#reservas" className="account-mobile-dock-link">
+            <CalendarDays aria-hidden="true" />
+            <span>{locale === "es" ? "Clases" : "Classes"}</span>
+          </Link>
+          <Link href={`/${locale}/mi-cuenta/ejercicios/rutina`} className="account-mobile-dock-link">
+            <Dumbbell aria-hidden="true" />
+            <span>{locale === "es" ? "Rutina" : "Routine"}</span>
+          </Link>
+        </nav>
+      ) : null}
     </main>
   );
 }
