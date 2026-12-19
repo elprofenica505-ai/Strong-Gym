@@ -450,16 +450,17 @@ export function WalkInPassForm({ locale }: { locale: string }) {
                 ) : null}
                 {confirmed.cashReceived !== undefined &&
                 confirmed.changeGiven !== undefined ? (
-                  <p className="mt-1 text-sm text-mist">
-                    Efectivo recibido:{" "}
-                    <strong className="text-ink">
-                      {formatMoney(confirmed.cashReceived, "NIO")}
-                    </strong>{" "}
-                    · Vuelto a entregar:{" "}
-                    <strong className="text-emerald-300">
+                  <div className="mt-3 max-w-md rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 sm:p-4">
+                    <p className="text-xs font-bold tracking-wider text-emerald-300 uppercase">
+                      Vuelto a entregar
+                    </p>
+                    <p className="mt-0.5 text-2xl font-black leading-tight text-emerald-300 sm:text-3xl">
                       {formatMoney(confirmed.changeGiven, "NIO")}
-                    </strong>
-                  </p>
+                    </p>
+                    <p className="mt-1 text-sm text-mist">
+                      Efectivo recibido: {formatMoney(confirmed.cashReceived, "NIO")}
+                    </p>
+                  </div>
                 ) : null}
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   <Link
@@ -629,18 +630,30 @@ export function WalkInPassForm({ locale }: { locale: string }) {
                   )}
                 </div>
                 {changePreview !== null ? (
-                  <p
-                    className={`text-xs font-semibold ${
-                      changePreview < 0 ? "text-brand-300" : "text-emerald-300"
+                  <div
+                    aria-live="polite"
+                    role="status"
+                    className={`rounded-xl border p-3 sm:p-4 ${
+                      changePreview < 0
+                        ? "border-brand/50 bg-brand/10 text-brand-300"
+                        : "border-emerald-500/50 bg-emerald-500/10 text-emerald-300"
                     }`}
                   >
-                    {changePreview < 0
-                      ? `Faltan ${formatMoney(Math.abs(changePreview), "NIO")} para cubrir el pase.`
-                      : `Vuelto a entregar: ${formatMoney(changePreview, "NIO")}`}
-                  </p>
+                    <p className="text-xs font-bold tracking-wider uppercase">
+                      {changePreview < 0 ? "Falta por cobrar" : "Vuelto a entregar"}
+                    </p>
+                    <p className="mt-0.5 text-2xl font-black leading-tight sm:text-3xl">
+                      {formatMoney(Math.abs(changePreview), "NIO")}
+                    </p>
+                    {changePreview < 0 ? (
+                      <p className="mt-1 text-sm font-medium">
+                        Este monto todavía no cubre el pase.
+                      </p>
+                    ) : null}
+                  </div>
                 ) : (
-                  <p className="text-xs text-fog">
-                    Si cobrás en efectivo, ingresá el billete recibido para dejar registrado el vuelto.
+                  <p className="text-sm text-fog">
+                    Si cobrás en efectivo, ingresá el billete recibido para calcular y registrar el vuelto.
                   </p>
                 )}
               </div>

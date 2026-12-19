@@ -88,6 +88,9 @@ jobs:
       - name: Probar biblioteca de ejercicios y «Mi rutina» (PGlite + JSX)
         run: npm run test:ejercicios
 
+      - name: Probar registro privado de entrenamientos de socios (PGlite)
+        run: npm run test:entrenamientos
+
   finance-concurrency:
     name: Concurrencia PostgreSQL
     runs-on: ubuntu-latest

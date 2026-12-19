@@ -213,14 +213,20 @@ export default async function AccountPage({
               <h2 className="account-section-title">{locale === "es" ? "Ejercicios y rutinas" : "Exercises and routines"}</h2>
               <p className="account-section-copy">
                 {locale === "es"
-                  ? "Explorá cómo se hace cada ejercicio, qué músculos trabaja y con qué equipo. Guardá tus favoritos en tu rutina personal."
-                  : "Explore how each exercise is done, the muscles it works and the equipment used. Save favorites to your personal routine."}
+                  ? "Seguí la rutina asignada por tu entrenador, registrá cada sesión y revisá pesos, repeticiones e historial. También podés explorar ejercicios y guardar favoritos."
+                  : "Follow the routine assigned by your trainer, log each session, and review weights, reps and history. You can also explore exercises and save favorites."}
               </p>
             </div>
-            <Link href={`/${locale}/mi-cuenta/ejercicios`} className="account-feature-action">
-              {locale === "es" ? "Abrir biblioteca" : "Open library"}
-              <span aria-hidden="true">↗</span>
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/${locale}/mi-cuenta/ejercicios/rutina`} className="account-feature-action">
+                {locale === "es" ? "Ir a mi entrenamiento" : "Go to my training"}
+                <span aria-hidden="true">↗</span>
+              </Link>
+              <Link href={`/${locale}/mi-cuenta/ejercicios`} className="account-feature-action">
+                {locale === "es" ? "Biblioteca" : "Library"}
+                <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
           </section>
 
           <section className="account-data-zone" aria-label={locale === "es" ? "Seguimiento personal" : "Personal tracking"}>

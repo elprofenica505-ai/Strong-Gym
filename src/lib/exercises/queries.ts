@@ -292,6 +292,87 @@ export async function removeRoutineItem(exerciseId: string): Promise<{ ok: boole
   return { ok: true };
 }
 
+export interface WorkoutSetLog {
+  reps: number;
+  weightKg: number | null;
+  completed: boolean;
+}
+
+export interface WorkoutExerciseLog {
+  name: string;
+  sets: WorkoutSetLog[];
+}
+
+export interface MemberWorkoutSession {
+  id: string;
+  routineName: string;
+  routineType: "standard" | "personalized" | "personal";
+  performedAt: string;
+  durationMinutes: number | null;
+  notes: string | null;
+  exercises: WorkoutExerciseLog[];
+}
+
+export interface MemberWorkoutHistory {
+  sessions: MemberWorkoutSession[];
+  totalSessions: number;
+  sessionsLast7Days: number;
+}
+
+/** Historial privado del socio; la base resuelve la ficha desde la sesión. */
+export async function getMemberWorkoutHistory(limit = 20): Promise<MemberWorkoutHistory> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) throw new DataReadError("WORKOUT_HISTORY", "DEMO");
+  const { data, error } = await supabase.rpc("member_workout_history", { p_limit: limit });
+  if (error) throw new DataReadError("WORKOUT_HISTORY", error.code);
+  const value = record(data) ?? {};
+  const sessions = Array.isArray(value.sessions) ? value.sessions : [];
+  return {
+    sessions: sessions.map(record).filter((row): row is Record<string, unknown> => row !== null).map((row) => {
+      const exerciseRows = Array.isArray(row.exercises) ? row.exercises : [];
+      return {
+        id: text(row.id),
+        routineName: text(row.routineName),
+        routineType: row.routineType === "personalized" || row.routineType === "personal" ? row.routineType : "standard",
+        performedAt: text(row.performedAt),
+        durationMinutes: numberOrNull(row.durationMinutes),
+        notes: textOrNull(row.notes),
+        exercises: exerciseRows.map(record).filter((exercise): exercise is Record<string, unknown> => exercise !== null).map((exercise) => ({
+          name: text(exercise.name),
+          sets: (Array.isArray(exercise.sets) ? exercise.sets : []).map(record).filter((set): set is Record<string, unknown> => set !== null).map((set) => ({
+            reps: numberOrNull(set.reps) ?? 0,
+            weightKg: numberOrNull(set.weightKg),
+            completed: set.completed === true,
+          })),
+        })),
+      };
+    }),
+    totalSessions: numberOrNull(value.totalSessions) ?? 0,
+    sessionsLast7Days: numberOrNull(value.sessionsLast7Days) ?? 0,
+  };
+}
+
+/** Registra una sesión del socio sin permitir que el cliente elija otra ficha. */
+export async function saveMemberWorkout(input: {
+  routineName: string;
+  routineType: "standard" | "personalized" | "personal";
+  durationMinutes: number | null;
+  notes: string | null;
+  exercises: WorkoutExerciseLog[];
+}): Promise<{ ok: true; id: string } | { ok: false; code: string }> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return { ok: false, code: "DEMO" };
+  const { data, error } = await supabase.rpc("member_workout_record", {
+    p_routine_name: input.routineName,
+    p_routine_type: input.routineType,
+    p_duration_minutes: input.durationMinutes,
+    p_notes: input.notes,
+    p_exercises: input.exercises,
+  });
+  if (error) return { ok: false, code: (error.message ?? "UNKNOWN").toUpperCase() };
+  return { ok: true, id: typeof data === "string" ? data : "" };
+}
+
 /** Importación del catálogo: sólo administración, con el JSON ya descargado. */
 export async function importExercises(
   payload: unknown,

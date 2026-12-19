@@ -123,8 +123,8 @@ export default async function ExerciseLibraryPage({
           <Link
             href={`/${locale}/mi-cuenta/ejercicios/rutina`}
             className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-onbrand"
-          >
-            Ver mi rutina
+            >
+            Mi entrenamiento
           </Link>
           {isAdminRole(user.role) ? <UpdateLibrary /> : null}
         </div>
